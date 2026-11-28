@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { JobQueue, LruCache, parseStickerCode, SenderLimiter } from '../src/request.ts';
+
+const ID = '3f2b8c1e-9a4d-4e2f-8b7c-1d2e3f4a5b6c';
+
+test('lê o código FIG-<uuid> no meio da frase', () => {
+  assert.equal(parseStickerCode(`Quero esta figurinha com som 🔊 FIG-${ID}`), ID);
+  assert.equal(parseStickerCode(`fig-${ID.toUpperCase()}`), ID);
+});
+
+test('ignora texto sem código válido', () => {
+  assert.equal(parseStickerCode('oi'), undefined);
+  assert.equal(parseStickerCode('FIG-123'), undefined);
+  assert.equal(parseStickerCode(`XFIG-${ID}`), undefined);
+});
+
+test('limite por chat usa janela deslizante', () => {
+  const limiter = new SenderLimiter(2, 1000);
+  assert.equal(limiter.take('a', 0), true);
+  assert.equal(limiter.take('a', 10), true);
+  assert.equal(limiter.take('a', 20), false);
+  assert.equal(limiter.take('b', 20), true);
+  assert.equal(limiter.take('a', 1001), true);
+});
+
+test('cache LRU descarta o menos usado', () => {
+  const cache = new LruCache<number>(2);
+  cache.set('a', 1);
+  cache.set('b', 2);
+  cache.get('a');
+  cache.set('c', 3);
+  assert.equal(cache.get('b'), undefined);
+  assert.equal(cache.get('a'), 1);
+  assert.equal(cache.get('c'), 3);
+});
+
+test('fila recusa pedido duplicado do mesmo chat e respeita o teto', async () => {
+  const queue = new JobQueue(2);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  assert.equal(queue.add('a', () => gate), 'queued');
+  assert.equal(queue.add('a', async () => undefined), 'duplicate');
+  assert.equal(queue.add('b', async () => undefined), 'queued');
+  assert.equal(queue.add('c', async () => undefined), 'full');
+  release();
+  await queue.idle();
+  assert.equal(queue.add('a', async () => undefined), 'queued');
+  await queue.idle();
+});
+
+test('o texto que o site escreve é o que o bot entende', async () => {
+  const { stickerRequestText } = await import('../../lib/whatsapp-bot.ts');
+  assert.equal(parseStickerCode(stickerRequestText(ID)), ID);
+});

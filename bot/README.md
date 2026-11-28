@@ -1,0 +1,74 @@
+# Bot do FigSom
+
+Número de WhatsApp que entrega a figurinha **com som**. O site abre
+`wa.me/<número>?text=Quero esta figurinha com som 🔊 FIG-<id>`. O bot busca a figurinha no Neon, baixa o MP4
+de 5 s do Vercel Blob, converte para WebP animado 512×512 (até 500 KB) e Ogg/Opus mono 48 kHz, e responde
+com a figurinha sonora. O usuário toca nela e salva nas favoritas.
+
+Se o vídeo não tem som, ou o WhatsApp recusa a versão sonora, o bot manda a figurinha animada sem som e
+avisa.
+
+## Antes de ligar
+
+- **Cliente não oficial.** O bot usa o [Baileys](https://github.com/WhiskeySockets/Baileys), não a API
+  oficial. Isso vai contra os termos do WhatsApp e **o número pode ser bloqueado**. Use um chip só para isso,
+  nunca um número pessoal, e tenha um reserva.
+- **Formato não oficial.** A figurinha com som foi descoberta por engenharia reversa
+  (`src/sound-sticker.ts`). Uma atualização do WhatsApp pode fazer as figurinhas chegarem mudas.
+- **Testado em 28/11/2026** com WhatsApp Web 2.3000.1056478985: a figurinha chegou com som num número
+  diferente do bot. Teste de novo depois de atualizar o Baileys ou se as figurinhas começarem a chegar mudas.
+- **Teste sempre de outro número.** O bot ignora mensagens enviadas pelo próprio número dele.
+
+## Rodar
+
+Precisa de Node 22.12+ e de um FFmpeg com `libwebp_anim` e `libopus` (`brew install ffmpeg` no macOS,
+`apt install ffmpeg` no Debian/Ubuntu).
+
+```bash
+cd bot
+cp .env.example .env   # preencha DATABASE_URL e SITE_URL
+npm install
+npm start
+```
+
+O bot busca a versão atual do WhatsApp Web ao conectar. Sem isso, o celular recusa o QR com "verifique sua
+conexão".
+
+Na primeira vez aparece um QR no terminal. No celular do número do bot: WhatsApp › Aparelhos conectados ›
+Conectar um aparelho. A sessão fica em `AUTH_DIR` (padrão `./sessao`). Quem tiver essa pasta controla o
+número: não coloque no git nem em lugar público.
+
+Depois, no site (Vercel), preencha `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` com o número do bot (DDI + DDD + número,
+só dígitos) e faça um novo deploy. O botão **Receber com som no WhatsApp** aparece na galeria e no editor
+depois de publicar.
+
+```bash
+npm run check        # tipos + testes
+DEBUG=true npm start # mostra como cada mensagem chega, sem número nem texto
+```
+
+## Hospedagem
+
+O bot mantém uma conexão aberta o tempo todo, então **não roda na Vercel**. Use um servidor ou contêiner
+sempre ligado (Railway, Fly.io, uma VM) com o `Dockerfile` desta pasta e um volume persistente em `/data`
+para a sessão. Rode **uma cópia só**: duas cópias com a mesma sessão derrubam uma à outra.
+
+Para o primeiro QR, rode o contêiner com o terminal visível (`docker run -it -v figsom-bot:/data --env-file .env figsom-bot`) ou
+conecte uma vez localmente e copie a pasta `sessao` para o volume.
+
+## Regras
+
+- Só conversas individuais. Grupos, status e canais são ignorados.
+- Só responde a quem escreveu primeiro. Mensagens com mais de 2 minutos (ao reconectar) são ignoradas.
+- Até `MAX_PER_SENDER` figurinhas por chat a cada 10 minutos (padrão 6), uma por vez por chat, e no máximo
+  `MAX_PENDING` pedidos na fila (padrão 20).
+- Mensagem sem código recebe uma explicação curta, no máximo uma vez por hora por chat.
+- Não grava números nem conversas. Os limites ficam em memória e somem ao reiniciar. Os logs mostram só
+  resultado e tempo.
+- As 40 últimas figurinhas convertidas ficam em memória, para não converter de novo.
+
+## Créditos
+
+O envio com som e o tratamento de WebP foram adaptados de
+[whatsapp-figurinhas-com-som](https://github.com/coelhobugado/whatsapp-figurinhas-com-som) (MIT). Veja
+`NOTICE.md`.
