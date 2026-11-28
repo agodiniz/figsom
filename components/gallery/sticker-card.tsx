@@ -5,6 +5,7 @@ import { Download, Pause, Play, Volume2 } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { formatSeconds } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import type { Sticker } from "@/lib/types"
 
 export function StickerCard({ sticker }: { sticker: Sticker }) {
@@ -44,7 +45,7 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
   }
 
   return (
-    <article>
+    <article id={`figurinha-${sticker.id}`}>
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#111B21] shadow-[0_14px_36px_-24px_rgba(17,27,33,0.8)] ring-1 ring-black/5 transition duration-200 hover:-translate-y-0.5">
         {broken ? (
           <div className="grid h-full place-items-center bg-[#128C7E]">
@@ -94,10 +95,17 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
         <p className="truncate text-sm font-medium">{sticker.title || "Figurinha"}</p>
         <p className="shrink-0 text-xs text-[#111B21]/55">{formatSeconds(sticker.duration)}</p>
       </div>
+      <div className="mt-3">
+        <WhatsappSendButton
+          remoteUrl={mediaPath(sticker.whatsappUrl)}
+          downloadHref={mediaPath(sticker.whatsappUrl, true)}
+          stickerId={sticker.id}
+        />
+      </div>
       <a
         href={mediaPath(sticker.whatsappUrl, true)}
         download={`figsom-${sticker.id}-whatsapp.mp4`}
-        className="mt-1 inline-flex text-xs font-semibold text-[#128C7E]"
+        className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#128C7E]"
       >
         Baixar para WhatsApp
       </a>

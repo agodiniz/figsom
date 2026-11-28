@@ -7,6 +7,8 @@ import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
 import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export-sticker"
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { needsSeparateWhatsappFile, WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
+import { whatsappFile } from "@/lib/whatsapp-share"
+import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
 import { CropStage } from "@/components/editor/crop-stage"
 import { captureThumbnail, readSource } from "@/components/editor/source"
@@ -21,7 +23,7 @@ type Phase = "pick" | "edit" | "exporting" | "done"
 type PublishState =
   | { status: "idle" }
   | { status: "publishing" }
-  | { status: "published" }
+  | { status: "published"; id: string }
   | { status: "unavailable"; message: string }
   | { status: "failed"; message: string }
 
@@ -48,6 +50,7 @@ export function VideoEditor() {
   const [progress, setProgress] = useState(0)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
   const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null)
+  const [whatsappFileState, setWhatsappFileState] = useState<File | null>(null)
   const [publish, setPublish] = useState<PublishState>({ status: "idle" })
 
   useEffect(() => {
@@ -194,6 +197,7 @@ export function VideoEditor() {
       const waUrl = whatsapp && whatsapp !== full ? URL.createObjectURL(whatsapp) : whatsapp ? fullUrl : null
       setResultUrl(fullUrl)
       setWhatsappUrl(waUrl)
+      setWhatsappFileState(whatsapp ? whatsappFile(whatsapp) : null)
       setPhase("done")
       if (full.size > MAX_PUBLISH_VIDEO_BYTES || !whatsapp) {
         setPublish({
@@ -235,9 +239,9 @@ export function VideoEditor() {
     if (title.trim()) form.append("title", title.trim())
     try {
       const response = await fetch("/api/stickers", { method: "POST", body: form })
-      const data = (await response.json().catch(() => ({}))) as { error?: string }
-      if (response.ok) {
-        setPublish({ status: "published" })
+      const data = (await response.json().catch(() => ({}))) as { error?: string; id?: string }
+      if (response.ok && data.id) {
+        setPublish({ status: "published", id: data.id })
         return
       }
       if (response.status === 503) {
@@ -266,6 +270,7 @@ export function VideoEditor() {
       if (url && url !== resultRef.current) URL.revokeObjectURL(url)
       return null
     })
+    setWhatsappFileState(null)
     setPublish({ status: "idle" })
     setError(null)
     setStatus("")
@@ -333,12 +338,19 @@ export function VideoEditor() {
         <div className="grid content-start gap-3">
           <h2 className="text-xl font-semibold">Figurinha pronta</h2>
           <PublishNote state={publish} />
+          {whatsappUrl && whatsappFileState ? (
+            <WhatsappSendButton
+              file={whatsappFileState}
+              downloadHref={whatsappUrl}
+              stickerId={publish.status === "published" ? publish.id : null}
+            />
+          ) : null}
           {whatsappUrl ? (
             <a
               data-testid="download-sticker"
               href={whatsappUrl}
               download="figsom-whatsapp.mp4"
-              className="inline-flex h-12 items-center justify-center rounded-xl bg-[#25D366] px-4 text-sm font-semibold text-[#111B21]"
+              className="inline-flex h-12 items-center justify-center rounded-xl border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21]"
             >
               Baixar para WhatsApp
             </a>
