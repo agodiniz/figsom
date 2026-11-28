@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Geist } from "next/font/google"
-import { CookieConsent } from "@/components/consent/cookie-consent"
+import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
 import { Toaster } from "@/components/ui/sonner"
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteHeader />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4">{children}</main>
         <SiteFooter />
-        <CookieConsent />
+        <CookieConsentLoader />
         <Toaster position="top-center" />
       </body>
     </html>
