@@ -30,6 +30,7 @@ Copie `.env.example` para `.env.local`. Sem elas o app abre: a galeria avisa que
 | `PIX_KEY` | Chave Pix estática do QR “Pague um café”. Uma chave Pix do Asaas funciona aqui |
 | `PIX_MERCHANT_NAME` | Opcional. Padrão `FIGSOM` |
 | `PIX_MERCHANT_CITY` | Opcional. Padrão `SAO PAULO` |
+| `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` | Opcional. Número do bot (`bot/`), só dígitos com DDI. Mostra **Receber com som no WhatsApp** |
 
 Não há integração com gateway. O QR é um BR Code estático montado com `PIX_KEY`.
 
@@ -53,6 +54,14 @@ A exportação é no navegador e sempre reencoda para MP4 512×512, H.264 **base
 **Criar figurinha com som no WhatsApp** guarda esse MP4 de até 5 segundos no aparelho: no iPhone a folha de compartilhamento deixa salvar o vídeo em Fotos; no Android o arquivo baixa. Em seguida o site mostra o caminho dentro do WhatsApp (conversa, Criar figurinha, botão de som, áudio original). Não existe formato público para uma figurinha com som: o MP4 compartilhado chega como vídeo, e o WebP não carrega áudio. **Enviar como vídeo** usa o mesmo arquivo na folha de compartilhamento, sem texto junto. Se o aparelho não compartilha arquivos, o site baixa `figsom.mp4` e abre o WhatsApp com uma frase curta e, se a figurinha foi publicada, o link da galeria.
 
 O ffmpeg.wasm usado é o núcleo de **uma thread**, sem `SharedArrayBuffer`. O site não envia COOP/COEP. No iPhone, em HEVC/MOV ou acima de 720p, o aparelho decodifica o vídeo, grava o quadrado e só então o ffmpeg converte esse trecho curto. `@ffmpeg/core` é GPL-2.0-or-later; o restante do FigSom está sob a licença MIT.
+
+## Figurinha com som pelo WhatsApp
+
+Um arquivo baixado não vira figurinha com som: o WhatsApp não aceita importar áudio em figurinha. A pasta
+[`bot/`](bot/README.md) é um número de WhatsApp que responde com a figurinha sonora pronta. Com
+`NEXT_PUBLIC_FIGSOM_BOT_NUMBER` preenchida, a galeria e o editor mostram **Receber com som no WhatsApp**, que
+abre `wa.me/<número>` com o código `FIG-<id>` escrito. O bot usa cliente não oficial e o número pode ser
+bloqueado. Leia o README do bot antes de ligar.
 
 ## Páginas e cookies
 

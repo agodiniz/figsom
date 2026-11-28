@@ -19,6 +19,13 @@ export default function PrivacidadePage() {
         arquivos ficam públicos na galeria. Não há identificação de quem enviou.
       </p>
       <p>
+        Se você tocar em “Receber com som no WhatsApp”, abre uma conversa com o número do FigSom. Para
+        responder, o WhatsApp mostra o seu número ao FigSom. Ele é usado só para mandar a figurinha pedida e
+        para um limite de pedidos, guardado em memória por alguns minutos. Não gravamos o seu número nem o
+        conteúdo da conversa. A conversa em si fica no WhatsApp, sob as regras dele, e você pode apagá-la quando
+        quiser.
+      </p>
+      <p>
         Cookies essenciais registram a sua escolha neste aviso. O cookie de medição, figsom_measure, só é
         gravado se você aceitar. Nesta versão nenhum script de análise é carregado, mesmo com o cookie ligado.
         Dá para mudar a escolha em Preferências de cookies, no rodapé.

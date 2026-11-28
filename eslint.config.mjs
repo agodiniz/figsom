@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Serviço separado, com package.json e checagem próprios.
+    "bot/**",
   ]),
 ]);
 
