@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test"
+import { mockPublish, shots } from "./helpers"
 
-const shots = "/opt/cursor/artifacts"
+test.beforeEach(async ({ page }) => {
+  await mockPublish(page)
+})
 
 test("mobile shell, cookies, legal pages, editor and donation", async ({ page }, testInfo) => {
   const shot = (name: string, fullPage = false) =>
@@ -48,6 +51,7 @@ test("mobile shell, cookies, legal pages, editor and donation", async ({ page },
   await shot("donation")
   await page.getByRole("button", { name: "Fechar" }).click()
 
+  await page.getByTestId("category-picker").getByRole("button", { name: "Memes" }).click()
   await page.getByRole("button", { name: "Exportar figurinha" }).click()
   const download = page.getByTestId("download-sticker")
   const failure = page.locator("p[role='alert']")
