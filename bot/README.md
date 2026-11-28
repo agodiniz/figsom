@@ -5,6 +5,12 @@ Número de WhatsApp que entrega a figurinha **com som**. O site abre
 de 5 s do Vercel Blob, converte para WebP animado 512×512 (até 500 KB) e Ogg/Opus mono 48 kHz, e responde
 com a figurinha sonora. O usuário toca nela e salva nas favoritas.
 
+Também aceita um **link do TikTok, Instagram ou YouTube**, com início opcional antes do link
+(`0:42 https://youtu.be/…`). Sem tempo, vale o `?t=` do link do YouTube ou o começo do vídeo. O bot baixa com bibliotecas JS
+(`@tobyg74/tiktok-api-dl`, `instagram-url-direct`, `youtubei.js`), que quebram de vez em quando. Se o
+`yt-dlp` estiver instalado, ele entra como reserva. Vídeo maior que 50 MB: baixa só o trecho de 5 s.
+Instagram só funciona com post público.
+
 Se o vídeo não tem som, ou o WhatsApp recusa a versão sonora, o bot manda a figurinha animada sem som e
 avisa.
 
@@ -62,7 +68,8 @@ conecte uma vez localmente e copie a pasta `sessao` para o volume.
 - Só responde a quem escreveu primeiro. Mensagens com mais de 2 minutos (ao reconectar) são ignoradas.
 - Até `MAX_PER_SENDER` figurinhas por chat a cada 10 minutos (padrão 6), uma por vez por chat, e no máximo
   `MAX_PENDING` pedidos na fila (padrão 20).
-- Mensagem sem código recebe uma explicação curta, no máximo uma vez por hora por chat.
+- Links: só vídeos públicos que a pessoa tenha direito de usar. O vídeo baixado passa por uma pasta temporária e é apagado depois da conversão.
+- Mensagem sem código nem link recebe uma explicação curta, no máximo uma vez por hora por chat.
 - Não grava números nem conversas. Os limites ficam em memória e somem ao reiniciar. Os logs mostram só
   resultado e tempo.
 - As 40 últimas figurinhas convertidas ficam em memória, para não converter de novo.

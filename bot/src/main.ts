@@ -3,7 +3,8 @@
  *
  * O site abre wa.me/<número>?text=… FIG-<id>. Quando a mensagem chega, o bot busca a
  * figurinha publicada, converte para WebP animado + Ogg/Opus e responde com a figurinha
- * com som. Não grava números de telefone nem conteúdo de conversas.
+ * com som. Também aceita um link de TikTok, Instagram ou YouTube, com início opcional.
+ * Não grava números de telefone nem conteúdo de conversas.
  *
  * Cliente não oficial (Baileys). O número pode ser bloqueado pelo WhatsApp.
  */
@@ -15,12 +16,13 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
-import { convertSticker, type ConvertedSticker } from './convert.ts';
+import { convertSticker, MAX_SECONDS, type ConvertedSticker } from './convert.ts';
 import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
   BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, HELP_TEXT, JobQueue, LIMIT_TEXT, LruCache, NOT_FOUND_TEXT,
-  parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT,
+  parseLinkRequest, parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT, type LinkRequest,
 } from './request.ts';
+import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { createStickerLookup, downloadSource } from './source.ts';
 
@@ -30,6 +32,8 @@ const SITE_URL = (process.env.SITE_URL || 'https://figsom.vercel.app').replace(/
 const MAX_PER_SENDER = Number(process.env.MAX_PER_SENDER || 6);
 const MAX_PENDING = Number(process.env.MAX_PENDING || 20);
 const MAX_AGE_SECONDS = 120;
+/** Vídeo de link maior que isso: baixa só o trecho da figurinha. */
+const MAX_LINK_BYTES = 50 * 1024 * 1024;
 const STICKER_META = { packName: 'FigSom', publisher: new URL(SITE_URL).host };
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'silent' });
@@ -78,21 +82,40 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function prepare(id: string): Promise<ConvertedSticker | undefined> {
-  const cached = cache.get(id);
-  if (cached) return cached;
-  const source = await findSticker(id);
-  if (!source) return undefined;
-  const converted = await convertSticker(await downloadSource(source.url), STICKER_META);
-  cache.set(id, converted);
+type Prepare = () => Promise<ConvertedSticker | undefined>;
+
+async function cached(key: string, work: Prepare): Promise<ConvertedSticker | undefined> {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const converted = await work();
+  if (converted) cache.set(key, converted);
   return converted;
 }
 
-async function deliver(jid: string, id: string): Promise<void> {
+/** Figurinha publicada no site. */
+const fromSite = (id: string): Prepare => () =>
+  cached(id, async () => {
+    const source = await findSticker(id);
+    if (!source) return undefined;
+    return convertSticker(await downloadSource(source.url), STICKER_META);
+  });
+
+/** Vídeo de TikTok, Instagram ou YouTube. */
+const fromLink = ({ link, start }: LinkRequest): Prepare => () =>
+  cached(`link|${start}|${link.url}`, async () => {
+    const video = await downloadFromLink(link, {
+      maxBytes: MAX_LINK_BYTES,
+      clip: { start, seconds: MAX_SECONDS },
+      log: (message) => logError(`[${PLATFORM_NAME[link.platform]}] ${message}`),
+    });
+    return convertSticker(video.buffer, STICKER_META, { start: video.startApplied ? 0 : start });
+  });
+
+async function deliver(jid: string, prepare: Prepare): Promise<void> {
   const started = performance.now();
   try {
     await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
-    const sticker = await prepare(id);
+    const sticker = await prepare();
     if (!sticker) {
       await say(jid, NOT_FOUND_TEXT);
       return;
@@ -117,7 +140,14 @@ async function deliver(jid: string, id: string): Promise<void> {
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
     logError('Pedido falhou:', errorText(error));
-    await say(jid, error instanceof ConversionError ? `Não consegui preparar a figurinha: ${error.message}` : ERROR_TEXT);
+    await say(
+      jid,
+      error instanceof LinkError
+        ? error.message
+        : error instanceof ConversionError
+          ? `Não consegui preparar a figurinha: ${error.message}`
+          : ERROR_TEXT,
+    );
   } finally {
     await socket.sendPresenceUpdate('paused', jid).catch(() => undefined);
   }
@@ -132,10 +162,11 @@ function logArrival(type: string, message: WAMessage): void {
   const raw = message.message ? Object.keys(message.message).join(',') : '(sem message)';
   const age = message.messageTimestamp ? Math.round(Date.now() / 1000 - Number(message.messageTimestamp)) : '?';
   const hasCode = !!parseStickerCode(messageText(content));
+  const hasLink = !!parseLinkRequest(messageText(content));
   log(
     `[chegou] upsert=${type} chat=@${message.key.remoteJid?.split('@')[1] ?? '?'} deMim=${!!message.key.fromMe}` +
       ` bruto=${raw} conteúdo=${kinds}${message.messageStubType ? ` stub=${message.messageStubType}` : ''}` +
-      ` idade=${age}s código=${hasCode ? 'sim' : 'não'}`,
+      ` idade=${age}s código=${hasCode ? 'sim' : 'não'} link=${hasLink ? 'sim' : 'não'}`,
   );
 }
 
@@ -146,8 +177,15 @@ async function onMessage(message: WAMessage): Promise<void> {
   if (sentAt && Date.now() / 1000 - sentAt > MAX_AGE_SECONDS) return;
   if (!firstTime(message)) return;
 
-  const id = parseStickerCode(messageText(normalizeMessageContent(message.message)));
-  if (!id) {
+  const text = messageText(normalizeMessageContent(message.message));
+  const id = parseStickerCode(text);
+  const linkRequest = id ? undefined : parseLinkRequest(text);
+  if (linkRequest && 'error' in linkRequest) {
+    await say(jid, linkRequest.error);
+    return;
+  }
+  const prepare = id ? fromSite(id) : linkRequest ? fromLink(linkRequest) : undefined;
+  if (!prepare) {
     if (helpLimiter.take(jid)) await say(jid, HELP_TEXT(SITE_URL));
     return;
   }
@@ -155,8 +193,10 @@ async function onMessage(message: WAMessage): Promise<void> {
     if (helpLimiter.take(`limite|${jid}`)) await say(jid, LIMIT_TEXT);
     return;
   }
-  const result = queue.add(jid, () => deliver(jid, id));
+  const result = queue.add(jid, () => deliver(jid, prepare));
   if (result === 'full') await say(jid, BUSY_TEXT);
+  else if (result === 'queued' && linkRequest)
+    await socket.sendMessage(jid, { react: { text: '⏳', key: message.key } }).catch(() => undefined);
 }
 
 async function connect(): Promise<void> {

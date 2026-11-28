@@ -44,3 +44,17 @@ test('converte o MP4 de exemplo em WebP animado 512×512 com Opus', { skip: !has
   if (result.audio) assert.equal(result.audio.subarray(0, 4).toString('ascii'), 'OggS');
   else assert.ok(result.silentReason);
 });
+
+test('o início vira -ss antes da entrada', () => {
+  const webp = webpArgs('in.mp4', 5, LADDER[0]!, 'out.webp', 42);
+  assert.ok(webp.indexOf('-ss') < webp.indexOf('-i'));
+  assert.equal(webp[webp.indexOf('-ss') + 1], '42.000');
+  assert.equal(audioArgs('in.mp4', 5, 'out.ogg').includes('-ss'), false);
+});
+
+test('recusa um início depois do fim do vídeo', { skip: !hasFfmpeg() && 'ffmpeg com libwebp_anim e libopus não instalado' }, async () => {
+  await assert.rejects(
+    convertSticker(readFileSync(fixture), { packName: 'FigSom', publisher: 'teste' }, { start: 600 }),
+    /não dá para começar/,
+  );
+});
