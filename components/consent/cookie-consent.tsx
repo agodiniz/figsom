@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,11 +23,28 @@ export function CookiePreferencesButton() {
   )
 }
 
+function subscribeConsent(onChange: () => void) {
+  window.addEventListener("figsom:consent", onChange)
+  window.addEventListener("storage", onChange)
+  return () => {
+    window.removeEventListener("figsom:consent", onChange)
+    window.removeEventListener("storage", onChange)
+  }
+}
+
+function readClientConsent() {
+  return readConsent() ?? "unset"
+}
+
+function readServerConsent() {
+  return "unset"
+}
+
 export function CookieConsent() {
   const bannerRef = useRef<HTMLDivElement>(null)
-  const [choice, setChoice] = useState<ConsentChoice | null>(() => readConsent())
+  const stored = useSyncExternalStore(subscribeConsent, readClientConsent, readServerConsent)
   const [open, setOpen] = useState(false)
-  const [measure, setMeasure] = useState(() => readConsent() === "measurement")
+  const [measure, setMeasure] = useState(false)
 
   useEffect(() => {
     const onOpen = () => {
@@ -38,7 +55,7 @@ export function CookieConsent() {
     return () => window.removeEventListener("figsom:cookies", onOpen)
   }, [])
 
-  const showBanner = choice === null && !open
+  const showBanner = stored !== "essential" && stored !== "measurement" && !open
 
   useEffect(() => {
     const node = bannerRef.current
@@ -60,7 +77,6 @@ export function CookieConsent() {
 
   function save(next: ConsentChoice) {
     writeConsent(next)
-    setChoice(next)
     setMeasure(next === "measurement")
     setOpen(false)
   }

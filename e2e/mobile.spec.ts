@@ -3,15 +3,16 @@ import { expect, test } from "@playwright/test"
 const shots = "/opt/cursor/artifacts"
 
 test("mobile shell, cookies, legal pages, editor and donation", async ({ page }, testInfo) => {
-  const shot = (name: string) =>
-    page.screenshot({ path: `${shots}/${name}_${testInfo.project.name}.png`, fullPage: true })
+  const shot = (name: string, fullPage = false) =>
+    page.screenshot({ path: `${shots}/${name}_${testInfo.project.name}.png`, fullPage })
 
   await page.goto("/")
   await expect(page.getByRole("heading", { name: "Seu vídeo vira figurinha com som." })).toBeVisible()
   await expect(page.getByTestId("cookie-banner")).toBeVisible()
-  await shot("gallery")
+  await shot("cookies", true)
   await page.getByRole("button", { name: "Só o essencial" }).click()
   await expect(page.getByTestId("cookie-banner")).toHaveCount(0)
+  await shot("gallery", true)
 
   await page.getByRole("button", { name: "Preferências de cookies" }).click()
   await expect(page.getByRole("dialog")).toBeVisible()
@@ -41,12 +42,9 @@ test("mobile shell, cookies, legal pages, editor and donation", async ({ page },
   await page.getByRole("button", { name: "Fechar" }).click()
 
   await page.getByRole("button", { name: "Exportar figurinha" }).click()
-  const outcome = page.getByTestId("download-sticker").or(page.getByRole("alert"))
-  await expect(outcome.first()).toBeVisible({ timeout: 150_000 })
-  const downloaded = await page.getByTestId("download-sticker").count()
-  const alert = downloaded ? "" : await page.getByRole("alert").innerText()
-  testInfo.annotations.push({
-    type: "export",
-    description: downloaded ? "download disponível" : `erro: ${alert}`,
-  })
+  const download = page.getByTestId("download-sticker")
+  const failure = page.locator("p[role='alert']")
+  await expect(download.or(failure)).toBeVisible({ timeout: 150_000 })
+  await expect(download).toHaveText("Baixar para WhatsApp")
+  testInfo.annotations.push({ type: "export", description: "download disponível" })
 })
