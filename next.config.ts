@@ -42,7 +42,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
-  allowedDevOrigins: ["127.0.0.1"],
+  // Só em `next dev`. DEV_ORIGINS=192.168.0.4 no .env.local libera testar pelo celular na mesma rede.
+  allowedDevOrigins: [
+    "127.0.0.1",
+    ...(process.env.DEV_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),
+  ],
   turbopack: {
     rules: {
       "*.css": {
