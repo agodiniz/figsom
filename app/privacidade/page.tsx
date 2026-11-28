@@ -1,0 +1,37 @@
+import type { Metadata } from "next"
+import { LegalDocument } from "@/components/legal/legal-document"
+
+export const metadata: Metadata = {
+  title: "Política de Privacidade · FigSom",
+  description: "Rascunho da política de privacidade do FigSom.",
+}
+
+export default function PrivacidadePage() {
+  return (
+    <LegalDocument title="Política de Privacidade">
+      <p>
+        O FigSom não pede conta, nome, telefone nem e-mail. Não guardamos o vídeo original. Ele é lido e
+        convertido no seu navegador.
+      </p>
+      <p>
+        Se você publicar, guardamos a figurinha final (a versão de até 8 segundos e, quando o trecho passa de 5
+        segundos, a versão cortada para o WhatsApp), a capa, a duração, um título opcional e a data. Esses
+        arquivos ficam públicos na galeria. Não há identificação de quem enviou.
+      </p>
+      <p>
+        Cookies essenciais registram a sua escolha neste aviso. O cookie de medição, figsom_measure, só é
+        gravado se você aceitar. Nesta versão nenhum script de análise é carregado, mesmo com o cookie ligado.
+        Dá para mudar a escolha em Preferências de cookies, no rodapé.
+      </p>
+      <p>
+        A chave Pix mostrada no “Pague um café” é a chave do projeto, não a sua. O FigSom não recebe os dados
+        do seu banco. O pagamento acontece no aplicativo que você usar para ler o código.
+      </p>
+      <p>
+        Pedidos de publicação e de mídia passam por um limite simples de frequência no servidor, sem guardar o
+        endereço IP em texto aberto.
+      </p>
+      <p>Contato do responsável: substitua este parágrafo pelo e-mail ou canal oficial.</p>
+    </LegalDocument>
+  )
+}

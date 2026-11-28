@@ -1,0 +1,139 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { computeCrop } from "../lib/crop.ts"
+import { sniffCodecBytes, exportPlan } from "../lib/export-plan.ts"
+import { readMp4Info } from "../lib/mp4.ts"
+import { buildPixPayload, crc16 } from "../lib/pix.ts"
+import { rateLimit, resetRateLimits } from "../lib/rate-limit.ts"
+import { validateSourceFile } from "../lib/source-file.ts"
+import { needsSeparateWhatsappFile, whatsappClipSeconds } from "../lib/sticker-versions.ts"
+import { validateSticker } from "../lib/validate-sticker.ts"
+import { whatsappVideoFlags } from "../lib/whatsapp-encode.ts"
+
+test("crc16 matches the CCITT-FALSE vector", () => {
+  assert.equal(crc16("123456789"), "29B1")
+})
+
+test("pix payload is a static BR Code and omits the amount when it is open", () => {
+  const open = buildPixPayload({ key: "figsom@example.com", name: "FigSom", city: "São Paulo" })
+  assert.equal(open.slice(-4), crc16(open.slice(0, -4)))
+  assert.ok(open.includes("br.gov.bcb.pix"))
+  assert.ok(open.includes("FIGSOM"))
+  assert.ok(open.includes("SAO PAULO"))
+  assert.equal(open.includes("5404"), false)
+
+  const priced = buildPixPayload({ key: "figsom@example.com", amount: 5 })
+  assert.ok(priced.includes("54045.00"))
+  assert.equal(priced.slice(-4), crc16(priced.slice(0, -4)))
+})
+
+test("whatsapp encode flags stay baseline, yuv420p, aac and faststart", () => {
+  const flags = whatsappVideoFlags("baseline")
+  assert.ok(flags.includes("baseline"))
+  assert.ok(flags.includes("yuv420p"))
+  assert.ok(flags.includes("aac"))
+  assert.ok(flags.includes("+faststart"))
+  assert.equal(flags[flags.indexOf("-bf") + 1], "0")
+  assert.equal(whatsappVideoFlags("main").includes("-bf"), false)
+})
+
+test("export plan uses capture on iOS, HEVC and large frames", () => {
+  assert.equal(exportPlan({ ios: true, codec: "avc", width: 640, height: 360 }), "capture")
+  assert.equal(exportPlan({ ios: false, codec: "hevc", width: 640, height: 360 }), "capture")
+  assert.equal(exportPlan({ ios: false, codec: "avc", width: 1920, height: 1080 }), "capture")
+  assert.equal(exportPlan({ ios: false, codec: "avc", width: 640, height: 360 }), "ffmpeg")
+  assert.equal(sniffCodecBytes(new TextEncoder().encode("xxhvc1yy")), "hevc")
+  assert.equal(sniffCodecBytes(new TextEncoder().encode("xxavc1yy")), "avc")
+})
+
+test("selections longer than 5s need a separate WhatsApp file", () => {
+  assert.equal(needsSeparateWhatsappFile(5), false)
+  assert.equal(needsSeparateWhatsappFile(5.01), true)
+  assert.equal(whatsappClipSeconds(8), 5)
+  assert.equal(whatsappClipSeconds(3.2), 3.2)
+})
+
+test("crop stays on even pixels", () => {
+  const wide = computeCrop(1920, 1080, 1, 960, 540)
+  assert.equal(wide.size % 2, 0)
+  assert.equal(wide.x % 2, 0)
+  assert.equal(wide.y % 2, 0)
+  const odd = computeCrop(100, 80, 1, 51, 41)
+  assert.equal(odd.x % 2, 0)
+  assert.equal(odd.y % 2, 0)
+  assert.equal(odd.size % 2, 0)
+})
+
+test("source files from an iPhone camera are accepted", () => {
+  assert.equal(validateSourceFile({ name: "", type: "video/quicktime", size: 1200 }), null)
+  assert.equal(validateSourceFile({ name: "clip.mov", type: "", size: 1200 }), null)
+  assert.match(validateSourceFile({ name: "clip.mov", type: "video/quicktime", size: 0 }) ?? "", /Fotos/)
+  assert.equal(validateSourceFile({ name: "notes.txt", type: "text/plain", size: 20 }), "Usa um vídeo MP4, MOV ou WebM.")
+})
+
+test("mp4 duration and square size are validated, including the 5s WhatsApp cap", () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff])
+  const short = sampleMp4(2.5)
+  const info = readMp4Info(short)
+  assert.equal(info.duration, 2.5)
+  assert.equal(info.width, 512)
+  assert.equal(info.height, 512)
+  assert.equal(validateSticker(short, jpeg).ok, true)
+
+  const six = sampleMp4(6)
+  assert.equal(validateSticker(six, jpeg).ok, true)
+  const clipped = validateSticker(six, jpeg, { maxDuration: 5 })
+  assert.equal(clipped.ok, false)
+  if (!clipped.ok) assert.match(clipped.error, /5 segundos/)
+})
+
+test("rate limit blocks the next call inside the window", () => {
+  resetRateLimits()
+  assert.equal(rateLimit("publish-test", 1, 60_000).ok, true)
+  assert.equal(rateLimit("publish-test", 1, 60_000).ok, false)
+})
+
+function sampleMp4(seconds: number) {
+  const ftyp = box("ftyp", new Uint8Array([0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]))
+  const mvhd = new Uint8Array(100)
+  new DataView(mvhd.buffer).setUint32(12, 1000)
+  new DataView(mvhd.buffer).setUint32(16, Math.round(seconds * 1000))
+  const video = track(512)
+  const audio = track(8)
+  const moov = box(
+    "moov",
+    concat([box("mvhd", mvhd), box("trak", box("tkhd", audio)), box("trak", box("tkhd", video))]),
+  )
+  return concat([ftyp, moov])
+}
+
+function track(size: number) {
+  const payload = new Uint8Array(92)
+  const view = new DataView(payload.buffer)
+  view.setUint32(76, size * 65536)
+  view.setUint32(80, size * 65536)
+  return payload
+}
+
+function box(type: string, payload: Uint8Array) {
+  const out = new Uint8Array(8 + payload.length)
+  const view = new DataView(out.buffer)
+  view.setUint32(0, out.length)
+  out[4] = type.charCodeAt(0)
+  out[5] = type.charCodeAt(1)
+  out[6] = type.charCodeAt(2)
+  out[7] = type.charCodeAt(3)
+  out.set(payload, 8)
+  return out
+}
+
+function concat(parts: Uint8Array[]) {
+  const size = parts.reduce((sum, part) => sum + part.length, 0)
+  const out = new Uint8Array(size)
+  let offset = 0
+  for (const part of parts) {
+    out.set(part, offset)
+    offset += part.length
+  }
+  return out
+}

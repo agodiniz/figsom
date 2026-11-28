@@ -1,0 +1,78 @@
+import { NextResponse } from "next/server"
+import { io } from "next/cache"
+import { unstable_rethrow } from "next/navigation"
+import { getSql } from "@/lib/db"
+import { clientKey, rateLimit } from "@/lib/rate-limit"
+import { safeErrorMessage } from "@/lib/sanitize"
+import { isPublicBlobUrl } from "@/lib/media-url"
+import { isJpeg, isMp4 } from "@/lib/mp4"
+
+export async function GET(request: Request) {
+  await io()
+  const limit = rateLimit(clientKey(request, "media"), 300, 60 * 1000)
+  if (!limit.ok) {
+    return new NextResponse("Muitos pedidos.", {
+      status: 429,
+      headers: { "Retry-After": String(limit.retryAfter) },
+    })
+  }
+
+  const raw = new URL(request.url).searchParams.get("url")
+  const download = new URL(request.url).searchParams.get("download") === "1"
+  if (!raw) return new NextResponse("Pedido inválido.", { status: 400 })
+  const target = isPublicBlobUrl(raw)
+  if (!target) return new NextResponse("Endereço não permitido.", { status: 403 })
+
+  const sql = getSql()
+  if (!sql) return new NextResponse("Mídia indisponível.", { status: 404 })
+
+  try {
+    const rows = await sql`
+      SELECT id, "videoUrl", "thumbnailUrl", "whatsappUrl"
+      FROM stickers
+      WHERE "videoUrl" = ${target.toString()}
+         OR "thumbnailUrl" = ${target.toString()}
+         OR "whatsappUrl" = ${target.toString()}
+      LIMIT 1
+    `
+    const row = rows[0] as
+      | { id: string; videoUrl: string; thumbnailUrl: string; whatsappUrl: string | null }
+      | undefined
+    if (!row) return new NextResponse("Mídia não encontrada.", { status: 404 })
+
+    const upstream = await fetch(target, { redirect: "error" })
+    if (!upstream.ok || !upstream.body) {
+      return new NextResponse("Não consegui abrir a mídia.", { status: 502 })
+    }
+    const length = Number(upstream.headers.get("content-length") || "0")
+    if (length > 8 * 1024 * 1024) {
+      return new NextResponse("Arquivo grande demais.", { status: 413 })
+    }
+
+    const bytes = new Uint8Array(await upstream.arrayBuffer())
+    const address = target.toString()
+    const isWhatsapp = row.whatsappUrl === address
+    const isFull = row.videoUrl === address
+    const isVideo = isWhatsapp || isFull
+    if (isVideo && !isMp4(bytes)) return new NextResponse("Vídeo inválido.", { status: 415 })
+    if (!isVideo && !isJpeg(bytes)) return new NextResponse("Imagem inválida.", { status: 415 })
+
+    const filename = !isVideo
+      ? `figsom-${row.id}.jpg`
+      : isWhatsapp && row.whatsappUrl !== row.videoUrl
+        ? `figsom-${row.id}-whatsapp.mp4`
+        : `figsom-${row.id}.mp4`
+    return new NextResponse(Buffer.from(bytes), {
+      headers: {
+        "Content-Type": isVideo ? "video/mp4" : "image/jpeg",
+        "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+      },
+    })
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error("media proxy failed", safeErrorMessage(error))
+    return new NextResponse("Não consegui abrir a mídia.", { status: 502 })
+  }
+}

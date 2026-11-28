@@ -1,0 +1,189 @@
+import { del, put } from "@vercel/blob"
+import { NextResponse } from "next/server"
+import { io, revalidatePath } from "next/cache"
+import { blobToken, getSql } from "@/lib/db"
+import { clientKey, rateLimit } from "@/lib/rate-limit"
+import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
+import { listStickers } from "@/lib/stickers"
+import { validateSticker } from "@/lib/validate-sticker"
+import { DURATION_TOLERANCE_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES } from "@/lib/constants"
+import { WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
+
+export const maxDuration = 60
+
+const BODY_LIMIT = MAX_PUBLISH_VIDEO_BYTES * 2 + MAX_PUBLISH_THUMB_BYTES + 64_000
+
+export async function GET() {
+  await io()
+  const gallery = await listStickers()
+  return NextResponse.json(gallery)
+}
+
+export async function POST(request: Request) {
+  await io()
+  const limit = rateLimit(clientKey(request, "publish"), 8, 10 * 60 * 1000)
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Calma aí. Espera um pouco antes de publicar de novo." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
+    )
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || "0")
+  if (contentLength > BODY_LIMIT) {
+    return NextResponse.json(
+      { error: "A figurinha ficou pesada demais para enviar." },
+      { status: 413 },
+    )
+  }
+
+  if (!blobToken() || !getSql()) {
+    return NextResponse.json(
+      {
+        error: "Publicação ainda não está configurada. Você pode baixar a figurinha mesmo assim.",
+        code: "not_configured",
+      },
+      { status: 503 },
+    )
+  }
+
+  let form: FormData
+  try {
+    form = await request.formData()
+  } catch {
+    return NextResponse.json({ error: "Não consegui ler o envio." }, { status: 400 })
+  }
+
+  const video = form.get("video")
+  const thumbnail = form.get("thumbnail")
+  if (!(video instanceof File) || !(thumbnail instanceof File)) {
+    return NextResponse.json({ error: "Faltou o vídeo ou a capa." }, { status: 400 })
+  }
+  if (video.size > MAX_PUBLISH_VIDEO_BYTES || thumbnail.size > MAX_PUBLISH_THUMB_BYTES) {
+    return NextResponse.json(
+      { error: "A figurinha ficou pesada demais. Encurta o trecho e tenta de novo." },
+      { status: 413 },
+    )
+  }
+  if (video.type && video.type !== "video/mp4" && video.type !== "application/octet-stream") {
+    return NextResponse.json({ error: "A figurinha precisa ser um MP4." }, { status: 415 })
+  }
+  if (
+    thumbnail.type &&
+    thumbnail.type !== "image/jpeg" &&
+    thumbnail.type !== "application/octet-stream"
+  ) {
+    return NextResponse.json({ error: "A capa precisa ser uma imagem JPEG." }, { status: 415 })
+  }
+
+  const videoBytes = new Uint8Array(await video.arrayBuffer())
+  const thumbBytes = new Uint8Array(await thumbnail.arrayBuffer())
+  const validated = validateSticker(videoBytes, thumbBytes)
+  if (!validated.ok) {
+    return NextResponse.json({ error: validated.error }, { status: 400 })
+  }
+
+  const whatsappField = form.get("whatsapp")
+  let whatsappBytes = videoBytes
+  let separateWhatsapp = false
+  if (whatsappField instanceof File) {
+    if (whatsappField.size > MAX_PUBLISH_VIDEO_BYTES) {
+      return NextResponse.json({ error: "A versão do WhatsApp ficou pesada demais." }, { status: 413 })
+    }
+    if (
+      whatsappField.type &&
+      whatsappField.type !== "video/mp4" &&
+      whatsappField.type !== "application/octet-stream"
+    ) {
+      return NextResponse.json({ error: "A versão do WhatsApp precisa ser um MP4." }, { status: 415 })
+    }
+    whatsappBytes = new Uint8Array(await whatsappField.arrayBuffer())
+    const whatsappCheck = validateSticker(whatsappBytes, thumbBytes, {
+      maxDuration: WHATSAPP_STICKER_SECONDS,
+    })
+    if (!whatsappCheck.ok) {
+      return NextResponse.json({ error: whatsappCheck.error }, { status: 400 })
+    }
+    separateWhatsapp = true
+  } else if (validated.duration > WHATSAPP_STICKER_SECONDS + DURATION_TOLERANCE_SECONDS) {
+    return NextResponse.json(
+      { error: "A versão do WhatsApp precisa ter no máximo 5 segundos." },
+      { status: 400 },
+    )
+  }
+
+  const title = sanitizeTitle(form.get("title"))
+  const id = crypto.randomUUID()
+  const token = blobToken()
+  const sql = getSql()
+  if (!token || !sql) {
+    return NextResponse.json(
+      {
+        error: "Publicação ainda não está configurada. Você pode baixar a figurinha mesmo assim.",
+        code: "not_configured",
+      },
+      { status: 503 },
+    )
+  }
+
+  let videoUrl: string | null = null
+  let whatsappUrl: string | null = null
+  let thumbnailUrl: string | null = null
+  try {
+    const videoBlob = await put(`stickers/${id}.mp4`, Buffer.from(videoBytes), {
+      access: "public",
+      contentType: "video/mp4",
+      token,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+    })
+    videoUrl = videoBlob.url
+    if (separateWhatsapp) {
+      const whatsappBlob = await put(`stickers/${id}-wa.mp4`, Buffer.from(whatsappBytes), {
+        access: "public",
+        contentType: "video/mp4",
+        token,
+        addRandomSuffix: false,
+        allowOverwrite: true,
+      })
+      whatsappUrl = whatsappBlob.url
+    } else {
+      whatsappUrl = videoUrl
+    }
+    const thumbBlob = await put(`stickers/${id}.jpg`, Buffer.from(thumbBytes), {
+      access: "public",
+      contentType: "image/jpeg",
+      token,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+    })
+    thumbnailUrl = thumbBlob.url
+    await sql`
+      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration)
+      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration})
+    `
+    try {
+      revalidatePath("/")
+    } catch (error) {
+      console.error("revalidate failed", safeErrorMessage(error))
+    }
+    return NextResponse.json({
+      id,
+      title,
+      thumbnailUrl,
+      videoUrl,
+      whatsappUrl,
+      duration: validated.duration,
+    })
+  } catch (error) {
+    console.error("publish failed", safeErrorMessage(error))
+    const urls = [videoUrl, whatsappUrl !== videoUrl ? whatsappUrl : null, thumbnailUrl].filter(
+      (url): url is string => Boolean(url),
+    )
+    await Promise.all(urls.map((url) => del(url, { token }).catch(() => undefined)))
+    return NextResponse.json(
+      { error: "Não deu para publicar agora. Seu arquivo continua disponível para baixar." },
+      { status: 502 },
+    )
+  }
+}

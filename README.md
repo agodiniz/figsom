@@ -1,1 +1,57 @@
-# figsom
+# FigSom
+
+Seu vídeo vira figurinha com som. Sem conta. O vídeo original fica no celular. A interface está em português.
+
+A galeria toca o corte inteiro, de até **8 segundos**. **Baixar para WhatsApp** entrega no máximo **5 segundos**, vídeo e áudio juntos, a partir do início do trecho. Figurinha com som feita de vídeo no WhatsApp guarda no máximo 5 segundos de áudio (O Globo, 27 nov 2026). Se o trecho já tem 5 segundos ou menos, um arquivo serve para os dois.
+
+## Rodar
+
+```bash
+npm install
+npm run dev
+```
+
+Abra http://127.0.0.1:43123.
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+## Variáveis
+
+Copie `.env.example` para `.env.local`. Sem elas o app abre: a galeria avisa que o banco não está ligado e a publicação explica que ainda não está configurada. O download local continua funcionando. Não coloque segredo no git.
+
+| Variável | Para quê |
+| --- | --- |
+| `DATABASE_URL` | Neon Postgres. Galeria e publicação |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob. Publicação |
+| `PIX_KEY` | Chave Pix estática do QR “Pague um café”. Uma chave Pix do Asaas funciona aqui |
+| `PIX_MERCHANT_NAME` | Opcional. Padrão `FIGSOM` |
+| `PIX_MERCHANT_CITY` | Opcional. Padrão `SAO PAULO` |
+
+Não há integração com gateway. O QR é um BR Code estático montado com `PIX_KEY`.
+
+```bash
+npm run migrate
+```
+
+A tabela `stickers` guarda `videoUrl` (até 8s, toca na galeria) e `whatsappUrl` (versão de 5s, ou a mesma URL quando um arquivo basta).
+
+## Deploy
+
+1. Na Vercel, importe https://github.com/agodiniz/figsom e preencha as variáveis.
+2. Crie o banco no Neon e rode `npm run migrate`.
+3. Crie um Blob store e use o token de leitura e escrita.
+4. Coloque em `PIX_KEY` a chave que vai receber, inclusive a chave Pix de uma conta Asaas.
+
+## Arquivo do WhatsApp
+
+A exportação é no navegador e sempre reencoda para MP4 512×512, H.264 **baseline** nível 3.1, sem B-frames (`-bf 0`), `yuv420p`, AAC-LC 44,1 kHz estéreo 96 kbps e `+faststart`. Se o baseline falhar, tenta main e depois uma faixa AAC silenciosa. Não publica arquivo fora desse perfil.
+
+O ffmpeg.wasm usado é o núcleo de **uma thread**, sem `SharedArrayBuffer`. O site não envia COOP/COEP. No iPhone, em HEVC/MOV ou acima de 720p, o aparelho decodifica o vídeo, grava o quadrado e só então o ffmpeg converte esse trecho curto. `@ffmpeg/core` é GPL-2.0-or-later; o restante do FigSom está sob a licença MIT.
+
+## Páginas e cookies
+
+`/termos` e `/privacidade` estão marcados como texto provisório. O aviso de cookies aparece na primeira visita. Cookies essenciais ficam sempre ligados. O cookie de medição só é gravado depois do aceite, e nenhum script de análise é carregado. Dá para mudar em **Preferências de cookies**, no rodapé.
