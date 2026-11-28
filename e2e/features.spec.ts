@@ -1,0 +1,91 @@
+import { readFileSync } from "node:fs"
+import { expect, test } from "@playwright/test"
+import { mockPublish } from "./helpers"
+
+const SAMPLE = "e2e/fixtures/sample.mp4"
+
+test("categoria é obrigatória, vai na publicação e o editor volta vazio", async ({ page }) => {
+  const sent = await mockPublish(page)
+  await page.goto("/criar")
+  await page.getByRole("button", { name: "Só o essencial" }).click()
+  await page.getByTestId("video-input").setInputFiles(SAMPLE)
+  await page.getByTestId("crop-stage").waitFor()
+
+  await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
+  await expect(page.getByText("Escolha uma categoria para a figurinha.")).toBeVisible()
+  await expect(page.getByTestId("crop-stage")).toBeVisible()
+
+  const futebol = page.getByTestId("category-picker").getByRole("button", { name: "Futebol" })
+  await futebol.click()
+  await expect(futebol).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByText("Escolha uma categoria para a figurinha.")).toHaveCount(0)
+  await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
+  await expect(page.getByTestId("download-sticker")).toBeVisible({ timeout: 150_000 })
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]?.category).toBe("futebol")
+
+  await page.getByRole("link", { name: "Galeria" }).click()
+  await page.waitForURL("**/")
+  await page.getByRole("link", { name: /Criar/ }).first().click()
+  await page.waitForURL("**/criar")
+  await expect(page.getByTestId("video-input")).toBeAttached()
+  await expect(page.getByTestId("download-sticker")).toHaveCount(0)
+})
+
+test("busca pelo nome e categoria ficam na URL", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Só o essencial" }).click()
+  const search = page.getByTestId("gallery-search")
+  const message = page.getByRole("heading", { name: /galeria|Nenhuma figurinha/i, level: 3 })
+  await expect(search.or(message).first()).toBeVisible()
+  test.skip((await search.count()) === 0, "galeria vazia ou sem banco: os filtros não aparecem")
+
+  await search.fill("nada-com-esse-nome-zzz")
+  await page.waitForURL(/q=nada-com-esse-nome-zzz/)
+  await expect(page.getByText(/Nenhuma figurinha com “nada-com-esse-nome-zzz” no nome/)).toBeVisible()
+
+  const memes = page.getByTestId("gallery-categories").getByRole("button", { name: "Memes" })
+  await memes.click()
+  await page.waitForURL(/categoria=memes/)
+  await expect(memes).toHaveAttribute("aria-pressed", "true")
+  expect(page.url()).toContain("q=nada-com-esse-nome-zzz")
+
+  await page.getByRole("button", { name: "Limpar busca" }).click()
+  await page.waitForURL((url) => !url.searchParams.has("q"))
+  await page.getByTestId("gallery-categories").getByRole("button", { name: "Todas" }).click()
+  await page.waitForURL((url) => url.search === "")
+})
+
+test("link de vídeo abre no mesmo editor de corte e enquadramento", async ({ page }) => {
+  const video = readFileSync(SAMPLE)
+  let asked: string | undefined
+  await page.route("**/api/link-video", async (route) => {
+    asked = (route.request().postDataJSON() as { url: string }).url
+    await route.fulfill({ body: video, contentType: "video/mp4", headers: { "Content-Length": String(video.length) } })
+  })
+  await page.goto("/criar")
+  await page.getByRole("button", { name: "Só o essencial" }).click()
+
+  await page.getByTestId("link-input").fill("https://exemplo.com/video.mp4")
+  await page.getByTestId("link-submit").click()
+  await expect(page.getByText("Cole um link de vídeo do TikTok, Instagram ou YouTube.")).toBeVisible()
+
+  await page.getByTestId("link-input").fill("youtube.com/shorts/dQw4w9WgXcQ")
+  await expect(page.getByText("Link do YouTube ✓")).toBeVisible()
+  await page.getByTestId("link-submit").click()
+  await expect(page.getByTestId("crop-stage")).toBeVisible()
+  expect(asked).toBe("https://youtube.com/shorts/dQw4w9WgXcQ")
+  await expect(page.getByTestId("category-picker")).toBeVisible()
+})
+
+test("botão Colar lê a área de transferência", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "só o Chromium deixa o teste liberar a área de transferência")
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  const video = readFileSync(SAMPLE)
+  await page.route("**/api/link-video", (route) => route.fulfill({ body: video, contentType: "video/mp4" }))
+  await page.goto("/criar")
+  await page.getByRole("button", { name: "Só o essencial" }).click()
+  await page.evaluate(() => navigator.clipboard.writeText("https://vm.tiktok.com/ZMabc123/"))
+  await page.getByTestId("link-paste").click()
+  await expect(page.getByTestId("crop-stage")).toBeVisible()
+})

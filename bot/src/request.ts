@@ -1,4 +1,5 @@
 /** Leitura do pedido e limites. Sem dependências do WhatsApp, para testar isolado. */
+import { findLink, youtubeStart, type FoundLink } from './link-download.ts';
 
 const CODE = /\bFIG-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
 
@@ -7,10 +8,38 @@ export function parseStickerCode(text: string): string | undefined {
   return CODE.exec(text)?.[1]?.toLowerCase();
 }
 
+/** "42", "42s", "0:42", "1:02:03", "0:42.5" → segundos. */
+export function parseTime(token: string): number | undefined {
+  const t = token.trim().toLowerCase();
+  if (/^\d+(?:[.,]\d+)?s?$/.test(t)) return Number(t.replace(/s$/, '').replace(',', '.'));
+  if (!/^\d{1,2}(?::\d{1,2}){1,2}(?:[.,]\d+)?$/.test(t)) return undefined;
+  const parts = t.replace(',', '.').split(':').map(Number);
+  if (parts.slice(1).some((p) => p >= 60)) return undefined;
+  return parts.reduce((total, part) => total * 60 + part, 0);
+}
+
+export type LinkRequest = { link: FoundLink; start: number };
+
+/**
+ * Pedido por link: "https://tiktok.com/… " com início opcional ("0:42" ou "42s") em qualquer
+ * lugar do texto. Sem tempo, vale o ?t= do YouTube ou o começo do vídeo.
+ */
+export function parseLinkRequest(text: string): LinkRequest | { error: string } | undefined {
+  const link = findLink(text);
+  if (!link) return undefined;
+  const rest = text.replace(link.url, ' ');
+  const token = rest.split(/\s+/).find((t) => /^\d[\d:.,]*s?$/i.test(t));
+  if (!token) return { link, start: link.platform === 'youtube' ? (youtubeStart(link.url) ?? 0) : 0 };
+  const start = parseTime(token);
+  if (start === undefined) return { error: `Não entendi o tempo "${token}". Mande assim: *0:42 <link>*.` };
+  return { link, start };
+}
+
 export const HELP_TEXT = (siteUrl: string) =>
   [
     'Oi! Eu sou o FigSom 🔊',
     `Escolha uma figurinha em ${siteUrl} e toque em *Receber com som no WhatsApp*. Eu mando ela aqui, com som.`,
+    'Também dá para mandar um *link do TikTok, Instagram ou YouTube*. Para começar num ponto do vídeo, escreva o tempo antes do link: *0:42 https://…*',
     'Depois é só tocar na figurinha e salvar nas favoritas.',
   ].join('\n\n');
 

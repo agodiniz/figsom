@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test"
+import { mockPublish, shots } from "./helpers"
 
-const shots = "/opt/cursor/artifacts"
+test.beforeEach(async ({ page }) => {
+  await mockPublish(page)
+})
 
 async function installShareMock(page: Page) {
   await page.addInitScript(() => {
@@ -36,6 +39,7 @@ async function exportSticker(page: Page) {
   await page.getByRole("button", { name: "Só o essencial" }).click()
   await page.getByTestId("video-input").setInputFiles("e2e/fixtures/sample.mp4")
   await page.getByTestId("crop-stage").waitFor()
+  await page.getByTestId("category-picker").getByRole("button", { name: "Memes" }).click()
   await page.getByRole("button", { name: "Exportar figurinha" }).click()
   await expect(page.getByTestId("create-sound-sticker")).toBeVisible({ timeout: 150_000 })
   await page.getByTestId("create-sound-sticker").scrollIntoViewIfNeeded()
@@ -76,6 +80,12 @@ test("saves the clip and shows how to create a sound sticker", async ({ page }, 
 
 test("sends the mp4 as a video when file share is unavailable", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "fallback is the desktop path")
+  // Sem publicação, o texto não leva link da galeria.
+  await page.route("**/api/stickers", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 503, json: { error: "Publicação ainda não está configurada.", code: "not_configured" } })
+      : route.continue(),
+  )
   await page.addInitScript(() => {
     const record: { calls: number } = { calls: 0 }
     Object.assign(window, { __figsomShare: record })

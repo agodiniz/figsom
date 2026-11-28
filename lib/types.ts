@@ -6,6 +6,12 @@ export type Sticker = {
   whatsappUrl: string
   duration: number
   createdAt: string
+  category: string | null
+}
+
+export type GalleryFilters = {
+  search: string | null
+  category: string | null
 }
 
 export type GalleryResult = {

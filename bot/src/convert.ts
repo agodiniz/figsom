@@ -1,5 +1,5 @@
 /**
- * MP4 do FigSom (512×512, até 5 s) → WebP animado + Ogg/Opus.
+ * Vídeo (MP4 do FigSom ou baixado de um link) → WebP animado 512×512 + Ogg/Opus, até 5 s.
  *
  * Parâmetros de codificação baseados em src/convert.ts de
  * https://github.com/coelhobugado/whatsapp-figurinhas-com-som (MIT, ver bot/NOTICE.md).
@@ -52,26 +52,30 @@ export function stepFilter([fps, , detail]: readonly [number, number, number]): 
   return steps.join(',');
 }
 
-export function audioArgs(source: string, seconds: number, output: string): string[] {
+const seekArgs = (start: number) => (start > 0 ? ['-ss', start.toFixed(3)] : []);
+
+export function audioArgs(source: string, seconds: number, output: string, start = 0): string[] {
   const fadeOut = Math.max(0, seconds - 0.12).toFixed(3);
   return [
-    '-loglevel', 'info', '-t', seconds.toFixed(3), '-i', source,
+    '-loglevel', 'info', ...seekArgs(start), '-t', seconds.toFixed(3), '-i', source,
     '-map', '0:a:0', '-vn', '-sn', '-dn', '-ac', '1', '-ar', '48000',
     '-af', `afade=t=in:d=0.02,afade=t=out:st=${fadeOut}:d=0.12,volumedetect`,
     '-c:a', 'libopus', '-b:a', '64k', '-application', 'audio', '-map_metadata', '-1', '-f', 'ogg', output,
   ];
 }
 
-export function webpArgs(source: string, seconds: number, step: readonly [number, number, number], output: string): string[] {
+export function webpArgs(
+  source: string, seconds: number, step: readonly [number, number, number], output: string, start = 0,
+): string[] {
   return [
-    '-loglevel', 'error', '-t', seconds.toFixed(3), '-i', source, '-an', '-vf', stepFilter(step),
+    '-loglevel', 'error', ...seekArgs(start), '-t', seconds.toFixed(3), '-i', source, '-an', '-vf', stepFilter(step),
     '-c:v', 'libwebp_anim', '-lossless', '0', '-quality', String(step[1]), '-compression_level', '4',
     '-loop', '0', '-f', 'webp', output,
   ];
 }
 
-async function extractAudio(source: string, seconds: number, output: string): Promise<{ audio: Buffer; silent: boolean }> {
-  const { stderr } = await ffmpeg(audioArgs(source, seconds, output), 60_000);
+async function extractAudio(source: string, seconds: number, output: string, start: number): Promise<{ audio: Buffer; silent: boolean }> {
+  const { stderr } = await ffmpeg(audioArgs(source, seconds, output, start), 60_000);
   const audio = await readFile(output);
   if (!audio.length) throw new ConversionError('O áudio saiu vazio.');
   if (audio.length > MAX_AUDIO_BYTES) throw new ConversionError('O áudio ficou grande demais.');
@@ -80,18 +84,25 @@ async function extractAudio(source: string, seconds: number, output: string): Pr
   return { audio, silent: raw !== undefined && maxVolume <= SILENCE_DB };
 }
 
-export async function convertSticker(input: Buffer, meta: StickerMetadata): Promise<ConvertedSticker> {
+/** `start`: segundo do vídeo onde a figurinha começa (para vídeos vindos de link). */
+export type ConvertOptions = { start?: number };
+
+export async function convertSticker(
+  input: Buffer, meta: StickerMetadata, { start = 0 }: ConvertOptions = {},
+): Promise<ConvertedSticker> {
   if (!input.length) throw new ConversionError('O arquivo da figurinha veio vazio.');
   return withTempDir(async (dir) => {
     const source = join(dir, 'entrada.mp4');
     await writeFile(source, input);
     const info = await probe(source);
     if (!info.hasVideo) throw new ConversionError('Não encontrei vídeo na figurinha.');
-    const seconds = Math.min(MAX_SECONDS, info.durationSec ?? MAX_SECONDS);
+    if (info.durationSec !== undefined && start >= info.durationSec)
+      throw new ConversionError(`O vídeo tem só ${Math.floor(info.durationSec)} s, então não dá para começar no ${Math.floor(start)} s.`);
+    const seconds = Math.min(MAX_SECONDS, (info.durationSec ?? start + MAX_SECONDS) - start);
     if (seconds < 0.2) throw new ConversionError('A figurinha é curta demais.');
 
     const audioTask = info.hasAudio
-      ? extractAudio(source, seconds, join(dir, 'som.ogg')).then(
+      ? extractAudio(source, seconds, join(dir, 'som.ogg'), start).then(
           (result) => ({ ...result, failed: false }),
           () => ({ audio: undefined, silent: false, failed: true }),
         )
@@ -101,7 +112,7 @@ export async function convertSticker(input: Buffer, meta: StickerMetadata): Prom
     let sticker: Buffer | undefined;
     for (let i = 0; i < LADDER.length && !sticker; i++) {
       const output = join(dir, `figurinha-${i}.webp`);
-      await ffmpeg(webpArgs(source, seconds, LADDER[i]!, output), 120_000);
+      await ffmpeg(webpArgs(source, seconds, LADDER[i]!, output, start), 120_000);
       if ((await stat(output)).size <= limit) sticker = addStickerMetadata(await readFile(output), meta);
     }
     if (!sticker) throw new ConversionError('Não consegui deixar a figurinha abaixo de 500 KB.');

@@ -4,6 +4,7 @@ import { io, revalidatePath } from "next/cache"
 import { blobToken, getSql } from "@/lib/db"
 import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
+import { isCategory, normalizeSearch } from "@/lib/categories"
 import { listStickers } from "@/lib/stickers"
 import { validateSticker } from "@/lib/validate-sticker"
 import { DURATION_TOLERANCE_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES } from "@/lib/constants"
@@ -22,7 +23,12 @@ export async function GET(request: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
     )
   }
-  const gallery = await listStickers()
+  const params = new URL(request.url).searchParams
+  const category = params.get("categoria")
+  const gallery = await listStickers({
+    search: normalizeSearch(params.get("q")),
+    category: isCategory(category) ? category : null,
+  })
   return NextResponse.json(gallery)
 }
 
@@ -120,6 +126,13 @@ export async function POST(request: Request) {
   }
 
   const title = sanitizeTitle(form.get("title"))
+  const category = form.get("category")
+  if (!isCategory(category)) {
+    return NextResponse.json(
+      { error: category ? "Essa categoria não existe." : "Escolha uma categoria para a figurinha." },
+      { status: 400 },
+    )
+  }
   const id = crypto.randomUUID()
   const token = blobToken()
   const sql = getSql()
@@ -166,8 +179,8 @@ export async function POST(request: Request) {
     })
     thumbnailUrl = thumbBlob.url
     await sql`
-      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration)
-      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration})
+      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category)
+      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category})
     `
     try {
       revalidatePath("/")
@@ -177,6 +190,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       id,
       title,
+      category,
       thumbnailUrl,
       videoUrl,
       whatsappUrl,

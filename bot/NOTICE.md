@@ -1,6 +1,6 @@
 # Créditos
 
-`src/sound-sticker.ts`, `src/webp.ts` e os parâmetros de codificação em `src/convert.ts` foram adaptados de
+`src/sound-sticker.ts`, `src/webp.ts`, `src/link-download.ts` e os parâmetros de codificação em `src/convert.ts` foram adaptados de
 [whatsapp-figurinhas-com-som](https://github.com/coelhobugado/whatsapp-figurinhas-com-som), sob a licença MIT:
 
 ```

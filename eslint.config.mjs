@@ -13,7 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // Serviço separado, com package.json e checagem próprios.
-    "bot/**",
+    "bot/**", "public/ffmpeg/**",
   ]),
 ]);
 

@@ -23,3 +23,47 @@ export function soundStickerChatHref(stickerId: string, number: string | null = 
   if (!number) return null
   return `https://wa.me/${number}?text=${encodeURIComponent(stickerRequestText(stickerId))}`
 }
+
+export type VideoPlatform = "tiktok" | "instagram" | "youtube"
+
+export const VIDEO_PLATFORM_NAME: Record<VideoPlatform, string> = {
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  youtube: "YouTube",
+}
+
+/** Os mesmos padrões de bot/src/link-download.ts: o que o site aceita, o bot sabe baixar. */
+const VIDEO_LINK_PATTERNS: [VideoPlatform, RegExp][] = [
+  ["tiktok", /^https?:\/\/(?:[a-z0-9-]+\.)?tiktok\.com\/\S+$/i],
+  ["instagram", /^https?:\/\/(?:www\.)?(?:instagram\.com|instagr\.am)\/(?:[^\s/]+\/)?(?:reels?|p|tv)\/\S+$/i],
+  ["youtube", /^https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com\/(?:watch\?\S*v=|shorts\/|live\/|embed\/)|youtu\.be\/)\S+$/i],
+]
+
+/** Link de vídeo aceito, já limpo, ou null. Aceita link colado sem "https://". */
+export function parseVideoLink(raw: string): { url: string; platform: VideoPlatform } | null {
+  let url = raw.trim()
+  if (!url) return null
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`
+  for (const [platform, pattern] of VIDEO_LINK_PATTERNS) {
+    if (pattern.test(url)) return { url, platform }
+  }
+  return null
+}
+
+/** "42", "42s", "0:42" ou "1:02:03". Vazio é válido (começa do início). */
+export function isValidStartTime(value: string) {
+  const t = value.trim()
+  if (!t) return true
+  if (/^\d+s?$/i.test(t)) return true
+  return /^\d{1,2}(?::[0-5]?\d){1,2}$/.test(t)
+}
+
+export function linkRequestText(url: string, start = "") {
+  const time = start.trim()
+  return `Quero figurinha com som 🔊 ${time ? `${time} ` : ""}${url}`
+}
+
+export function linkStickerChatHref(url: string, start = "", number: string | null = botNumber()) {
+  if (!number) return null
+  return `https://wa.me/${number}?text=${encodeURIComponent(linkRequestText(url, start))}`
+}

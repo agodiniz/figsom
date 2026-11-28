@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
+import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
 import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
 import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export-sticker"
@@ -11,6 +13,7 @@ import { whatsappFile } from "@/lib/whatsapp-share"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
 import { CropStage } from "@/components/editor/crop-stage"
+import { LinkRequest } from "@/components/editor/link-request"
 import { captureThumbnail, readSource } from "@/components/editor/source"
 import { TrimBar } from "@/components/editor/trim-bar"
 import { Button } from "@/components/ui/button"
@@ -27,7 +30,17 @@ type PublishState =
   | { status: "unavailable"; message: string }
   | { status: "failed"; message: string }
 
+/**
+ * Cada clique em "Criar figurinha" começa vazio. Com cacheComponents o Next guarda a página no
+ * <Activity> e devolveria a última figurinha; o bfcacheId muda a cada navegação nova e só se mantém
+ * no voltar/avançar do navegador.
+ */
 export function VideoEditor() {
+  const { bfcacheId } = useRouter()
+  return <Editor key={bfcacheId} />
+}
+
+function Editor() {
   const inputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const capturingRef = useRef(false)
@@ -46,6 +59,9 @@ export function VideoEditor() {
   const [center, setCenter] = useState({ x: 0, y: 0 })
   const [muted, setMuted] = useState(true)
   const [title, setTitle] = useState("")
+  const [category, setCategory] = useState<string | null>(null)
+  const [categoryMissing, setCategoryMissing] = useState(false)
+  const categoryRef = useRef<HTMLFieldSetElement>(null)
   const [status, setStatus] = useState("")
   const [progress, setProgress] = useState(0)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
@@ -107,6 +123,8 @@ export function VideoEditor() {
       setCenter({ x: next.width / 2, y: next.height / 2 })
       setMuted(true)
       setTitle("")
+      setCategory(null)
+      setCategoryMissing(false)
       setPhase("edit")
       const heavyPhone =
         isIOSDevice() || file.size > 40 * 1024 * 1024 || next.width * next.height > 1280 * 720
@@ -121,6 +139,12 @@ export function VideoEditor() {
 
   async function onExport() {
     if (!source) return
+    if (!category) {
+      setCategoryMissing(true)
+      categoryRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+      categoryRef.current?.querySelector("button")?.focus({ preventScroll: true })
+      return
+    }
     const video = videoRef.current
     if (video) {
       video.muted = false
@@ -237,6 +261,7 @@ export function VideoEditor() {
     }
     form.append("thumbnail", new File([thumb], "capa.jpg", { type: "image/jpeg" }))
     if (title.trim()) form.append("title", title.trim())
+    if (category) form.append("category", category)
     try {
       const response = await fetch("/api/stickers", { method: "POST", body: form })
       const data = (await response.json().catch(() => ({}))) as { error?: string; id?: string }
@@ -319,6 +344,7 @@ export function VideoEditor() {
             {error}
           </p>
         ) : null}
+        <LinkRequest onFile={accept} busy={reading} />
       </section>
     )
   }
@@ -475,7 +501,44 @@ export function VideoEditor() {
             className="h-12 text-base"
             onChange={(event) => setTitle(event.target.value)}
           />
+          <p className="text-xs text-[#111B21]/60">É pelo nome que as pessoas acham a figurinha na busca.</p>
         </div>
+        <fieldset
+          ref={categoryRef}
+          className="grid gap-2"
+          aria-invalid={categoryMissing || undefined}
+          aria-describedby={categoryMissing ? "categoria-erro" : undefined}
+        >
+          <legend className="mb-2 text-sm font-medium">Categoria</legend>
+          <div className="flex flex-wrap gap-2" data-testid="category-picker">
+            {CATEGORIES.map((option) => {
+              const selected = category === option.slug
+              return (
+                <button
+                  key={option.slug}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setCategory(option.slug)
+                    setCategoryMissing(false)
+                  }}
+                  className={`min-h-10 touch-manipulation rounded-full border px-3.5 text-sm font-medium transition-colors ${
+                    selected
+                      ? "border-[#128C7E] bg-[#128C7E] text-white"
+                      : "border-[#111B21]/15 bg-white text-[#111B21] hover:border-[#128C7E]/50"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              )
+            })}
+          </div>
+          {categoryMissing ? (
+            <p id="categoria-erro" role="alert" className="text-sm font-medium text-[#9b1c1c]">
+              Escolha uma categoria para a figurinha.
+            </p>
+          ) : null}
+        </fieldset>
         <p className="text-sm leading-relaxed text-[#111B21]/70">
           O corte acontece neste aparelho. O vídeo original não vai para o servidor. A galeria toca o trecho
           inteiro, até 8 segundos. Baixar para WhatsApp entrega no máximo 5 segundos.
