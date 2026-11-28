@@ -1,0 +1,266 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { Check, Coffee } from "lucide-react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { formatBRL } from "@/lib/format"
+import { cn } from "@/lib/utils"
+
+type Choice = "5" | "10" | "custom" | "open"
+
+type PixResponse = {
+  enabled?: boolean
+  payload?: string
+  qrDataUrl?: string
+  error?: string
+  amount?: number | null
+}
+
+export function DonationButton({ appearance = "header" }: { appearance?: "header" | "quiet" }) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          aria-label="Pague um café"
+          variant={appearance === "header" ? "outline" : "ghost"}
+          className={cn(
+            "h-11",
+            appearance === "header" &&
+              "border-[#e6c42a] bg-[#FFD93D] text-[#111B21] hover:bg-[#f2cb22]",
+          )}
+        >
+          <Coffee />
+          <span className={appearance === "header" ? "hidden sm:inline" : undefined}>
+            Pague um café
+          </span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DonationForm active={open} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function DonationForm({ active }: { active: boolean }) {
+  const [choice, setChoice] = useState<Choice>("5")
+  const [custom, setCustom] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [result, setResult] = useState<PixResponse | null>(null)
+  const amount = amountFor(choice, custom)
+
+  useEffect(() => {
+    if (!active) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      if (amount === undefined) {
+        setResult(null)
+        setLoading(false)
+        return
+      }
+      setLoading(true)
+      setCopied(false)
+      try {
+        const params = new URLSearchParams()
+        if (amount != null) params.set("amount", amount.toFixed(2))
+        const response = await fetch(`/api/pix?${params.toString()}`, { signal: controller.signal })
+        const data = (await response.json()) as PixResponse
+        if (!response.ok) {
+          setResult({ error: data.error ?? "Não consegui gerar o QR." })
+        } else {
+          setResult(data)
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return
+        setResult({ error: "Não consegui gerar o QR agora." })
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }, choice === "custom" ? 350 : 0)
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [active, amount, choice])
+
+  async function copy() {
+    if (!result?.payload) return
+    try {
+      await navigator.clipboard.writeText(result.payload)
+      setCopied(true)
+      toast.success("Código Pix copiado.")
+    } catch {
+      toast.error("Não deu para copiar. Seleciona o código e copia na mão.")
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-lg">Pague um café</DialogTitle>
+        <DialogDescription>
+          Se o FigSom te ajudou, manda um café. O Pix cai direto, sem maquininha no meio.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Valor do café">
+        <ChoiceButton current={choice} value="5" onSelect={setChoice}>
+          R$ 5
+        </ChoiceButton>
+        <ChoiceButton current={choice} value="10" onSelect={setChoice}>
+          R$ 10
+        </ChoiceButton>
+        <ChoiceButton current={choice} value="custom" onSelect={setChoice}>
+          Outro valor
+        </ChoiceButton>
+        <ChoiceButton current={choice} value="open" onSelect={setChoice}>
+          Valor livre
+        </ChoiceButton>
+      </div>
+
+      {choice === "custom" ? (
+        <label className="grid gap-1.5 text-sm font-medium">
+          Valor
+          <Input
+            inputMode="decimal"
+            placeholder="15,00"
+            value={custom}
+            onChange={(event) => setCustom(event.target.value)}
+            className="h-11"
+            aria-describedby="pix-valor-ajuda"
+          />
+          <span id="pix-valor-ajuda" className="font-normal text-muted-foreground">
+            Entre R$ 1 e R$ 500.
+          </span>
+        </label>
+      ) : null}
+
+      {choice === "open" ? (
+        <p className="text-sm text-muted-foreground">No app do banco você escolhe o valor.</p>
+      ) : null}
+
+      <PixPreview loading={loading} result={result} amount={amount} copied={copied} onCopy={copy} />
+    </>
+  )
+}
+
+function ChoiceButton({
+  current,
+  value,
+  onSelect,
+  children,
+}: {
+  current: Choice
+  value: Choice
+  onSelect: (value: Choice) => void
+  children: string
+}) {
+  const selected = current === value
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={() => onSelect(value)}
+      className={cn(
+        "h-11 rounded-xl border text-sm font-semibold transition-colors",
+        selected
+          ? "border-[#128C7E] bg-[#25D366] text-[#111B21]"
+          : "border-black/10 bg-white text-[#111B21] hover:bg-[#f4f6f5]",
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function PixPreview({
+  loading,
+  result,
+  amount,
+  copied,
+  onCopy,
+}: {
+  loading: boolean
+  result: PixResponse | null
+  amount: number | null | undefined
+  copied: boolean
+  onCopy: () => void
+}) {
+  if (amount === undefined && !loading) {
+    return <p className="text-sm text-muted-foreground">Digita um valor para gerar o código.</p>
+  }
+  if (loading || !result) {
+    return (
+      <div className="grid justify-items-center gap-3 py-4" aria-live="polite">
+        <div className="size-48 animate-pulse rounded-2xl bg-black/5" />
+        <p className="text-sm text-muted-foreground">Gerando QR…</p>
+      </div>
+    )
+  }
+  if (result.enabled === false) {
+    return (
+      <p className="rounded-xl bg-[#f4f6f5] px-3 py-4 text-sm leading-relaxed">
+        O Pix deste projeto ainda não foi configurado.
+      </p>
+    )
+  }
+  if (!result.payload || !result.qrDataUrl) {
+    return <p className="text-sm">{result.error ?? "Não consegui gerar o QR agora."}</p>
+  }
+
+  return (
+    <div className="grid gap-3">
+      <div className="mx-auto w-52 rounded-2xl bg-white p-3 ring-1 ring-black/10">
+        {/* QR is a generated data URL, not a remote image. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={result.qrDataUrl} alt="QR Code Pix para pagar um café" className="h-auto w-full" />
+      </div>
+      <p className="text-center text-sm font-medium">
+        {amount == null ? "Valor livre" : formatBRL(amount)}
+      </p>
+      <label className="grid gap-1.5 text-sm font-medium">
+        Código Pix
+        <textarea
+          readOnly
+          value={result.payload}
+          rows={3}
+          className="w-full resize-none rounded-xl border border-input bg-white px-3 py-2 font-mono text-xs leading-relaxed"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      </label>
+      <Button type="button" onClick={onCopy} className="h-11 bg-[#25D366] text-[#111B21] hover:bg-[#1ebe5d]">
+        {copied ? <Check /> : null}
+        {copied ? "Copiado" : "Copiar código"}
+      </Button>
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">
+        Abra o app do banco, escolha Pix copia e cola e cole o código.
+      </p>
+    </div>
+  )
+}
+
+function amountFor(choice: Choice, custom: string): number | null | undefined {
+  if (choice === "5") return 5
+  if (choice === "10") return 10
+  if (choice === "open") return null
+  const normalized = custom.trim().replace(",", ".")
+  if (!normalized) return undefined
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return undefined
+  const value = Math.round(Number(normalized) * 100) / 100
+  if (value < 1 || value > 500) return undefined
+  return value
+}
