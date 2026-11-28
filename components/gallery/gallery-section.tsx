@@ -1,9 +1,24 @@
+import { GalleryFilters } from "@/components/gallery/gallery-filters"
 import { GalleryGrid } from "@/components/gallery/gallery-grid"
 import { GalleryMessage } from "@/components/gallery/gallery-state"
+import { categoryLabel, isCategory, normalizeSearch } from "@/lib/categories"
 import { listStickers } from "@/lib/stickers"
 
-export async function GallerySection() {
-  const result = await listStickers()
+export type GallerySearchParams = Promise<{ [key: string]: string | string[] | undefined }>
+
+function first(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value
+}
+
+export async function GallerySection({ searchParams }: { searchParams: GallerySearchParams }) {
+  const params = await searchParams
+  const rawSearch = first(params.q) ?? ""
+  const rawCategory = first(params.categoria)
+  const category = isCategory(rawCategory) ? rawCategory : null
+  const search = normalizeSearch(rawSearch)
+  const filtering = Boolean(search || category)
+
+  const result = await listStickers({ search, category })
   if (result.error) {
     return (
       <GalleryMessage
@@ -21,7 +36,7 @@ export async function GallerySection() {
       />
     )
   }
-  if (result.stickers.length === 0) {
+  if (result.stickers.length === 0 && !filtering) {
     return (
       <GalleryMessage
         title="Nenhuma figurinha por aqui ainda."
@@ -30,5 +45,26 @@ export async function GallerySection() {
       />
     )
   }
-  return <GalleryGrid stickers={result.stickers} />
+
+  const where = [
+    search ? `com “${rawSearch.trim().slice(0, 60)}” no nome` : null,
+    category ? `em ${categoryLabel(category)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" ")
+
+  return (
+    <>
+      <GalleryFilters search={rawSearch.slice(0, 60)} category={category} />
+      {result.stickers.length === 0 ? (
+        <GalleryMessage
+          title={`Nenhuma figurinha ${where}.`}
+          body="Tenta outro nome ou outra categoria. Ou cria uma nova."
+          action
+        />
+      ) : (
+        <GalleryGrid stickers={result.stickers} />
+      )}
+    </>
+  )
 }

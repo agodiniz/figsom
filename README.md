@@ -60,7 +60,24 @@ O ffmpeg.wasm usado é o núcleo de **uma thread**, sem `SharedArrayBuffer`. O s
 Um arquivo baixado não vira figurinha com som: o WhatsApp não aceita importar áudio em figurinha. A pasta
 [`bot/`](bot/README.md) é um número de WhatsApp que responde com a figurinha sonora pronta. Com
 `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` preenchida, a galeria e o editor mostram **Receber com som no WhatsApp**, que
-abre `wa.me/<número>` com o código `FIG-<id>` escrito. O bot usa cliente não oficial e o número pode ser
+abre `wa.me/<número>` com o código `FIG-<id>` escrito. O bot também aceita um link de TikTok, Instagram ou
+YouTube mandado direto no WhatsApp.
+
+## Busca e categorias
+
+A galeria tem busca pelo nome e filtro por categoria, guardados na URL (`/?q=risada&categoria=memes`), então
+dá para compartilhar uma busca. A busca ignora acento e maiúsculas. As categorias são fixas, ficam em
+`lib/categories.ts` e na regra `stickers_category_check` de `sql/002_categories.sql`: ao mudar uma, mude a
+outra (um teste confere). Quem publica é obrigado a escolher a categoria no editor (as figurinhas antigas ficam sem). `npm run migrate`
+aplica todos os arquivos de `sql/` em ordem. Rode antes do deploy, porque a galeria lê a coluna `category`.
+
+## Vídeo por link
+
+Em `/criar`, **Colar link** lê a área de transferência e busca o vídeo de TikTok, Instagram ou YouTube. A
+rota `/api/link-video` acha o arquivo com `@tobyg74/tiktok-api-dl`, `instagram-url-direct` e `youtubei.js`
+e repassa em stream, sem gravar nada (até 100 MB, 10 links a cada 10 minutos por IP). O editor recebe o
+vídeo como um upload, com o mesmo corte e enquadramento. No YouTube vem a versão 360p. Instagram só com post
+público. Esses scrapers quebram quando as plataformas mudam, e aí é preciso atualizar a versão. O bot usa cliente não oficial e o número pode ser
 bloqueado. Leia o README do bot antes de ligar.
 
 ## Páginas e cookies

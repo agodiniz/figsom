@@ -2,7 +2,8 @@ import { unstable_rethrow } from "next/navigation"
 import { io } from "next/cache"
 import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
-import type { GalleryResult, Sticker } from "@/lib/types"
+import { likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
+import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
 
 type StickerRow = {
   id: string
@@ -12,9 +13,13 @@ type StickerRow = {
   whatsappUrl: string | null
   duration: number | string
   createdAt: string | Date
+  category?: string | null
 }
 
-export async function listStickers(): Promise<GalleryResult> {
+/** `filters` já validados: busca normalizada (normalizeSearch) e slug de categoria conhecido. */
+export async function listStickers(
+  filters: GalleryFilters = { search: null, category: null },
+): Promise<GalleryResult> {
   await io()
   const sql = getSql()
   if (!sql) {
@@ -22,9 +27,15 @@ export async function listStickers(): Promise<GalleryResult> {
   }
 
   try {
+    const pattern = filters.search ? likePattern(filters.search) : null
     const rows = await sql`
-      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt"
+      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category
       FROM stickers
+      WHERE (${filters.category}::text IS NULL OR category = ${filters.category})
+        AND (
+          ${pattern}::text IS NULL
+          OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) LIKE ${pattern}
+        )
       ORDER BY "createdAt" DESC
       LIMIT 60
     `
@@ -55,5 +66,6 @@ export function mapSticker(row: StickerRow): Sticker {
     whatsappUrl: row.whatsappUrl || row.videoUrl,
     duration: Number(row.duration),
     createdAt: Number.isNaN(created.getTime()) ? new Date(0).toISOString() : created.toISOString(),
+    category: row.category ?? null,
   }
 }

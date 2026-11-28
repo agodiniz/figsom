@@ -14,6 +14,11 @@ export default function PrivacidadePage() {
         convertido no seu navegador.
       </p>
       <p>
+        Se você usar um link do TikTok, Instagram ou YouTube, o nosso servidor busca o vídeo nessa plataforma e
+        repassa ao seu navegador, sem guardar o vídeo nem o link. A plataforma vê o pedido vindo do servidor do
+        FigSom, não de você.
+      </p>
+      <p>
         Se você publicar, guardamos a figurinha final (a versão de até 8 segundos e, quando o trecho passa de 5
         segundos, a versão cortada para o WhatsApp), a capa, a duração, um título opcional e a data. Esses
         arquivos ficam públicos na galeria. Não há identificação de quem enviou.

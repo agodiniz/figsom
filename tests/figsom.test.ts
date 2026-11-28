@@ -193,3 +193,42 @@ test("bot link opens wa.me with the sticker code only when the number is valid",
   assert.equal(new URL(href!).searchParams.get("text"), stickerRequestText(id))
   assert.ok(stickerRequestText(id).includes(`FIG-${id}`))
 })
+
+test("video links from TikTok, Instagram and YouTube open the bot chat", async () => {
+  const { isValidStartTime, linkStickerChatHref, parseVideoLink } = await import("../lib/whatsapp-bot.ts")
+  assert.equal(parseVideoLink("https://vm.tiktok.com/ZMabc123/")?.platform, "tiktok")
+  assert.equal(parseVideoLink("instagram.com/reel/C1a2b3/")?.url, "https://instagram.com/reel/C1a2b3/")
+  assert.equal(parseVideoLink("https://youtu.be/dQw4w9WgXcQ")?.platform, "youtube")
+  assert.equal(parseVideoLink("https://exemplo.com/video.mp4"), null)
+  assert.equal(parseVideoLink("https://tiktok.com.golpe.net/x"), null)
+  assert.equal(isValidStartTime(""), true)
+  assert.equal(isValidStartTime("0:42"), true)
+  assert.equal(isValidStartTime("abc"), false)
+  const href = linkStickerChatHref("https://youtu.be/dQw4w9WgXcQ", "0:42", "5588999999999")
+  assert.ok(href?.startsWith("https://wa.me/5588999999999?text="))
+  assert.ok(decodeURIComponent(href!.split("text=")[1]).endsWith("0:42 https://youtu.be/dQw4w9WgXcQ"))
+  assert.equal(linkStickerChatHref("https://youtu.be/dQw4w9WgXcQ", "", null), null)
+})
+
+test("search ignores accents, case and extra spaces, and escapes LIKE wildcards", async () => {
+  const { normalizeSearch, likePattern, isCategory, categoryLabel, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } =
+    await import("../lib/categories.ts")
+  assert.equal(normalizeSearch("  Risada   da TIA  "), "risada da tia")
+  assert.equal(normalizeSearch("Ação Câmera"), "acao camera")
+  assert.equal(normalizeSearch("   "), null)
+  assert.equal(normalizeSearch(42), null)
+  assert.equal(normalizeSearch("a".repeat(200))?.length, 60)
+  assert.equal(likePattern("100%_ok"), "%100\\%\\_ok%")
+  assert.equal(isCategory("memes"), true)
+  assert.equal(isCategory("drop table"), false)
+  assert.equal(categoryLabel("bom-dia"), "Bom dia")
+  assert.equal(SQL_ACCENTS_FROM.length, SQL_ACCENTS_TO.length)
+})
+
+test("the SQL constraint lists the same categories as the app", async () => {
+  const { CATEGORIES } = await import("../lib/categories.ts")
+  const { readFileSync } = await import("node:fs")
+  const sql = readFileSync(new URL("../sql/002_categories.sql", import.meta.url), "utf8")
+  const inSql = [...sql.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).filter((s) => s !== "stickers_category_check")
+  assert.deepEqual(inSql.sort(), CATEGORIES.map((c) => c.slug).sort())
+})

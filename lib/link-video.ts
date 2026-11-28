@@ -1,0 +1,118 @@
+/**
+ * Descobre o arquivo de vídeo por trás de um link de TikTok, Instagram ou YouTube (só no servidor).
+ *
+ * Fontes adaptadas de bot/src/link-download.ts, que vem de
+ * https://github.com/coelhobugado/whatsapp-figurinhas-com-som (MIT, ver bot/NOTICE.md).
+ * Esses scrapers quebram de vez em quando, então cada plataforma tenta mais de uma fonte.
+ */
+import type { VideoPlatform } from "@/lib/whatsapp-bot"
+
+export const LINK_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+
+export type LinkCandidate = { url: string; title?: string; headers?: Record<string, string> }
+
+/** Erro com mensagem pronta para mostrar ao usuário. */
+export class LinkVideoError extends Error {}
+
+type Source = { name: string; resolve: (link: string) => Promise<LinkCandidate[]> }
+
+/** Só HTTPS: o endereço vem de um scraper e o servidor vai buscá-lo. */
+const httpsOnly = (urls: (string | undefined | null)[]) =>
+  urls.filter((u): u is string => typeof u === "string" && /^https:\/\//i.test(u))
+
+export function youtubeId(url: string) {
+  return /(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/.exec(url)?.[1]
+}
+
+const SOURCES: Record<VideoPlatform, Source[]> = {
+  tiktok: [
+    {
+      name: "tiktok-api-dl v1",
+      async resolve(link) {
+        const { default: tt } = await import("@tobyg74/tiktok-api-dl")
+        const r = await tt.Downloader(link, { version: "v1" })
+        if (r.status !== "success" || !r.result) throw new Error(r.message ?? "sem resultado")
+        if (r.result.type === "image") throw new LinkVideoError("Esse TikTok é um post de fotos, não um vídeo.")
+        return httpsOnly(r.result.video?.playAddr ?? []).map((url) => ({
+          url,
+          title: r.result?.desc,
+          headers: { Referer: "https://www.tiktok.com/" },
+        }))
+      },
+    },
+    {
+      name: "tiktok-api-dl v2",
+      async resolve(link) {
+        const { default: tt } = await import("@tobyg74/tiktok-api-dl")
+        const r = await tt.Downloader(link, { version: "v2" })
+        if (r.status !== "success" || !r.result) throw new Error(r.message ?? "sem resultado")
+        return httpsOnly(r.result.video?.playAddr ?? []).map((url) => ({ url, title: r.result?.desc }))
+      },
+    },
+  ],
+  instagram: [
+    {
+      name: "instagram-url-direct",
+      async resolve(link) {
+        const { instagramGetUrl } = await import("instagram-url-direct")
+        const r = await instagramGetUrl(link, { retries: 1, delay: 500 })
+        const videos = r.media_details.filter((m) => m.type === "video").map((m) => m.url)
+        if (!videos.length && r.media_details.length) {
+          throw new LinkVideoError("Esse post do Instagram só tem fotos, não um vídeo.")
+        }
+        return httpsOnly(videos).map((url) => ({ url, title: r.post_info?.caption }))
+      },
+    },
+  ],
+  youtube: [
+    {
+      // Cliente ANDROID: MP4 com vídeo e áudio juntos (360p), sem decifrar assinatura.
+      name: "youtubei.js",
+      async resolve(link) {
+        const id = youtubeId(link)
+        if (!id) throw new LinkVideoError("Não reconheci esse link do YouTube.")
+        const { Innertube, Log } = await import("youtubei.js")
+        Log.setLevel(Log.Level.NONE)
+        const yt = await Innertube.create({ retrieve_player: false })
+        for (const client of ["ANDROID", "MWEB"] as const) {
+          const info = await yt.getBasicInfo(id, { client }).catch(() => undefined)
+          const formats = (info?.streaming_data?.formats ?? []).filter(
+            (f) => f.url && f.has_audio !== false && f.mime_type?.startsWith("video/mp4"),
+          )
+          if (formats.length) {
+            return httpsOnly(formats.map((f) => f.url)).map((url) => ({ url, title: info?.basic_info.title }))
+          }
+        }
+        throw new Error("nenhum formato com áudio")
+      },
+    },
+  ],
+}
+
+function withTimeout<T>(work: Promise<T>, ms: number, label: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label}: tempo esgotado`)), ms)
+  })
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
+}
+
+/** Tenta as fontes em ordem e devolve os endereços de vídeo achados (até 3 por fonte). */
+export async function* findLinkVideos(
+  url: string,
+  platform: VideoPlatform,
+  log: (message: string) => void = () => {},
+): AsyncGenerator<LinkCandidate> {
+  let userError: LinkVideoError | undefined
+  for (const source of SOURCES[platform]) {
+    try {
+      const candidates = await withTimeout(source.resolve(url), 25_000, source.name)
+      for (const candidate of candidates.slice(0, 3)) yield candidate
+    } catch (error) {
+      if (error instanceof LinkVideoError) userError ??= error
+      else log(`${source.name} falhou: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  if (userError) throw userError
+}

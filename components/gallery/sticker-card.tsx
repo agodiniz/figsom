@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Download, Pause, Play, Volume2 } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
+import { categoryLabel } from "@/lib/categories"
 import { formatSeconds } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
@@ -95,6 +96,13 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
         <p className="truncate text-sm font-medium">{sticker.title || "Figurinha"}</p>
         <p className="shrink-0 text-xs text-[#111B21]/55">{formatSeconds(sticker.duration)}</p>
       </div>
+      {categoryLabel(sticker.category) ? (
+        <p className="mt-1 px-0.5">
+          <span className="inline-flex rounded-full bg-[#128C7E]/10 px-2 py-0.5 text-[11px] font-medium text-[#0b6b60]">
+            {categoryLabel(sticker.category)}
+          </span>
+        </p>
+      ) : null}
       <div className="mt-3">
         <WhatsappSendButton
           remoteUrl={mediaPath(sticker.whatsappUrl)}

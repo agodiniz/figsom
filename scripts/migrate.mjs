@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import pg from "pg"
@@ -11,12 +11,16 @@ if (!url) {
   process.exit(1)
 }
 
-const schema = readFileSync(new URL("../sql/001_stickers.sql", import.meta.url), "utf8")
+const sqlDir = new URL("../sql/", import.meta.url)
+const files = readdirSync(sqlDir).filter((name) => name.endsWith(".sql")).sort()
 const client = new pg.Client({ connectionString: url })
 
 try {
   await client.connect()
-  await client.query(schema)
+  for (const name of files) {
+    await client.query(readFileSync(new URL(name, sqlDir), "utf8"))
+    console.log(`${name} aplicado.`)
+  }
   console.log("Tabela stickers pronta.")
 } catch (error) {
   const message = error instanceof Error ? error.message : "falha desconhecida"
