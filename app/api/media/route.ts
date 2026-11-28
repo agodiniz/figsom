@@ -7,6 +7,8 @@ import { safeErrorMessage } from "@/lib/sanitize"
 import { isPublicBlobUrl } from "@/lib/media-url"
 import { isJpeg, isMp4 } from "@/lib/mp4"
 
+const MAX_MEDIA_BYTES = 8 * 1024 * 1024
+
 export async function GET(request: Request) {
   await io()
   const limit = rateLimit(clientKey(request, "media"), 300, 60 * 1000)
@@ -44,12 +46,13 @@ export async function GET(request: Request) {
     if (!upstream.ok || !upstream.body) {
       return new NextResponse("Não consegui abrir a mídia.", { status: 502 })
     }
-    const length = Number(upstream.headers.get("content-length") || "0")
-    if (length > 8 * 1024 * 1024) {
+    const declared = Number(upstream.headers.get("content-length") || "0")
+    if (declared > MAX_MEDIA_BYTES) {
       return new NextResponse("Arquivo grande demais.", { status: 413 })
     }
 
-    const bytes = new Uint8Array(await upstream.arrayBuffer())
+    const bytes = await readCapped(upstream.body, MAX_MEDIA_BYTES)
+    if (!bytes) return new NextResponse("Arquivo grande demais.", { status: 413 })
     const address = target.toString()
     const isWhatsapp = row.whatsappUrl === address
     const isFull = row.videoUrl === address
@@ -75,4 +78,28 @@ export async function GET(request: Request) {
     console.error("media proxy failed", safeErrorMessage(error))
     return new NextResponse("Não consegui abrir a mídia.", { status: 502 })
   }
+}
+
+async function readCapped(body: ReadableStream<Uint8Array>, max: number) {
+  const reader = body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (!value) continue
+    total += value.byteLength
+    if (total > max) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return bytes
 }

@@ -13,8 +13,15 @@ export const maxDuration = 60
 
 const BODY_LIMIT = MAX_PUBLISH_VIDEO_BYTES * 2 + MAX_PUBLISH_THUMB_BYTES + 64_000
 
-export async function GET() {
+export async function GET(request: Request) {
   await io()
+  const limit = rateLimit(clientKey(request, "gallery"), 120, 60 * 1000)
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Calma aí. Espera um pouco antes de atualizar a galeria." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
+    )
+  }
   const gallery = await listStickers()
   return NextResponse.json(gallery)
 }

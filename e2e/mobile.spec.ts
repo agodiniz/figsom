@@ -6,7 +6,14 @@ test("mobile shell, cookies, legal pages, editor and donation", async ({ page },
   const shot = (name: string, fullPage = false) =>
     page.screenshot({ path: `${shots}/${name}_${testInfo.project.name}.png`, fullPage })
 
-  await page.goto("/")
+  const home = await page.goto("/")
+  const headers = home?.headers() ?? {}
+  expect(headers["x-content-type-options"]).toBe("nosniff")
+  expect(headers["x-frame-options"]).toBe("DENY")
+  expect(headers["content-security-policy"] ?? "").toContain("frame-ancestors 'none'")
+  expect(headers["content-security-policy"] ?? "").not.toContain("require-corp")
+  expect(headers["cross-origin-embedder-policy"]).toBeUndefined()
+  expect(headers["cross-origin-opener-policy"]).toBeUndefined()
   await expect(page.getByRole("heading", { name: "Seu vídeo vira figurinha com som." })).toBeVisible()
   await expect(page.getByTestId("cookie-banner")).toBeVisible()
   await shot("cookies", true)

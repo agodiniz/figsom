@@ -40,20 +40,19 @@ function readServerConsent() {
   return "unset"
 }
 
-export function CookieConsent() {
+export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
   const bannerRef = useRef<HTMLDivElement>(null)
   const stored = useSyncExternalStore(subscribeConsent, readClientConsent, readServerConsent)
   const [open, setOpen] = useState(false)
   const [measure, setMeasure] = useState(false)
-
-  useEffect(() => {
-    const onOpen = () => {
+  const [seenSignal, setSeenSignal] = useState(openSignal)
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal)
+    if (openSignal > 0) {
       setMeasure(readConsent() === "measurement")
       setOpen(true)
     }
-    window.addEventListener("figsom:cookies", onOpen)
-    return () => window.removeEventListener("figsom:cookies", onOpen)
-  }, [])
+  }
 
   const showBanner = stored !== "essential" && stored !== "measurement" && !open
 
