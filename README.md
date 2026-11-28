@@ -50,6 +50,8 @@ A tabela `stickers` guarda `videoUrl` (até 8s, toca na galeria) e `whatsappUrl`
 
 A exportação é no navegador e sempre reencoda para MP4 512×512, H.264 **baseline** nível 3.1, sem B-frames (`-bf 0`), `yuv420p`, AAC-LC 44,1 kHz estéreo 96 kbps e `+faststart`. Se o baseline falhar, tenta main e depois uma faixa AAC silenciosa. Não publica arquivo fora desse perfil.
 
+**Criar figurinha com som no WhatsApp** guarda esse MP4 de até 5 segundos no aparelho: no iPhone a folha de compartilhamento deixa salvar o vídeo em Fotos; no Android o arquivo baixa. Em seguida o site mostra o caminho dentro do WhatsApp (conversa, Criar figurinha, botão de som, áudio original). Não existe formato público para uma figurinha com som: o MP4 compartilhado chega como vídeo, e o WebP não carrega áudio. **Enviar como vídeo** usa o mesmo arquivo na folha de compartilhamento, sem texto junto. Se o aparelho não compartilha arquivos, o site baixa `figsom.mp4` e abre o WhatsApp com uma frase curta e, se a figurinha foi publicada, o link da galeria.
+
 O ffmpeg.wasm usado é o núcleo de **uma thread**, sem `SharedArrayBuffer`. O site não envia COOP/COEP. No iPhone, em HEVC/MOV ou acima de 720p, o aparelho decodifica o vídeo, grava o quadrado e só então o ffmpeg converte esse trecho curto. `@ffmpeg/core` é GPL-2.0-or-later; o restante do FigSom está sob a licença MIT.
 
 ## Páginas e cookies

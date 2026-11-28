@@ -10,6 +10,7 @@ import { validateSourceFile } from "../lib/source-file.ts"
 import { needsSeparateWhatsappFile, whatsappClipSeconds } from "../lib/sticker-versions.ts"
 import { validateSticker } from "../lib/validate-sticker.ts"
 import { whatsappVideoFlags } from "../lib/whatsapp-encode.ts"
+import { SOUND_STICKER_NOTE, SOUND_STICKER_STEPS, whatsappFallbackText, whatsappFile } from "../lib/whatsapp-share.ts"
 
 test("crc16 matches the CCITT-FALSE vector", () => {
   assert.equal(crc16("123456789"), "29B1")
@@ -111,6 +112,21 @@ test("rate limit key trusts the platform IP, not a spoofed first hop", () => {
   })
   assert.equal(clientKey(firstHop, "publish"), clientKey(lastHop, "publish"))
   assert.notEqual(clientKey(firstHop, "publish"), clientKey(direct, "publish"))
+})
+
+test("whatsapp share file is an mp4 named figsom.mp4 and the fallback text stays short", () => {
+  const file = whatsappFile(new Blob(["x"], { type: "video/mp4" }))
+  assert.equal(file.name, "figsom.mp4")
+  assert.equal(file.type, "video/mp4")
+  const plain = whatsappFallbackText(null)
+  assert.match(plain, /FigSom/)
+  assert.equal(plain.includes("http"), false)
+  const linked = whatsappFallbackText("https://figsom.example/#figurinha-1")
+  assert.ok(linked.startsWith(plain))
+  assert.ok(linked.endsWith("https://figsom.example/#figurinha-1"))
+  assert.equal(SOUND_STICKER_STEPS.length, 5)
+  assert.match(SOUND_STICKER_STEPS[3], /botão de som/)
+  assert.match(SOUND_STICKER_NOTE, /aos poucos/)
 })
 
 test("media proxy only accepts a public Vercel Blob host", () => {
