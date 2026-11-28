@@ -1,0 +1,106 @@
+/** Leitura do pedido e limites. Sem dependências do WhatsApp, para testar isolado. */
+
+const CODE = /\bFIG-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
+
+/** Id da figurinha no texto "… FIG-<uuid>", ou undefined. */
+export function parseStickerCode(text: string): string | undefined {
+  return CODE.exec(text)?.[1]?.toLowerCase();
+}
+
+export const HELP_TEXT = (siteUrl: string) =>
+  [
+    'Oi! Eu sou o FigSom 🔊',
+    `Escolha uma figurinha em ${siteUrl} e toque em *Receber com som no WhatsApp*. Eu mando ela aqui, com som.`,
+    'Depois é só tocar na figurinha e salvar nas favoritas.',
+  ].join('\n\n');
+
+export const SENT_TEXT =
+  'Pronto! Toque no 🔊 para ouvir. Para guardar, toque na figurinha e escolha *Adicionar às favoritas*.';
+
+export const SILENT_TEXT: Record<'sem-audio' | 'mudo' | 'falhou', string> = {
+  'sem-audio': 'Esse vídeo não tem áudio, então mandei a figurinha sem som.',
+  mudo: 'O áudio dessa figurinha está mudo, então mandei sem som.',
+  falhou: 'Não consegui preparar o áudio, então mandei a figurinha sem som.',
+};
+
+export const FALLBACK_TEXT = 'O WhatsApp recusou a versão com som, então mandei a figurinha sem som.';
+export const NOT_FOUND_TEXT = 'Não achei essa figurinha. Ela pode ter sido removida. Escolha outra no site.';
+export const BUSY_TEXT = 'Estou com muitos pedidos agora. Tenta de novo em um minuto.';
+export const LIMIT_TEXT = 'Você pediu muitas figurinhas seguidas. Espera uns minutos e tenta de novo.';
+export const ERROR_TEXT = 'Algo deu errado ao preparar a figurinha. Tenta de novo daqui a pouco.';
+
+/**
+ * Janela deslizante em memória por chave. A chave é o chat; nada é gravado em disco.
+ */
+export class SenderLimiter {
+  private readonly hits = new Map<string, number[]>();
+  constructor(
+    private readonly max: number,
+    private readonly windowMs: number,
+  ) {}
+
+  take(key: string, now = Date.now()): boolean {
+    const since = now - this.windowMs;
+    const recent = (this.hits.get(key) ?? []).filter((t) => t > since);
+    if (recent.length >= this.max) {
+      this.hits.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    this.hits.set(key, recent);
+    if (this.hits.size > 5_000) this.prune(now);
+    return true;
+  }
+
+  private prune(now: number): void {
+    const since = now - this.windowMs;
+    for (const [key, times] of this.hits) if (!times.some((t) => t > since)) this.hits.delete(key);
+  }
+}
+
+/** Cache LRU simples por id. */
+export class LruCache<V> {
+  private readonly map = new Map<string, V>();
+  constructor(private readonly max: number) {}
+
+  get(key: string): V | undefined {
+    const value = this.map.get(key);
+    if (value === undefined) return undefined;
+    this.map.delete(key);
+    this.map.set(key, value);
+    return value;
+  }
+
+  set(key: string, value: V): void {
+    this.map.delete(key);
+    this.map.set(key, value);
+    while (this.map.size > this.max) this.map.delete(this.map.keys().next().value!);
+  }
+}
+
+/** Fila com um trabalho por vez e um pedido pendente por chat. */
+export class JobQueue {
+  private readonly owners = new Set<string>();
+  private tail: Promise<void> = Promise.resolve();
+  private pending = 0;
+  constructor(private readonly maxPending: number) {}
+
+  add(owner: string, job: () => Promise<void>): 'queued' | 'full' | 'duplicate' {
+    if (this.owners.has(owner)) return 'duplicate';
+    if (this.pending >= this.maxPending) return 'full';
+    this.owners.add(owner);
+    this.pending++;
+    this.tail = this.tail
+      .then(job)
+      .catch(() => undefined)
+      .finally(() => {
+        this.owners.delete(owner);
+        this.pending--;
+      });
+    return 'queued';
+  }
+
+  idle(): Promise<void> {
+    return this.tail;
+  }
+}

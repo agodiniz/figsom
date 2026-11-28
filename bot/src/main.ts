@@ -1,0 +1,243 @@
+/**
+ * Bot de WhatsApp do FigSom.
+ *
+ * O site abre wa.me/<número>?text=… FIG-<id>. Quando a mensagem chega, o bot busca a
+ * figurinha publicada, converte para WebP animado + Ogg/Opus e responde com a figurinha
+ * com som. Não grava números de telefone nem conteúdo de conversas.
+ *
+ * Cliente não oficial (Baileys). O número pode ser bloqueado pelo WhatsApp.
+ */
+import { mkdir } from 'node:fs/promises';
+import makeWASocket, {
+  Browsers, DEFAULT_CONNECTION_CONFIG, DisconnectReason, fetchLatestWaWebVersion, normalizeMessageContent,
+  useMultiFileAuthState,
+  type WAMessage, type WASocket, type proto,
+} from '@whiskeysockets/baileys';
+import pino from 'pino';
+import QRCode from 'qrcode';
+import { convertSticker, type ConvertedSticker } from './convert.ts';
+import { checkTools, ConversionError } from './ffmpeg.ts';
+import {
+  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, HELP_TEXT, JobQueue, LIMIT_TEXT, LruCache, NOT_FOUND_TEXT,
+  parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT,
+} from './request.ts';
+import { sendSoundSticker } from './sound-sticker.ts';
+import { createStickerLookup, downloadSource } from './source.ts';
+
+const DATABASE_URL = process.env.DATABASE_URL?.trim();
+const AUTH_DIR = process.env.AUTH_DIR || './sessao';
+const SITE_URL = (process.env.SITE_URL || 'https://figsom.vercel.app').replace(/\/+$/, '');
+const MAX_PER_SENDER = Number(process.env.MAX_PER_SENDER || 6);
+const MAX_PENDING = Number(process.env.MAX_PENDING || 20);
+const MAX_AGE_SECONDS = 120;
+const STICKER_META = { packName: 'FigSom', publisher: new URL(SITE_URL).host };
+
+const logger = pino({ level: process.env.LOG_LEVEL || 'silent' });
+const log = (...parts: unknown[]) => console.log(`[${new Date().toISOString()}]`, ...parts);
+const logError = (...parts: unknown[]) => console.error(`[${new Date().toISOString()}]`, ...parts);
+
+if (!DATABASE_URL) {
+  console.error('Falta DATABASE_URL (o mesmo banco Neon do site).');
+  process.exit(1);
+}
+
+const findSticker = createStickerLookup(DATABASE_URL);
+const queue = new JobQueue(MAX_PENDING);
+const stickerLimiter = new SenderLimiter(MAX_PER_SENDER, 10 * 60_000);
+const helpLimiter = new SenderLimiter(1, 60 * 60_000);
+const cache = new LruCache<ConvertedSticker>(40);
+
+let socket: WASocket;
+let reconnectAttempt = 0;
+let reconnectTimer: NodeJS.Timeout | undefined;
+let stopping = false;
+
+const handled = new Set<string>();
+function firstTime(message: WAMessage): boolean {
+  const id = `${message.key.remoteJid}|${message.key.id}`;
+  if (handled.has(id)) return false;
+  handled.add(id);
+  if (handled.size > 2000) handled.delete(handled.values().next().value!);
+  return true;
+}
+
+function messageText(content: proto.IMessage | undefined): string {
+  return (content?.conversation ?? content?.extendedTextMessage?.text ?? '').trim();
+}
+
+/** Só conversas individuais. Grupos, status, canais e listas de transmissão ficam de fora. */
+function isPrivateChat(jid: string | null | undefined): jid is string {
+  return !!jid && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
+}
+
+async function say(jid: string, text: string): Promise<void> {
+  await socket.sendMessage(jid, { text }).catch((error) => logError('Não consegui responder:', errorText(error)));
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function prepare(id: string): Promise<ConvertedSticker | undefined> {
+  const cached = cache.get(id);
+  if (cached) return cached;
+  const source = await findSticker(id);
+  if (!source) return undefined;
+  const converted = await convertSticker(await downloadSource(source.url), STICKER_META);
+  cache.set(id, converted);
+  return converted;
+}
+
+async function deliver(jid: string, id: string): Promise<void> {
+  const started = performance.now();
+  try {
+    await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
+    const sticker = await prepare(id);
+    if (!sticker) {
+      await say(jid, NOT_FOUND_TEXT);
+      return;
+    }
+    let withSound = false;
+    let notice: string | undefined;
+    if (sticker.audio) {
+      try {
+        await sendSoundSticker(socket, jid, { sticker: sticker.sticker, audio: sticker.audio, durationMs: sticker.durationMs });
+        withSound = true;
+      } catch (error) {
+        logError('Envio com som falhou:', errorText(error));
+        notice = FALLBACK_TEXT;
+      }
+    } else {
+      notice = SILENT_TEXT[sticker.silentReason ?? 'falhou'];
+    }
+    if (!withSound) {
+      await socket.sendMessage(jid, { sticker: sticker.sticker, isAnimated: true, width: 512, height: 512 });
+    }
+    await say(jid, notice ?? SENT_TEXT);
+    log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
+  } catch (error) {
+    logError('Pedido falhou:', errorText(error));
+    await say(jid, error instanceof ConversionError ? `Não consegui preparar a figurinha: ${error.message}` : ERROR_TEXT);
+  } finally {
+    await socket.sendPresenceUpdate('paused', jid).catch(() => undefined);
+  }
+}
+
+/** DEBUG=true: registra como cada mensagem chegou, sem número nem texto. */
+const DEBUG = process.env.DEBUG === 'true';
+
+function logArrival(type: string, message: WAMessage): void {
+  const content = normalizeMessageContent(message.message);
+  const kinds = content ? Object.keys(content).filter((k) => k !== 'messageContextInfo').join(',') : '(vazio)';
+  const raw = message.message ? Object.keys(message.message).join(',') : '(sem message)';
+  const age = message.messageTimestamp ? Math.round(Date.now() / 1000 - Number(message.messageTimestamp)) : '?';
+  const hasCode = !!parseStickerCode(messageText(content));
+  log(
+    `[chegou] upsert=${type} chat=@${message.key.remoteJid?.split('@')[1] ?? '?'} deMim=${!!message.key.fromMe}` +
+      ` bruto=${raw} conteúdo=${kinds}${message.messageStubType ? ` stub=${message.messageStubType}` : ''}` +
+      ` idade=${age}s código=${hasCode ? 'sim' : 'não'}`,
+  );
+}
+
+async function onMessage(message: WAMessage): Promise<void> {
+  const jid = message.key.remoteJid;
+  if (!message.message || message.key.fromMe || !isPrivateChat(jid)) return;
+  const sentAt = Number(message.messageTimestamp ?? 0);
+  if (sentAt && Date.now() / 1000 - sentAt > MAX_AGE_SECONDS) return;
+  if (!firstTime(message)) return;
+
+  const id = parseStickerCode(messageText(normalizeMessageContent(message.message)));
+  if (!id) {
+    if (helpLimiter.take(jid)) await say(jid, HELP_TEXT(SITE_URL));
+    return;
+  }
+  if (!stickerLimiter.take(jid)) {
+    if (helpLimiter.take(`limite|${jid}`)) await say(jid, LIMIT_TEXT);
+    return;
+  }
+  const result = queue.add(jid, () => deliver(jid, id));
+  if (result === 'full') await say(jid, BUSY_TEXT);
+}
+
+async function connect(): Promise<void> {
+  await mkdir(AUTH_DIR, { recursive: true });
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  // A versão fixa do Baileys envelhece e o WhatsApp recusa a vinculação ("verifique sua conexão").
+  const latest = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
+  const version = latest?.version ?? DEFAULT_CONNECTION_CONFIG.version;
+  log(`WhatsApp Web ${version.join('.')}${latest && !latest.error ? '' : ' (versão padrão do Baileys)'}`);
+  const current = makeWASocket({
+    auth: state,
+    version,
+    browser: Browsers.macOS('Desktop'),
+    logger,
+    markOnlineOnConnect: false,
+    syncFullHistory: false,
+  });
+  socket = current;
+  current.ev.on('creds.update', () => {
+    saveCreds().catch((error) => logError('Não consegui salvar a sessão:', errorText(error)));
+  });
+  current.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      console.log('\nNo celular do número do FigSom: WhatsApp › Aparelhos conectados › Conectar um aparelho\n');
+      QRCode.toString(qr, { type: 'terminal', small: true })
+        .then((art) => console.log(art))
+        .catch(() => console.log(qr));
+    }
+    if (connection === 'open') {
+      reconnectAttempt = 0;
+      log('Bot conectado.');
+    }
+    if (connection === 'close' && !stopping && socket === current) {
+      const status = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+      if (status === DisconnectReason.loggedOut) {
+        logError(`O celular desconectou o bot. Apague "${AUTH_DIR}" e rode de novo para gerar outro QR.`);
+        process.exit(1);
+      }
+      if (status === DisconnectReason.connectionReplaced) {
+        logError('Outra cópia do bot abriu esta sessão. Deixe só uma rodando.');
+        process.exit(1);
+      }
+      if (status === DisconnectReason.forbidden) {
+        logError('O WhatsApp recusou a conexão (403). O número pode ter sido bloqueado.');
+        process.exit(1);
+      }
+      const delay =
+        status === DisconnectReason.restartRequired ? 500 : Math.min(60_000, 1000 * 2 ** Math.min(reconnectAttempt++, 6));
+      log(`Conexão caiu (código ${status ?? '?'}). Tentando de novo em ${(delay / 1000).toFixed(1)} s.`);
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => {
+        connect().catch((error) => logError('Falha ao reconectar:', errorText(error)));
+      }, delay);
+    }
+  });
+  current.ev.on('messages.upsert', ({ messages, type }) => {
+    for (const message of messages) {
+      if (DEBUG) logArrival(type, message);
+      if (type !== 'notify') continue;
+      onMessage(message).catch((error) => logError('Erro ao ler mensagem:', errorText(error)));
+    }
+  });
+}
+
+async function shutdown(signal: string): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  log(`${signal}: terminando o pedido em andamento antes de sair.`);
+  clearTimeout(reconnectTimer);
+  await Promise.race([queue.idle(), new Promise((resolve) => setTimeout(resolve, 15_000))]);
+  socket?.end(undefined);
+  process.exit(0);
+}
+
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('unhandledRejection', (error) => logError('Erro não tratado:', errorText(error)));
+
+const problems = await checkTools();
+if (problems.length) {
+  console.error('O bot não pode começar:\n- ' + problems.join('\n- '));
+  process.exit(1);
+}
+await connect();

@@ -12,6 +12,7 @@ import {
   WHATSAPP_SHARE_FILENAME,
   whatsappFile,
 } from "@/lib/whatsapp-share"
+import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 
 const VIDEO_HINT = "Baixamos o vídeo. No WhatsApp, toque no clipe e anexe o arquivo."
 
@@ -107,15 +108,38 @@ export function WhatsappSendButton({
     fallbackVideo()
   }
 
+  const botHref = stickerId ? soundStickerChatHref(stickerId) : null
+
   return (
     <div className="grid gap-2">
+      {botHref ? (
+        <>
+          <a
+            href={botHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="receive-sound-sticker"
+            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
+          >
+            Receber com som no WhatsApp
+          </a>
+          <p className="text-sm leading-relaxed text-[#111B21]/70">
+            Abre uma conversa com o FigSom. Envie a mensagem e a figurinha chega com som. Depois é só salvar nas
+            favoritas.
+          </p>
+        </>
+      ) : null}
       <button
         ref={buttonRef}
         type="button"
         data-testid="create-sound-sticker"
         aria-label="Criar figurinha com som no WhatsApp"
         onClick={onCreate}
-        className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
+        className={
+          botHref
+            ? "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl border border-[#25D366] bg-white px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
+            : "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
+        }
       >
         Criar figurinha com som no WhatsApp
       </button>

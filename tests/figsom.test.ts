@@ -180,3 +180,16 @@ function concat(parts: Uint8Array[]) {
   }
   return out
 }
+
+test("bot link opens wa.me with the sticker code only when the number is valid", async () => {
+  const { normalizeBotNumber, soundStickerChatHref, stickerRequestText } = await import("../lib/whatsapp-bot.ts")
+  const id = "3f2b8c1e-9a4d-4e2f-8b7c-1d2e3f4a5b6c"
+  assert.equal(normalizeBotNumber("+55 (11) 91234-5678"), "5511912345678")
+  assert.equal(normalizeBotNumber("1234"), null)
+  assert.equal(normalizeBotNumber(undefined), null)
+  assert.equal(soundStickerChatHref(id, null), null)
+  const href = soundStickerChatHref(id, "5511912345678")
+  assert.ok(href?.startsWith("https://wa.me/5511912345678?text="))
+  assert.equal(new URL(href!).searchParams.get("text"), stickerRequestText(id))
+  assert.ok(stickerRequestText(id).includes(`FIG-${id}`))
+})
