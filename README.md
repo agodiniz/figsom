@@ -55,3 +55,5 @@ O ffmpeg.wasm usado é o núcleo de **uma thread**, sem `SharedArrayBuffer`. O s
 ## Páginas e cookies
 
 `/termos` e `/privacidade` estão marcados como texto provisório. O aviso de cookies aparece na primeira visita. Cookies essenciais ficam sempre ligados. O cookie de medição só é gravado depois do aceite, e nenhum script de análise é carregado. Dá para mudar em **Preferências de cookies**, no rodapé.
+
+Publicar aceita 8 envios a cada 10 minutos. O QR do Pix aceita 60 por minuto, a galeria em `/api/stickers` aceita 120 e o proxy de mídia aceita 300. O limite fica na memória da instância (não atravessa várias funções da Vercel) e usa o hash do IP que a plataforma informa (`x-real-ip`, ou o último salto de `x-forwarded-for`). O endereço em texto aberto não é gravado. O proxy só busca `https://<loja>.public.blob.vercel-storage.com` se a URL estiver numa linha da tabela `stickers`, e para em 8 MB. Os cabeçalhos de segurança incluem CSP, `X-Frame-Options: DENY` e `nosniff`. Não há COOP nem COEP, para o ffmpeg de uma thread abrir no Safari.

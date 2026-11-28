@@ -25,9 +25,22 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
   return { ok: true, retryAfter: 0 }
 }
 
+export function clientAddress(headers: { get(name: string): string | null }) {
+  const real = headers.get("x-real-ip")?.trim()
+  if (real) return real
+  const forwarded = headers.get("x-forwarded-for")
+  if (forwarded) {
+    const hops = forwarded
+      .split(",")
+      .map((hop) => hop.trim())
+      .filter(Boolean)
+    const last = hops.at(-1)
+    if (last) return last
+  }
+  return "local"
+}
+
 export function clientKey(request: Request, bucket: string) {
-  const forwarded = request.headers.get("x-forwarded-for")
-  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim() || "local"
-  const hash = createHash("sha256").update(ip).digest("hex").slice(0, 24)
+  const hash = createHash("sha256").update(clientAddress(request.headers)).digest("hex").slice(0, 24)
   return `${bucket}:${hash}`
 }

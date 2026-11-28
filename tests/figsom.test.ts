@@ -4,7 +4,8 @@ import { computeCrop } from "../lib/crop.ts"
 import { sniffCodecBytes, exportPlan } from "../lib/export-plan.ts"
 import { readMp4Info } from "../lib/mp4.ts"
 import { buildPixPayload, crc16 } from "../lib/pix.ts"
-import { rateLimit, resetRateLimits } from "../lib/rate-limit.ts"
+import { isPublicBlobUrl } from "../lib/media-url.ts"
+import { clientKey, rateLimit, resetRateLimits } from "../lib/rate-limit.ts"
 import { validateSourceFile } from "../lib/source-file.ts"
 import { needsSeparateWhatsappFile, whatsappClipSeconds } from "../lib/sticker-versions.ts"
 import { validateSticker } from "../lib/validate-sticker.ts"
@@ -91,6 +92,32 @@ test("rate limit blocks the next call inside the window", () => {
   resetRateLimits()
   assert.equal(rateLimit("publish-test", 1, 60_000).ok, true)
   assert.equal(rateLimit("publish-test", 1, 60_000).ok, false)
+})
+
+test("rate limit key trusts the platform IP, not a spoofed first hop", () => {
+  const spoofed = new Request("https://figsom.local/api/stickers", {
+    headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.8", "x-real-ip": "198.51.100.10" },
+  })
+  const direct = new Request("https://figsom.local/api/stickers", {
+    headers: { "x-real-ip": "198.51.100.10" },
+  })
+  assert.equal(clientKey(spoofed, "publish"), clientKey(direct, "publish"))
+
+  const firstHop = new Request("https://figsom.local/api/stickers", {
+    headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.8" },
+  })
+  const lastHop = new Request("https://figsom.local/api/stickers", {
+    headers: { "x-forwarded-for": "203.0.113.8" },
+  })
+  assert.equal(clientKey(firstHop, "publish"), clientKey(lastHop, "publish"))
+  assert.notEqual(clientKey(firstHop, "publish"), clientKey(direct, "publish"))
+})
+
+test("media proxy only accepts a public Vercel Blob host", () => {
+  assert.ok(isPublicBlobUrl("https://store.public.blob.vercel-storage.com/stickers/a.mp4"))
+  assert.equal(isPublicBlobUrl("http://store.public.blob.vercel-storage.com/a.mp4"), null)
+  assert.equal(isPublicBlobUrl("https://store.public.blob.vercel-storage.com.evil.test/a.mp4"), null)
+  assert.equal(isPublicBlobUrl("https://user:pass@store.public.blob.vercel-storage.com/a.mp4"), null)
 })
 
 function sampleMp4(seconds: number) {
