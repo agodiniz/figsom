@@ -113,9 +113,10 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
       <a
         href={mediaPath(sticker.whatsappUrl, true)}
         download={`figurinha-com-audio-${sticker.id}-whatsapp.mp4`}
-        className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#008069]"
+        className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#008069]"
       >
         Baixar para WhatsApp
+        <Download className="size-4" aria-hidden="true" />
       </a>
       {sticker.duration > 5 ? (
         <p className="mt-0.5 text-[11px] leading-snug text-[#111B21]/55">Arquivo com os 5 segundos iniciais.</p>

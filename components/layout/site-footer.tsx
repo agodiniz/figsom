@@ -5,7 +5,7 @@ import { DonationButton } from "@/components/donate/donation-dialog"
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto bg-[#103928] text-white">
+    <footer className="bg-[#111B21] text-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-md">

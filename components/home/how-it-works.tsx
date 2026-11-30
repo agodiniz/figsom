@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, Link2, Scissors, Send } from "lucide-react"
+import { ChevronRight, Link2, Scissors, Send } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
 type Step = {
@@ -59,10 +59,10 @@ export function HowItWorks() {
               <p className="mt-3 flex-1 leading-relaxed text-[#111B21]/70">{step.text}</p>
               <Link
                 href={step.href}
-                className="mt-5 inline-flex items-center gap-1.5 self-start font-semibold text-[#008069] underline-offset-4 hover:underline"
+                className="mt-6 inline-flex h-11 items-center gap-1.5 self-start rounded-full border border-[#111B21] px-5 text-sm font-semibold transition-colors hover:bg-[#111B21]/5"
               >
                 {step.cta}
-                <ArrowRight className="size-4" aria-hidden="true" />
+                <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
             </li>
           )

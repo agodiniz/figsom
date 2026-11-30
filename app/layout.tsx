@@ -38,9 +38,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${figtree.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-background text-foreground">
-        <SiteHeader />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4">{children}</main>
+      <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
+        {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
+        <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
+          <SiteHeader />
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4">{children}</main>
+        </div>
         <SiteFooter />
         <CoffeeWidget />
         <CookieConsentLoader />

@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { GroupChat, GroupChatWithStickers } from "@/components/home/group-chat"
+import { ArrowDown, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 export function Hero() {
@@ -21,10 +22,16 @@ export function Hero() {
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Button asChild className="h-12 px-6 text-base">
-            <Link href="/criar">Criar figurinha</Link>
+            <Link href="/criar">
+              Criar figurinha
+              <ChevronRight className="size-5" aria-hidden="true" />
+            </Link>
           </Button>
           <Button asChild variant="outline" className="h-12 px-6 text-base">
-            <Link href="#galeria-titulo">Ver a galeria</Link>
+            <Link href="#galeria-titulo">
+              Ver a galeria
+              <ArrowDown className="size-5" aria-hidden="true" />
+            </Link>
           </Button>
         </div>
       </div>

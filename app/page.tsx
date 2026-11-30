@@ -7,7 +7,7 @@ import { SupportSection } from "@/components/home/support-section"
 
 export default function Home({ searchParams }: { searchParams: GallerySearchParams }) {
   return (
-    <div className="pb-10">
+    <div>
       <Hero />
       <section className="mt-14" aria-labelledby="galeria-titulo">
         <h2 id="galeria-titulo" className="scroll-mt-20 text-3xl font-bold tracking-tight sm:text-4xl">

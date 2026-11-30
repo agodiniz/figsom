@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { ArrowUpRight, Send, Sticker } from "lucide-react"
 import { isIOSDevice } from "@/lib/export-plan"
 import {
   downloadLocalFile,
@@ -122,6 +123,7 @@ export function WhatsappSendButton({
             className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
           >
             Receber com som no WhatsApp
+            <ArrowUpRight className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
           </a>
           <p className="text-sm leading-relaxed text-[#111B21]/70">
             Abre uma conversa com o nosso número. Envie a mensagem e a figurinha chega com som. Depois é só salvar nas
@@ -137,11 +139,12 @@ export function WhatsappSendButton({
         onClick={onCreate}
         className={
           botHref
-            ? "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full border border-[#25D366] bg-white px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
+            ? "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full border border-[#111B21] bg-white px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
             : "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
         }
       >
         Criar figurinha com som no WhatsApp
+        <Sticker className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
       </button>
       {guide ? <SoundStickerSteps /> : null}
       <button
@@ -149,9 +152,10 @@ export function WhatsappSendButton({
         data-testid="share-sticker"
         aria-label="Enviar como vídeo para o WhatsApp"
         onClick={onSendVideo}
-        className="inline-flex h-12 w-full touch-manipulation items-center justify-center rounded-full border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21]"
+        className="inline-flex h-12 w-full touch-manipulation items-center justify-center rounded-full border border-[#111B21] bg-white px-4 text-sm font-semibold text-[#111B21]"
       >
         Enviar como vídeo
+        <Send className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
       </button>
       <p className="text-sm leading-relaxed text-[#111B21]/70">
         O arquivo é um vídeo MP4 512×512 com som. A figurinha com som só é criada dentro do WhatsApp.

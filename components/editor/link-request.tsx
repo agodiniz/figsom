@@ -1,5 +1,6 @@
 "use client"
 
+import { ClipboardPaste } from "lucide-react"
 import { useId, useRef, useState } from "react"
 import { parseVideoLink, VIDEO_PLATFORM_NAME } from "@/lib/whatsapp-bot"
 import { Input } from "@/components/ui/input"
@@ -91,7 +92,12 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
         disabled={disabled}
         className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21] disabled:opacity-60"
       >
-        {loading ?? "Colar link"}
+        {loading ?? (
+          <>
+            Colar link
+            <ClipboardPaste className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
+          </>
+        )}
       </button>
       <div className="grid gap-1.5">
         <Label htmlFor={inputId} className="text-[#111B21]/70">
@@ -118,7 +124,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
             type="submit"
             data-testid="link-submit"
             disabled={disabled || !link.trim()}
-            className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21] disabled:opacity-50"
+            className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-[#111B21] bg-white px-4 text-sm font-semibold text-[#111B21] disabled:opacity-50"
           >
             Buscar
           </button>

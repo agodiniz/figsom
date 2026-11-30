@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { DonationButton } from "@/components/donate/donation-dialog"
 import { Logo, Wordmark } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
+import { ChevronRight, LayoutGrid } from "lucide-react"
 
 export function SiteHeader() {
   const pathname = usePathname()
@@ -21,13 +22,17 @@ export function SiteHeader() {
           <DonationButton />
           {creating ? (
             <Button asChild variant="outline" className="h-11 px-4">
-              <Link href="/">Galeria</Link>
+              <Link href="/">
+                Galeria
+                <LayoutGrid aria-hidden="true" />
+              </Link>
             </Button>
           ) : (
             <Button asChild className="h-11 px-4 sm:px-5">
               <Link href="/criar">
                 <span className="sm:hidden">Criar</span>
                 <span className="hidden sm:inline">Criar figurinha</span>
+                <ChevronRight aria-hidden="true" />
               </Link>
             </Button>
           )}

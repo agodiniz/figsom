@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Download, RotateCcw } from "lucide-react"
 import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
 import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
@@ -377,9 +378,10 @@ function Editor() {
               data-testid="download-sticker"
               href={whatsappUrl}
               download="figurinha-com-audio-whatsapp.mp4"
-              className="inline-flex h-12 items-center justify-center rounded-full border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21]"
+              className="inline-flex h-12 items-center justify-center rounded-full border border-[#111B21] bg-white px-4 text-sm font-semibold text-[#111B21]"
             >
               Baixar para WhatsApp
+              <Download className="ml-1.5 size-4" aria-hidden="true" />
             </a>
           ) : (
             <a
@@ -389,6 +391,7 @@ function Editor() {
               className="inline-flex h-12 items-center justify-center rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#111B21]"
             >
               Baixar versão completa
+              <Download className="ml-1.5 size-4" aria-hidden="true" />
             </a>
           )}
           {whatsappUrl && whatsappUrl !== resultUrl ? (
@@ -407,6 +410,7 @@ function Editor() {
           )}
           <Button type="button" variant="outline" className="h-12 bg-white" onClick={reset}>
             Fazer outra
+            <RotateCcw aria-hidden="true" />
           </Button>
           <CoffeeNudge />
         </div>
