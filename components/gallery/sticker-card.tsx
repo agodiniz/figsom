@@ -1,63 +1,109 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Download, Pause, Play, Volume2 } from "lucide-react"
+import { Download, Share2, Volume2, VolumeX } from "lucide-react"
+import { toast } from "sonner"
 import { Logo } from "@/components/brand/logo"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { categoryLabel } from "@/lib/categories"
-import { formatSeconds } from "@/lib/format"
+import { formatClock } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { galleryStickerUrl } from "@/lib/whatsapp-share"
 import type { Sticker } from "@/lib/types"
 
 /**
- * Card da galeria: a prévia inteira toca com som, e o card tem só duas ações. "Mandar no WhatsApp" abre
- * uma folha com as opções e a explicação de cada uma, em vez de repetir os textos em todo card.
+ * Card da galeria: a figurinha toca sem som quando aparece na tela; tocar nela liga o som (e cala as
+ * outras). Embaixo, uma barra de ícones: mandar no WhatsApp, baixar e compartilhar o link.
  */
 export function StickerCard({ sticker }: { sticker: Sticker }) {
+  const cardRef = useRef<HTMLElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
-  const [playing, setPlaying] = useState(false)
+  const [sound, setSound] = useState(false)
   const [broken, setBroken] = useState(false)
   const source = mediaPath(sticker.videoUrl)
   const poster = mediaPath(sticker.thumbnailUrl)
   const title = sticker.title || "Figurinha"
-  const category = categoryLabel(sticker.category)
   const downloadHref = mediaPath(sticker.whatsappUrl, true)
   const downloadName = `figurinha-com-audio-${sticker.id}-whatsapp.mp4`
 
+  // Prévia sem som enquanto o card está visível; fora da tela, pausa e cala.
+  useEffect(() => {
+    const node = cardRef.current
+    const video = videoRef.current
+    if (!node || !video || typeof IntersectionObserver === "undefined") return
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (!calm) void video.play().catch(() => undefined)
+          return
+        }
+        video.pause()
+        video.muted = true
+        setSound(false)
+      },
+      { threshold: 0.6 },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
   useEffect(() => {
     const onOther = (event: Event) => {
-      const id = (event as CustomEvent<string>).detail
-      if (id !== sticker.id) {
-        videoRef.current?.pause()
-        setPlaying(false)
-      }
+      if ((event as CustomEvent<string>).detail === sticker.id || !videoRef.current) return
+      videoRef.current.muted = true
+      setSound(false)
     }
     window.addEventListener("figsom:play", onOther)
     return () => window.removeEventListener("figsom:play", onOther)
   }, [sticker.id])
 
-  async function toggle() {
+  async function toggleSound() {
     const video = videoRef.current
     if (!video) return
-    if (video.paused) {
-      window.dispatchEvent(new CustomEvent("figsom:play", { detail: sticker.id }))
-      try {
-        await video.play()
-        setPlaying(true)
-      } catch {
-        setPlaying(false)
-      }
+    if (sound) {
+      video.muted = true
+      setSound(false)
       return
     }
-    video.pause()
-    setPlaying(false)
+    window.dispatchEvent(new CustomEvent("figsom:play", { detail: sticker.id }))
+    video.muted = false
+    video.currentTime = 0
+    try {
+      await video.play()
+      setSound(true)
+    } catch {
+      video.muted = true
+      setSound(false)
+    }
+  }
+
+  async function shareLink() {
+    const url = galleryStickerUrl(sticker.id)
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text: "Olha essa figurinha com áudio", url })
+        return
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success("Link copiado.")
+    } catch {
+      toast.error("Não deu para copiar o link.")
+    }
   }
 
   return (
-    <article id={`figurinha-${sticker.id}`} className="group flex h-full flex-col">
-      <div className="relative aspect-square overflow-hidden rounded-[1.75rem] bg-[#111B21] shadow-[0_14px_36px_-24px_rgba(17,27,33,0.8)] ring-1 ring-black/5">
+    <article
+      ref={cardRef}
+      id={`figurinha-${sticker.id}`}
+      className="group overflow-hidden rounded-[1.5rem] bg-white shadow-[0_10px_30px_-22px_rgba(17,27,33,0.6)] ring-1 ring-[#111B21]/8"
+    >
+      <div className="relative aspect-square overflow-hidden bg-[#111B21]">
         {broken ? (
           <div className="grid h-full place-items-center bg-[#E6FFDA]">
             <Logo className="size-14" />
@@ -68,60 +114,48 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
             src={source}
             poster={poster}
             playsInline
-            muted={false}
+            muted
             loop
             preload="none"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            onPause={() => setPlaying(false)}
-            onPlay={() => setPlaying(true)}
+            className="h-full w-full object-cover"
             onError={() => setBroken(true)}
           />
         )}
 
         <button
           type="button"
-          onClick={toggle}
+          onClick={toggleSound}
           disabled={broken}
-          aria-label={playing ? `Pausar ${title}` : `Tocar ${title} com som`}
-          aria-pressed={playing}
-          className="absolute inset-0 grid place-items-center outline-none focus-visible:ring-4 focus-visible:ring-[#25D366] focus-visible:ring-inset"
+          aria-label={sound ? `Tirar o som de ${title}` : `Ouvir ${title}`}
+          aria-pressed={sound}
+          className="absolute inset-0 flex flex-col justify-between p-2.5 text-left outline-none focus-visible:ring-4 focus-visible:ring-[#25D366] focus-visible:ring-inset"
         >
           <span
-            className={`grid size-14 place-items-center rounded-full bg-white/95 text-[#111B21] shadow-lg transition-all duration-200 ${
-              playing ? "scale-75 opacity-0 group-hover:opacity-100" : "group-hover:scale-105"
+            className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold tabular-nums backdrop-blur-md transition-colors ${
+              sound ? "bg-[#25D366] text-[#111B21]" : "bg-black/45 text-white"
             }`}
           >
-            {playing ? <Pause className="size-6" /> : <Play className="size-6 translate-x-0.5" />}
+            {sound ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+            {formatClock(sticker.duration)}
+          </span>
+          <span className="-mx-2.5 -mb-2.5 truncate bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 pb-2.5 text-[13px] font-semibold text-white">
+            {title}
           </span>
         </button>
-
-        <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[#25D366] px-2 py-1 text-[11px] font-semibold text-[#111B21] shadow-sm">
-          {playing ? <PlayingBars /> : <Volume2 className="size-3.5" aria-hidden="true" />}
-          {playing ? "Tocando" : "Som"}
-        </span>
-        <span className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-black/55 px-2 py-1 text-[11px] font-semibold text-white">
-          {formatSeconds(sticker.duration)}
-        </span>
       </div>
 
-      <div className="mt-2.5 flex min-w-0 flex-1 flex-col px-0.5">
-        <p className="truncate font-semibold text-[#111B21]" title={title}>
-          {title}
-        </p>
-        {category ? <p className="truncate text-xs text-[#111B21]/55">{category}</p> : null}
-      </div>
-
-      <div className="mt-2.5 flex items-center gap-2">
+      <div className="grid grid-cols-3 border-t border-[#111B21]/8">
         <Dialog>
           <DialogTrigger asChild>
             <button
               type="button"
               data-testid="send-sticker"
-              className="inline-flex h-11 min-w-0 flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3 text-sm font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
+              aria-label={`Mandar ${title} no WhatsApp`}
+              title="Mandar no WhatsApp"
+              className={actionClass}
             >
-              <WhatsappIcon className="size-[18px] shrink-0" />
-              <span className="truncate">
-                Mandar<span className="hidden sm:inline"> no WhatsApp</span>
+              <span className="grid size-9 place-items-center rounded-full bg-[#25D366] text-white transition-transform group-hover:scale-105">
+                <WhatsappIcon className="size-[18px]" />
               </span>
             </button>
           </DialogTrigger>
@@ -150,27 +184,16 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
             ) : null}
           </DialogContent>
         </Dialog>
-        <a
-          href={downloadHref}
-          download={downloadName}
-          aria-label={`Baixar ${title}`}
-          title="Baixar"
-          className="grid size-11 shrink-0 touch-manipulation place-items-center rounded-full border border-[#111B21] bg-white text-[#111B21] transition-colors hover:bg-[#111B21]/5"
-        >
-          <Download className="size-4" aria-hidden="true" />
+        <a href={downloadHref} download={downloadName} aria-label={`Baixar ${title}`} title="Baixar" className={actionClass}>
+          <Download className="size-5" aria-hidden="true" />
         </a>
+        <button type="button" onClick={shareLink} aria-label={`Compartilhar o link de ${title}`} title="Compartilhar link" className={actionClass}>
+          <Share2 className="size-5" aria-hidden="true" />
+        </button>
       </div>
     </article>
   )
 }
 
-function PlayingBars() {
-  return (
-    <svg viewBox="0 0 14 14" className="figsom-wave size-3.5" fill="currentColor" aria-hidden="true">
-      <rect x="1" y="4" width="2.2" height="6" rx="1.1" />
-      <rect x="4.6" y="1.5" width="2.2" height="11" rx="1.1" style={{ animationDelay: "120ms" }} />
-      <rect x="8.2" y="3" width="2.2" height="8" rx="1.1" style={{ animationDelay: "240ms" }} />
-      <rect x="11.6" y="5" width="2.2" height="4" rx="1.1" style={{ animationDelay: "80ms" }} />
-    </svg>
-  )
-}
+const actionClass =
+  "grid h-12 touch-manipulation place-items-center text-[#111B21]/75 outline-none transition-colors hover:bg-[#111B21]/5 hover:text-[#111B21] focus-visible:bg-[#111B21]/5"
