@@ -1,7 +1,8 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Send, Sticker } from "lucide-react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { ArrowUpRight, ChevronRight, Download, MessageCircle, Send, Sticker } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { isIOSDevice } from "@/lib/export-plan"
 import {
   downloadLocalFile,
@@ -22,11 +23,16 @@ export function WhatsappSendButton({
   remoteUrl = null,
   downloadHref,
   stickerId = null,
+  variant = "buttons",
+  downloadName = WHATSAPP_SHARE_FILENAME,
 }: {
   file?: File | null
   remoteUrl?: string | null
   downloadHref: string
   stickerId?: string | null
+  /** "sheet": lista de opções com ícone e uma linha de explicação, para a folha da galeria. */
+  variant?: "buttons" | "sheet"
+  downloadName?: string
 }) {
   const prepared = useRef<File | null>(file)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -111,6 +117,55 @@ export function WhatsappSendButton({
 
   const botHref = stickerId ? soundStickerChatHref(stickerId) : null
 
+  if (variant === "sheet") {
+    return (
+      <div className="grid gap-2">
+        {botHref ? (
+          <a
+            href={botHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="receive-sound-sticker"
+            className={optionClass(true)}
+          >
+            <OptionContent
+              icon={<MessageCircle />}
+              title="Receber com som"
+              badge="Mais fácil"
+              description="Nosso número te manda a figurinha pronta. É só salvar."
+              trailing={<ArrowUpRight />}
+            />
+          </a>
+        ) : null}
+        <button
+          ref={buttonRef}
+          type="button"
+          data-testid="create-sound-sticker"
+          onClick={onCreate}
+          className={optionClass(!botHref)}
+        >
+          <OptionContent
+            icon={<Sticker />}
+            title="Criar figurinha no WhatsApp"
+            description="Salva o vídeo e mostra o passo a passo."
+          />
+        </button>
+        {guide ? <SoundStickerSteps /> : null}
+        <button type="button" data-testid="share-sticker" onClick={onSendVideo} className={optionClass(false)}>
+          <OptionContent icon={<Send />} title="Enviar como vídeo" description="Manda o MP4 com som numa conversa." />
+        </button>
+        <a href={downloadHref} download={downloadName} className={optionClass(false)}>
+          <OptionContent icon={<Download />} title="Baixar o arquivo" description="MP4 quadrado com som, até 5 segundos." />
+        </a>
+        {hint ? (
+          <p data-testid="share-hint" className="px-1 text-sm font-medium text-[#111B21]">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
+
   return (
     <div className="grid gap-2">
       {botHref ? (
@@ -166,6 +221,49 @@ export function WhatsappSendButton({
         </p>
       ) : null}
     </div>
+  )
+}
+
+function optionClass(primary: boolean) {
+  return cn(
+    "flex w-full touch-manipulation items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
+    primary
+      ? "border-[#25D366]/50 bg-[#E6FFDA] hover:bg-[#d4f8c4]"
+      : "border-[#111B21]/10 bg-white hover:bg-[#F7F3EC]",
+  )
+}
+
+function OptionContent({
+  icon,
+  title,
+  description,
+  badge,
+  trailing = <ChevronRight />,
+}: {
+  icon: ReactNode
+  title: string
+  description: string
+  badge?: string
+  trailing?: ReactNode
+}) {
+  return (
+    <>
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#25D366] text-[#111B21] [&_svg]:size-5">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="font-semibold text-[#111B21]">{title}</span>
+          {badge ? (
+            <span className="rounded-full bg-[#103928] px-2 py-0.5 text-[10px] font-semibold text-white">{badge}</span>
+          ) : null}
+        </span>
+        <span className="mt-0.5 block text-[13px] leading-snug text-[#111B21]/65">{description}</span>
+      </span>
+      <span className="shrink-0 text-[#111B21]/45 [&_svg]:size-5" aria-hidden="true">
+        {trailing}
+      </span>
+    </>
   )
 }
 
