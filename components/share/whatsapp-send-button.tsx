@@ -119,12 +119,12 @@ export function WhatsappSendButton({
             target="_blank"
             rel="noopener noreferrer"
             data-testid="receive-sound-sticker"
-            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
+            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
           >
             Receber com som no WhatsApp
           </a>
           <p className="text-sm leading-relaxed text-[#111B21]/70">
-            Abre uma conversa com o FigSom. Envie a mensagem e a figurinha chega com som. Depois é só salvar nas
+            Abre uma conversa com o nosso número. Envie a mensagem e a figurinha chega com som. Depois é só salvar nas
             favoritas.
           </p>
         </>
@@ -137,8 +137,8 @@ export function WhatsappSendButton({
         onClick={onCreate}
         className={
           botHref
-            ? "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl border border-[#25D366] bg-white px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
-            : "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
+            ? "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full border border-[#25D366] bg-white px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
+            : "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
         }
       >
         Criar figurinha com som no WhatsApp
@@ -149,7 +149,7 @@ export function WhatsappSendButton({
         data-testid="share-sticker"
         aria-label="Enviar como vídeo para o WhatsApp"
         onClick={onSendVideo}
-        className="inline-flex h-12 w-full touch-manipulation items-center justify-center rounded-xl border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21]"
+        className="inline-flex h-12 w-full touch-manipulation items-center justify-center rounded-full border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21]"
       >
         Enviar como vídeo
       </button>
@@ -183,11 +183,11 @@ function SoundStickerSteps() {
           </li>
         ))}
       </ol>
-      <p className="rounded-xl bg-[#FFD93D]/50 px-3 py-2 text-sm leading-relaxed text-[#111B21]">{SOUND_STICKER_NOTE}</p>
+      <p className="rounded-xl bg-[#E6FFDA] px-3 py-2 text-sm leading-relaxed text-[#111B21]">{SOUND_STICKER_NOTE}</p>
       <a
         href="https://wa.me/"
         data-testid="open-whatsapp"
-        className="inline-flex h-11 touch-manipulation items-center justify-center rounded-xl border border-[#128C7E] text-sm font-semibold text-[#128C7E]"
+        className="inline-flex h-11 touch-manipulation items-center justify-center rounded-full border border-[#008069] text-sm font-semibold text-[#008069]"
         onClick={(event) => {
           if (typeof navigator === "undefined") return
           const mobile = isIOSDevice() || /Android/i.test(navigator.userAgent)

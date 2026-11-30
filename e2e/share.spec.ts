@@ -63,18 +63,18 @@ test("saves the clip and shows how to create a sound sticker", async ({ page }, 
   const ios = testInfo.project.name === "mobile-webkit"
   if (ios) {
     await page.getByTestId("create-sound-sticker").click()
-    await expect.poll(() => shareCalls(page)).toEqual([{ names: ["figsom.mp4"], types: ["video/mp4"], keys: ["files"] }])
+    await expect.poll(() => shareCalls(page)).toEqual([{ names: ["figurinha-com-audio.mp4"], types: ["video/mp4"], keys: ["files"] }])
   } else {
     const downloadPromise = page.waitForEvent("download")
     await page.getByTestId("create-sound-sticker").click()
-    expect((await downloadPromise).suggestedFilename()).toBe("figsom.mp4")
+    expect((await downloadPromise).suggestedFilename()).toBe("figurinha-com-audio.mp4")
     await expect.poll(() => shareCalls(page)).toEqual([])
   }
   await expectSteps(page, testInfo.project.name)
   await page.getByTestId("share-sticker").click()
   await expect.poll(() => shareCalls(page)).toHaveLength(ios ? 2 : 1)
   const calls = await shareCalls(page)
-  expect(calls.at(-1)).toEqual({ names: ["figsom.mp4"], types: ["video/mp4"], keys: ["files"] })
+  expect(calls.at(-1)).toEqual({ names: ["figurinha-com-audio.mp4"], types: ["video/mp4"], keys: ["files"] })
   await expect(page.getByTestId("share-hint")).toHaveCount(0)
 })
 
@@ -104,9 +104,9 @@ test("sends the mp4 as a video when file share is unavailable", async ({ page },
   const [popup, download] = await Promise.all([popupPromise, downloadPromise])
   expect(popup.url()).toMatch(/wa\.me|whatsapp\.com/)
   const text = new URL(popup.url()).searchParams.get("text") ?? ""
-  expect(text).toContain("FigSom")
+  expect(text).toContain("Figurinhas com áudio")
   expect(text).not.toContain("#figurinha-")
-  expect(download.suggestedFilename()).toBe("figsom.mp4")
+  expect(download.suggestedFilename()).toBe("figurinha-com-audio.mp4")
   await expect(page.getByTestId("share-hint")).toHaveText(
     "Baixamos o vídeo. No WhatsApp, toque no clipe e anexe o arquivo.",
   )

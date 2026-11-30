@@ -1,4 +1,4 @@
-export const WHATSAPP_SHARE_FILENAME = "figsom.mp4"
+export const WHATSAPP_SHARE_FILENAME = "figurinha-com-audio.mp4"
 
 export function whatsappFile(blob: Blob) {
   return new File([blob], WHATSAPP_SHARE_FILENAME, { type: "video/mp4" })
@@ -9,7 +9,7 @@ export function galleryStickerUrl(id: string) {
 }
 
 export function whatsappFallbackText(galleryUrl?: string | null) {
-  const message = "Fiz uma figurinha com som no FigSom. Anexe o vídeo MP4 de 512×512."
+  const message = "Fiz uma figurinha no Figurinhas com áudio. Anexe o vídeo MP4 de 512×512."
   return galleryUrl ? `${message} ${galleryUrl}` : message
 }
 
@@ -20,7 +20,7 @@ export function whatsappFallbackHref(galleryUrl?: string | null) {
 export const SOUND_STICKER_STEPS = [
   "Abra uma conversa no WhatsApp",
   "Toque no ícone de figurinhas > Criar figurinha",
-  "Escolha o vídeo do FigSom",
+  "Escolha o vídeo do Figurinhas com áudio",
   "Toque no botão de som e mantenha o áudio original",
   "Salve e envie",
 ] as const

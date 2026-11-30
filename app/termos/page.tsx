@@ -2,15 +2,15 @@ import type { Metadata } from "next"
 import { LegalDocument } from "@/components/legal/legal-document"
 
 export const metadata: Metadata = {
-  title: "Termos de Uso · FigSom",
-  description: "Rascunho dos termos de uso do FigSom.",
+  title: "Termos de Uso · Figurinhas com áudio",
+  description: "Rascunho dos termos de uso do Figurinhas com áudio.",
 }
 
 export default function TermosPage() {
   return (
     <LegalDocument title="Termos de Uso">
       <p>
-        O FigSom transforma um vídeo curto em uma figurinha com som, quadrada, para você baixar e, se quiser,
+        O Figurinhas com áudio transforma um vídeo curto em uma figurinha com som, quadrada, para você baixar e, se quiser,
         publicar na galeria. Não é preciso criar conta.
       </p>
       <p>
@@ -25,7 +25,7 @@ export default function TermosPage() {
       </p>
       <p>
         “Pague um café” é uma doação opcional via Pix. Não destrava função, não é pagamento pelo uso e não cria
-        relação de consumo com o FigSom.
+        relação de consumo com o Figurinhas com áudio.
       </p>
       <p>
         O serviço é oferecido como está. A exportação depende do navegador do aparelho e pode falhar em vídeos

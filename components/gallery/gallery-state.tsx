@@ -21,11 +21,11 @@ export function GalleryMessage({
   action?: boolean
 }) {
   return (
-    <div className="rounded-3xl border border-dashed border-[#128C7E]/30 bg-white px-5 py-10 text-center sm:px-10">
+    <div className="rounded-3xl border border-dashed border-[#008069]/30 bg-white px-5 py-10 text-center sm:px-10">
       <h3 className="text-lg font-semibold">{title}</h3>
       <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#111B21]/70">{body}</p>
       {action ? (
-        <Button asChild className="mt-5 h-11 bg-[#25D366] px-4 text-[#111B21] hover:bg-[#1ebe5d]">
+        <Button asChild className="mt-5 h-11 px-4">
           <Link href="/criar">Criar figurinha</Link>
         </Button>
       ) : null}

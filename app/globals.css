@@ -6,9 +6,13 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-light: var(--brand-light);
+  --color-brand-ink: var(--brand-ink);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -50,7 +54,12 @@
 
 :root {
   color-scheme: light;
-  --background: #fafafa;
+  /* Paleta inspirada no site do WhatsApp: verde, verde-escuro, creme e balão verde-claro. */
+  --brand: #25d366;
+  --brand-dark: #103928;
+  --brand-light: #e6ffda;
+  --brand-ink: #008069;
+  --background: #fcf5eb;
   --foreground: #111b21;
   --card: #ffffff;
   --card-foreground: #111b21;
@@ -58,22 +67,22 @@
   --popover-foreground: #111b21;
   --primary: #25d366;
   --primary-foreground: #111b21;
-  --secondary: #128c7e;
+  --secondary: #103928;
   --secondary-foreground: #ffffff;
-  --muted: #f3f4f2;
-  --muted-foreground: #3b4a54;
-  --accent: #ffd93d;
-  --accent-foreground: #111b21;
+  --muted: #f0ebe3;
+  --muted-foreground: #5e5e5e;
+  --accent: #e6ffda;
+  --accent-foreground: #103928;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #cdd0d5;
+  --input: #cdd0d5;
+  --ring: #25d366;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 1rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);

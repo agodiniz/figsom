@@ -49,7 +49,7 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
     <article id={`figurinha-${sticker.id}`}>
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#111B21] shadow-[0_14px_36px_-24px_rgba(17,27,33,0.8)] ring-1 ring-black/5 transition duration-200 hover:-translate-y-0.5">
         {broken ? (
-          <div className="grid h-full place-items-center bg-[#128C7E]">
+          <div className="grid h-full place-items-center bg-[#008069]">
             <Logo className="size-12" />
           </div>
         ) : (
@@ -67,7 +67,7 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
             onError={() => setBroken(true)}
           />
         )}
-        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#FFD93D] px-2 py-1 text-[11px] font-semibold text-[#111B21] shadow-sm">
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#25D366] px-2 py-1 text-[11px] font-semibold text-[#111B21] shadow-sm">
           <Volume2 className="size-3.5" aria-hidden="true" />
           Som
         </span>
@@ -83,7 +83,7 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
           </button>
           <a
             href={mediaPath(sticker.whatsappUrl, true)}
-            download={`figsom-${sticker.id}-whatsapp.mp4`}
+            download={`figurinha-com-audio-${sticker.id}-whatsapp.mp4`}
             aria-label="Baixar para WhatsApp"
             title="Baixar para WhatsApp"
             className="grid size-11 place-items-center rounded-full bg-white/95 text-[#111B21] shadow-sm"
@@ -98,7 +98,7 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
       </div>
       {categoryLabel(sticker.category) ? (
         <p className="mt-1 px-0.5">
-          <span className="inline-flex rounded-full bg-[#128C7E]/10 px-2 py-0.5 text-[11px] font-medium text-[#0b6b60]">
+          <span className="inline-flex rounded-full bg-[#008069]/10 px-2 py-0.5 text-[11px] font-medium text-[#103928]">
             {categoryLabel(sticker.category)}
           </span>
         </p>
@@ -112,8 +112,8 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
       </div>
       <a
         href={mediaPath(sticker.whatsappUrl, true)}
-        download={`figsom-${sticker.id}-whatsapp.mp4`}
-        className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#128C7E]"
+        download={`figurinha-com-audio-${sticker.id}-whatsapp.mp4`}
+        className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#008069]"
       >
         Baixar para WhatsApp
       </a>

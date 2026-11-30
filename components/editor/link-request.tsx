@@ -89,7 +89,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
         data-testid="link-paste"
         onClick={() => void paste()}
         disabled={disabled}
-        className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21] disabled:opacity-60"
+        className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21] disabled:opacity-60"
       >
         {loading ?? "Colar link"}
       </button>
@@ -118,13 +118,13 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
             type="submit"
             data-testid="link-submit"
             disabled={disabled || !link.trim()}
-            className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21] disabled:opacity-50"
+            className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21] disabled:opacity-50"
           >
             Buscar
           </button>
         </div>
         {parsed && !loading ? (
-          <span className="text-xs text-[#128C7E]">Link do {VIDEO_PLATFORM_NAME[parsed.platform]} ✓</span>
+          <span className="text-xs text-[#008069]">Link do {VIDEO_PLATFORM_NAME[parsed.platform]} ✓</span>
         ) : null}
       </div>
       {error ? (

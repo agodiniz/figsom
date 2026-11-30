@@ -17,7 +17,7 @@ test("mobile shell, cookies, legal pages, editor and donation", async ({ page },
   expect(headers["content-security-policy"] ?? "").not.toContain("require-corp")
   expect(headers["cross-origin-embedder-policy"]).toBeUndefined()
   expect(headers["cross-origin-opener-policy"]).toBeUndefined()
-  await expect(page.getByRole("heading", { name: "Seu vídeo vira figurinha com som." })).toBeVisible()
+  await expect(page.getByRole("heading", { name: /Seu vídeo vira\s*figurinha com áudio/ })).toBeVisible()
   await expect(page.getByTestId("cookie-banner")).toBeVisible()
   await shot("cookies", true)
   await page.getByRole("button", { name: "Só o essencial" }).click()

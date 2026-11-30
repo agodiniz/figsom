@@ -1,5 +1,5 @@
 /**
- * Número do bot do FigSom (pasta bot/). O usuário abre a conversa já com o código da
+ * Número do bot do Figurinhas com áudio (pasta bot/). O usuário abre a conversa já com o código da
  * figurinha escrito e o bot responde com a figurinha com som.
  */
 

@@ -2,21 +2,21 @@ import type { Metadata } from "next"
 import { LegalDocument } from "@/components/legal/legal-document"
 
 export const metadata: Metadata = {
-  title: "Política de Privacidade · FigSom",
-  description: "Rascunho da política de privacidade do FigSom.",
+  title: "Política de Privacidade · Figurinhas com áudio",
+  description: "Rascunho da política de privacidade do Figurinhas com áudio.",
 }
 
 export default function PrivacidadePage() {
   return (
     <LegalDocument title="Política de Privacidade">
       <p>
-        O FigSom não pede conta, nome, telefone nem e-mail. Não guardamos o vídeo original. Ele é lido e
+        O Figurinhas com áudio não pede conta, nome, telefone nem e-mail. Não guardamos o vídeo original. Ele é lido e
         convertido no seu navegador.
       </p>
       <p>
         Se você usar um link do TikTok, Instagram ou YouTube, o nosso servidor busca o vídeo nessa plataforma e
         repassa ao seu navegador, sem guardar o vídeo nem o link. A plataforma vê o pedido vindo do servidor do
-        FigSom, não de você.
+        Figurinhas com áudio, não de você.
       </p>
       <p>
         Se você publicar, guardamos a figurinha final (a versão de até 8 segundos e, quando o trecho passa de 5
@@ -24,8 +24,8 @@ export default function PrivacidadePage() {
         arquivos ficam públicos na galeria. Não há identificação de quem enviou.
       </p>
       <p>
-        Se você tocar em “Receber com som no WhatsApp”, abre uma conversa com o número do FigSom. Para
-        responder, o WhatsApp mostra o seu número ao FigSom. Ele é usado só para mandar a figurinha pedida e
+        Se você tocar em “Receber com som no WhatsApp”, abre uma conversa com o número do Figurinhas com áudio. Para
+        responder, o WhatsApp mostra o seu número ao Figurinhas com áudio. Ele é usado só para mandar a figurinha pedida e
         para um limite de pedidos, guardado em memória por alguns minutos. Não gravamos o seu número nem o
         conteúdo da conversa. A conversa em si fica no WhatsApp, sob as regras dele, e você pode apagá-la quando
         quiser.
@@ -36,7 +36,7 @@ export default function PrivacidadePage() {
         Dá para mudar a escolha em Preferências de cookies, no rodapé.
       </p>
       <p>
-        A chave Pix mostrada no “Pague um café” é a chave do projeto, não a sua. O FigSom não recebe os dados
+        A chave Pix mostrada no “Pague um café” é a chave do projeto, não a sua. O Figurinhas com áudio não recebe os dados
         do seu banco. O pagamento acontece no aplicativo que você usar para ler o código.
       </p>
       <p>

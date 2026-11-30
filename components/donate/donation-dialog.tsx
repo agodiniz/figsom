@@ -26,7 +26,7 @@ type PixResponse = {
   amount?: number | null
 }
 
-export function DonationButton({ appearance = "header" }: { appearance?: "header" | "quiet" }) {
+export function DonationButton({ appearance = "header" }: { appearance?: "header" | "quiet" | "footer" }) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -35,11 +35,12 @@ export function DonationButton({ appearance = "header" }: { appearance?: "header
         <Button
           type="button"
           aria-label="Pague um café"
-          variant={appearance === "header" ? "outline" : "ghost"}
+          variant={appearance === "header" ? "outline" : appearance === "footer" ? "default" : "ghost"}
           className={cn(
             "h-11",
             appearance === "header" &&
-              "border-[#e6c42a] bg-[#FFD93D] text-[#111B21] hover:bg-[#f2cb22]",
+              "border-[#25D366]/40 bg-[#E6FFDA] text-[#103928] hover:bg-[#d4f8c4]",
+            appearance === "footer" && "self-start bg-[#25D366] px-5 text-[#111B21] hover:bg-[#1ebe5d]",
           )}
         >
           <Coffee />
@@ -113,7 +114,7 @@ function DonationForm({ active }: { active: boolean }) {
       <DialogHeader>
         <DialogTitle className="text-lg">Pague um café</DialogTitle>
         <DialogDescription>
-          Se o FigSom te ajudou, manda um café. O Pix cai direto, sem maquininha no meio.
+          Se o Figurinhas com áudio te ajudou, manda um café. O Pix cai direto, sem maquininha no meio.
         </DialogDescription>
       </DialogHeader>
 
@@ -176,9 +177,9 @@ function ChoiceButton({
       aria-pressed={selected}
       onClick={() => onSelect(value)}
       className={cn(
-        "h-11 rounded-xl border text-sm font-semibold transition-colors",
+        "h-11 rounded-full border text-sm font-semibold transition-colors",
         selected
-          ? "border-[#128C7E] bg-[#25D366] text-[#111B21]"
+          ? "border-[#008069] bg-[#25D366] text-[#111B21]"
           : "border-black/10 bg-white text-[#111B21] hover:bg-[#f4f6f5]",
       )}
     >
@@ -242,7 +243,7 @@ function PixPreview({
           onFocus={(event) => event.currentTarget.select()}
         />
       </label>
-      <Button type="button" onClick={onCopy} className="h-11 bg-[#25D366] text-[#111B21] hover:bg-[#1ebe5d]">
+      <Button type="button" onClick={onCopy} className="h-11">
         {copied ? <Check /> : null}
         {copied ? "Copiado" : "Copiar código"}
       </Button>

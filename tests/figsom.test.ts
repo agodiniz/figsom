@@ -114,12 +114,12 @@ test("rate limit key trusts the platform IP, not a spoofed first hop", () => {
   assert.notEqual(clientKey(firstHop, "publish"), clientKey(direct, "publish"))
 })
 
-test("whatsapp share file is an mp4 named figsom.mp4 and the fallback text stays short", () => {
+test("whatsapp share file is an mp4 named figurinha-com-audio.mp4 and the fallback text stays short", () => {
   const file = whatsappFile(new Blob(["x"], { type: "video/mp4" }))
-  assert.equal(file.name, "figsom.mp4")
+  assert.equal(file.name, "figurinha-com-audio.mp4")
   assert.equal(file.type, "video/mp4")
   const plain = whatsappFallbackText(null)
-  assert.match(plain, /FigSom/)
+  assert.match(plain, /Figurinhas com áudio/)
   assert.equal(plain.includes("http"), false)
   const linked = whatsappFallbackText("https://figsom.example/#figurinha-1")
   assert.ok(linked.startsWith(plain))

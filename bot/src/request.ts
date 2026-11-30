@@ -37,7 +37,7 @@ export function parseLinkRequest(text: string): LinkRequest | { error: string } 
 
 export const HELP_TEXT = (siteUrl: string) =>
   [
-    'Oi! Eu sou o FigSom 🔊',
+    'Oi! Eu sou o bot do Figurinhas com áudio 🔊',
     `Escolha uma figurinha em ${siteUrl} e toque em *Receber com som no WhatsApp*. Eu mando ela aqui, com som.`,
     'Também dá para mandar um *link do TikTok, Instagram ou YouTube*. Para começar num ponto do vídeo, escreva o tempo antes do link: *0:42 https://…*',
     'Depois é só tocar na figurinha e salvar nas favoritas.',

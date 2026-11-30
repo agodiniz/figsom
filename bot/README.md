@@ -1,4 +1,4 @@
-# Bot do FigSom
+# Bot do Figurinhas com áudio
 
 Número de WhatsApp que entrega a figurinha **com som**. O site abre
 `wa.me/<número>?text=Quero esta figurinha com som 🔊 FIG-<id>`. O bot busca a figurinha no Neon, baixa o MP4
