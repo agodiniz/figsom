@@ -11,6 +11,7 @@ import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { needsSeparateWhatsappFile, WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
 import { whatsappFile } from "@/lib/whatsapp-share"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
+import { CoffeeNudge } from "@/components/donate/coffee-nudge"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
 import { CropStage } from "@/components/editor/crop-stage"
 import { LinkRequest } from "@/components/editor/link-request"
@@ -407,6 +408,7 @@ function Editor() {
           <Button type="button" variant="outline" className="h-12 bg-white" onClick={reset}>
             Fazer outra
           </Button>
+          <CoffeeNudge />
         </div>
       </section>
     )

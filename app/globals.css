@@ -170,3 +170,12 @@
     animation: none;
   }
 }
+/* Fundo da conversa de exemplo: textura própria de pontinhos, sobre o bege de chat. */
+.wa-wallpaper {
+  background-color: #efeae2;
+  background-image:
+    radial-gradient(rgba(17, 27, 33, 0.06) 1px, transparent 1.5px),
+    radial-gradient(rgba(17, 27, 33, 0.04) 1px, transparent 1.5px);
+  background-size: 18px 18px, 18px 18px;
+  background-position: 0 0, 9px 9px;
+}
