@@ -66,7 +66,13 @@ test("link de vídeo abre no mesmo editor de corte e enquadramento", async ({ pa
   await page.goto("/criar")
   await page.getByRole("button", { name: "Só o essencial" }).click()
 
-  await page.getByTestId("link-input").fill("https://exemplo.com/video.mp4")
+  // Texto digitado antes da hidratação não chega ao estado do React, e repetir o mesmo valor não dispara
+  // onChange. Limpa e digita de novo até o botão reagir.
+  await expect(async () => {
+    await page.getByTestId("link-input").fill("")
+    await page.getByTestId("link-input").fill("https://exemplo.com/video.mp4")
+    await expect(page.getByTestId("link-submit")).toBeEnabled({ timeout: 1_000 })
+  }).toPass()
   await page.getByTestId("link-submit").click()
   await expect(page.getByText("Cole um link de vídeo do TikTok, Instagram ou YouTube.")).toBeVisible()
 

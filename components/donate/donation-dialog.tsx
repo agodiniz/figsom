@@ -36,12 +36,12 @@ export function DonationButton({ appearance = "header" }: { appearance?: "header
         variant={appearance === "header" ? "outline" : "default"}
         className={cn(
           "h-11",
-          appearance === "header" && "border-[#25D366]/40 bg-[#E6FFDA] text-[#103928] hover:bg-[#d4f8c4]",
-          appearance === "footer" && "self-start bg-[#25D366] px-5 text-[#111B21] hover:bg-[#1ebe5d]",
+          appearance === "header" && "hidden border-[#25D366]/40 bg-[#E6FFDA] text-[#103928] hover:bg-[#d4f8c4] sm:inline-flex",
+          appearance === "footer" && "h-12 w-full bg-[#25D366] sm:h-11 sm:w-auto sm:self-start px-5 text-[#111B21] hover:bg-[#1ebe5d]",
         )}
       >
         <Coffee />
-        <span className={appearance === "header" ? "hidden sm:inline" : undefined}>Pague um café</span>
+        <span>Pague um café</span>
       </Button>
     </DonationDialog>
   )

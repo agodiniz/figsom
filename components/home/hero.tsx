@@ -20,14 +20,14 @@ export function Hero() {
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-[#111B21]/75">
           Sobe um Reels, um TikTok ou um meme, corta em até 8 segundos e manda no WhatsApp com o som original.
         </p>
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Button asChild className="h-12 px-6 text-base">
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Button asChild className="h-12 w-full px-6 text-base sm:w-auto">
             <Link href="/criar">
               Criar figurinha
               <ChevronRight className="size-5" aria-hidden="true" />
             </Link>
           </Button>
-          <Button asChild variant="outline" className="h-12 px-6 text-base">
+          <Button asChild variant="outline" className="h-12 w-full px-6 text-base sm:w-auto">
             <Link href="#galeria-titulo">
               Ver a galeria
               <ArrowDown className="size-5" aria-hidden="true" />
