@@ -134,6 +134,15 @@ vídeo como um upload, com o mesmo corte e enquadramento. No YouTube vem a vers�
 público. Esses scrapers quebram quando as plataformas mudam, e aí é preciso atualizar a versão. O bot usa cliente não oficial e o número pode ser
 bloqueado. Leia o README do bot antes de ligar.
 
+## Importar figurinhas com som
+
+O coletor em [`tools/coletor-figurinhas`](tools/coletor-figurinhas/README.md) lê a lista
+[lovecell.com.br/com-som](https://lovecell.com.br/com-som), abre cada página `/figurinhas/<id>`,
+guarda o WebP e o áudio, monta o MP4 do editor (512×512, até 8 s, e a versão de 5 s)
+e publica na galeria. O dono do projeto tem autorização da LoveCell para usar esse conteúdo.
+`saida/` não entra no git. Antes de publicar de verdade, rode `npm run migrate` para criar
+`sourceHash` e `sourceUrl` (`sql/005_sticker_source.sql`): o coletor pode rodar de novo sem duplicar.
+
 ## Páginas e cookies
 
 `/termos` e `/privacidade` estão marcados como texto provisório. O aviso de cookies aparece na primeira visita. Cookies essenciais ficam sempre ligados. O cookie de medição só é gravado depois do aceite, e nenhum script de análise é carregado. Dá para mudar em **Preferências de cookies**, no rodapé.

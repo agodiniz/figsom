@@ -44,3 +44,7 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+# coletor de figurinhas: mídia baixada fica só na máquina
+/tools/coletor-figurinhas/saida/
+/tools/coletor-figurinhas/node_modules/

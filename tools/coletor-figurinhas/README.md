@@ -1,59 +1,85 @@
-# Coletor de figurinhas
+# Coletor de figurinhas com som
 
-Abre uma página no Chromium, rola até o fim e salva as imagens animadas, os áudios, os vídeos e os pacotes que ela carrega.
+Traz as figurinhas com som da LoveCell para a galeria do FigSom. O dono do projeto tem autorização da LoveCell para usar esse conteúdo. O coletor anda devagar, uma página por vez, e pode continuar de onde parou.
 
-## Rodar
+A lista em `https://lovecell.com.br/com-som` não traz o áudio: cada figurinha tem a página `https://lovecell.com.br/figurinhas/<id>`. Lá a animação é um WebP e o som sai de `/api/sticker-audio?id=<id>&h=<hash>`. O `h` é lido da página quando aparece. Na mesma sessão do Firefox a API também responde só com o `id`.
+
+## O que precisa estar instalado
+
+- Node 20 ou mais novo
+- Firefox do Playwright (`npx playwright install firefox`)
+- `ffmpeg` e `ffprobe`
+- `webpmux` e `anim_dump` (pacote `webp`)
+
+O ffmpeg deste ambiente não decodifica o WebP animado da LoveCell (`image data not found`). O `anim_dump` extrai os quadros e o ffmpeg só codifica a sequência.
 
 ```bash
 cd tools/coletor-figurinhas
 npm install
-npx playwright install chromium   # só na primeira vez
-npm run coletar                    # usa https://lovecell.com.br/com-som
+npx playwright install firefox
 ```
 
-O navegador abre visível. Se aparecer verificação, cookies ou login, resolva na janela e aperte Enter no terminal. O script então rola a página e baixa os arquivos.
+No Ubuntu: `sudo apt install ffmpeg webp`.
 
-### Opções
+## Comandos
+
+Na pasta `tools/coletor-figurinhas`:
 
 ```bash
-node coletar.mjs https://outro-site.com/pagina   # outra URL
-node coletar.mjs --saida minhas-figurinhas       # outra pasta (padrão: saida/)
-node coletar.mjs --pausa 1500                    # mais tempo entre rolagens (padrão: 800 ms)
-node coletar.mjs --headless                      # sem janela e sem pausa para o Enter
+node coletar.mjs
+node muxar.mjs
+node publicar.mjs --categoria outros
 ```
 
-## Saída
-
-```
-saida/
-  imagens/   .webp, .gif, .png
-  audio/     .mp3, .ogg, .opus...
-  video/     .mp4, .webm
-  pacotes/   .zip, .was
-  manifest.json   url de origem, tipo e tamanho de cada arquivo
-```
-
-Arquivos repetidos são descartados pelo conteúdo (hash), e arquivos com menos de 2 KB são ignorados.
-
-## Publicar na galeria
+Amostra de 5, sem enviar nada:
 
 ```bash
-npm run publicar -- --dry-run        # converte e valida, sem enviar nada
-npm run publicar                     # envia ao Blob e grava no banco
-npm run tudo                         # coletar + publicar de uma vez
+node coletar.mjs --limite 5
+node muxar.mjs --limite 5
+node publicar.mjs --dry-run --limite 5 --categoria outros
 ```
 
-Lê `DATABASE_URL` e `BLOB_READ_WRITE_TOKEN` do `.env.local` na raiz do Figsom e precisa do `ffmpeg` no PATH.
+| Flag | Efeito |
+| --- | --- |
+| `--limite N` | Na coleta, baixa no máximo N páginas que ainda não estão em `saida/`. No mux e na publicação, processa no máximo N. A primeira coleta rola a lista até o fim. |
+| `--relistar` | Rola a lista de novo, em vez de continuar com os ids já salvos. |
+| `--pausa ms` | Espera entre páginas. Padrão: 1200. |
+| `--categoria` | Slug da galeria. Padrão: `outros`. Os slugs são os de `lib/categories.ts`. |
+| `--dry-run` | Só na publicação. Mostra o que entraria e não sobe arquivo nem grava no banco. |
+| `--headless` | Firefox sem janela. A Cloudflare costuma bloquear. O padrão é com janela. |
+| `--conectar ws://…` | Usa um Firefox que já está no ar, em vez de abrir outro. |
+| `--saida pasta` | Onde gravar. Padrão: `saida/` desta pasta. |
 
-Para cada vídeo com som do `manifest.json`, o script gera o mesmo formato do editor: MP4 512×512 de até 8 s, uma versão de até 5 s para o WhatsApp quando o vídeo passa disso e uma capa JPEG. Depois envia tudo para `stickers/` no Blob e insere a linha na tabela `stickers`.
+`saida/` fica de fora do git. Pode apagar e rodar de novo.
 
-- `--categoria musica`: categoria das figurinhas (padrão `memes`).
-- `--limite 10`: publica só as 10 primeiras, para testar.
-- Pode rodar todo dia. Cada figurinha importada guarda no banco o hash do arquivo original (`sourceHash`) e a URL de origem (`sourceUrl`). Se o arquivo ou a URL já existir, a figurinha é pulada, e dois índices únicos garantem isso mesmo se duas execuções rodarem ao mesmo tempo. As colunas são criadas sozinhas na primeira execução (também estão em `sql/005_sticker_source.sql`).
-- Se a publicação falhar, a figurinha é tentada de novo na próxima execução.
-- Vídeos sem áudio, imagens soltas e áudios soltos ficam de fora.
+Rodar `coletar.mjs` outra vez não baixa de novo o que já tem WebP e áudio. `publicar.mjs` não insere de novo a mesma `sourceUrl` (`/figurinhas/<id>`).
 
-## Limites
+## Formato
 
-- Se o som só carrega quando alguém clica em uma figurinha, clique em algumas antes de apertar Enter, ou estenda o script para clicar em cada card.
-- O conteúdo baixado é de terceiros. Antes de colocar no Figsom, confirme se você pode usar.
+Cada item vira:
+
+- MP4 512×512, H.264 baseline, AAC, no máximo 8 segundos. A animação repete até o fim do áudio.
+- Se passar de 5 segundos, um segundo MP4 com os 5 primeiros, para o WhatsApp.
+- Capa JPEG.
+
+É o mesmo perfil do editor. A figurinha da LoveCell não é quadrada: o quadro entra inteiro e o resto é preenchido de preto. Se o WebP não tiver animação, o quadro parado fica na tela pelo tempo do áudio.
+
+## Publicar
+
+No repositório, antes da primeira publicação:
+
+```bash
+npm run migrate
+```
+
+Isso aplica `sql/005_sticker_source.sql` (`sourceHash` e `sourceUrl`, únicos). Sem `DATABASE_URL` e `BLOB_READ_WRITE_TOKEN` a publicação para e explica. O `--dry-run` não precisa deles. Os arquivos vão para `stickers/` no Vercel Blob.
+
+## Cloudflare
+
+O Firefox abre a lista, espera o “Just a moment…” e clica no Turnstile quando ele aparece. Se a página disser que o acesso foi bloqueado, este IP não passou da Cloudflare: é o caso de um navegador de datacenter. Na máquina do dono o Firefox comum abre o site. Dá para apontar o coletor para um Firefox já liberado:
+
+```bash
+node coletar.mjs --conectar ws://127.0.0.1:PORTA/…
+```
+
+O `h` do áudio pode expirar. O coletor usa o valor que a página mostrar na hora e, se a API recusar, tenta de novo só com o `id`.

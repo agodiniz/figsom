@@ -2,14 +2,16 @@
   "name": "coletor-figurinhas",
   "private": true,
   "type": "module",
+  "description": "Coleta figurinhas com som da LoveCell e publica na galeria do FigSom.",
   "scripts": {
     "coletar": "node coletar.mjs",
+    "muxar": "node muxar.mjs",
     "publicar": "node publicar.mjs",
-    "tudo": "node coletar.mjs && node publicar.mjs"
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.2",
     "@vercel/blob": "^2.9.0",
-    "playwright": "^1.65.1"
+    "pg": "^8.23.1",
+    "playwright": "1.62.0"
   }
 }
