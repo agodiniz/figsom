@@ -5,14 +5,19 @@ import { usePathname } from "next/navigation"
 import { AccountButton } from "@/components/auth/account-button"
 import { DonationButton } from "@/components/donate/donation-dialog"
 import { Logo, Wordmark } from "@/components/brand/logo"
+import { hasFloatingBar } from "@/components/donate/coffee-widget"
 import { Button } from "@/components/ui/button"
-import { ChevronRight } from "lucide-react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { LayoutGridIcon } from "@/components/icons/layout-grid"
+import { PlusIcon } from "@/components/icons/plus"
+import { useScrolled } from "@/hooks/use-scrolled"
+import { cn } from "@/lib/utils"
 
 export function SiteHeader() {
   const pathname = usePathname()
   const creating = pathname.startsWith("/criar")
+  // No celular, depois de rolar, "Criar figurinha" desce para a barra de baixo: um só botão de criar por vez.
+  const createBelow = useScrolled() && hasFloatingBar(pathname)
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#111B21]/10 bg-[#FCF5EB]/90 backdrop-blur-md">
@@ -32,11 +37,11 @@ export function SiteHeader() {
               </Link>
             </Button>
           ) : (
-            <Button asChild className="h-11 px-4 sm:px-5">
+            <Button asChild className={cn("h-11 px-4 sm:inline-flex sm:px-5", createBelow && "hidden")}>
               <Link href="/criar">
                 <span className="sm:hidden">Criar</span>
                 <span className="hidden sm:inline">Criar figurinha</span>
-                <ChevronRight aria-hidden="true" />
+                <AnimatedIcon icon={PlusIcon} size={16} />
               </Link>
             </Button>
           )}

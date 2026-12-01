@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Search, X } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { SearchIcon } from "@/components/icons/search"
+import { XIcon } from "@/components/icons/x"
 import { CATEGORIES, MAX_SEARCH_LENGTH } from "@/lib/categories"
 
 /** Monta o endereço da galeria com a busca e a categoria. */
@@ -50,7 +52,12 @@ export function GalleryFilters({ search, category }: { search: string; category:
         <label htmlFor="busca" className="sr-only">
           Buscar figurinha pelo nome
         </label>
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#111B21]/45" aria-hidden="true" />
+        <AnimatedIcon
+          icon={SearchIcon}
+          size={16}
+          trigger="form"
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[#111B21]/45"
+        />
         <input
           id="busca"
           data-testid="gallery-search"
@@ -73,7 +80,7 @@ export function GalleryFilters({ search, category }: { search: string; category:
             }}
             className="absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-full text-[#111B21]/60 hover:bg-black/5"
           >
-            <X className="size-4" />
+            <AnimatedIcon icon={XIcon} size={16} />
           </button>
         ) : null}
       </form>

@@ -1,6 +1,7 @@
 "use client"
 
-import { Coffee } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { CoffeeIcon } from "@/components/icons/coffee"
 import { DonationDialog } from "@/components/donate/donation-dialog"
 
 /** Convite no fim da exportação: o momento em que a pessoa acabou de ganhar a figurinha. */
@@ -19,7 +20,7 @@ export function CoffeeNudge() {
           type="button"
           className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#103928] px-4 text-sm font-semibold text-white"
         >
-          <Coffee className="size-4" aria-hidden="true" />
+          <AnimatedIcon icon={CoffeeIcon} size={16} />
           <span>R$ 5</span>
         </button>
       </DonationDialog>

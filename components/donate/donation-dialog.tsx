@@ -1,7 +1,10 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
-import { Check, Coffee, Heart } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { CheckIcon } from "@/components/icons/check"
+import { CoffeeIcon } from "@/components/icons/coffee"
+import { HeartIcon } from "@/components/icons/heart"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -40,7 +43,7 @@ export function DonationButton({ appearance = "header" }: { appearance?: "header
           appearance === "footer" && "h-12 w-full bg-[#25D366] sm:h-11 sm:w-auto sm:self-start px-5 text-[#111B21] hover:bg-[#1ebe5d]",
         )}
       >
-        <Coffee />
+        <AnimatedIcon icon={CoffeeIcon} size={16} />
         <span>Pague um café</span>
       </Button>
     </DonationDialog>
@@ -117,7 +120,7 @@ function DonationForm({ active, initial }: { active: boolean; initial: CoffeeCou
     <>
       <DialogHeader>
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#E6FFDA] text-[#103928]" aria-hidden="true">
-          <Coffee className="size-7" />
+          <AnimatedIcon icon={CoffeeIcon} size={28} autoplay />
         </span>
         <DialogTitle className="text-center text-xl font-bold">Pague um café</DialogTitle>
         <DialogDescription className="text-center">
@@ -290,14 +293,14 @@ function PixPreview({
         />
       </label>
       <Button type="button" onClick={onCopy} className="h-11">
-        {copied ? <Check /> : null}
+        {copied ? <AnimatedIcon icon={CheckIcon} size={16} autoplay /> : null}
         {copied ? "Copiado" : "Copiar código"}
       </Button>
       <p className="text-center text-xs leading-relaxed text-muted-foreground">
         Abra o app do banco, escolha Pix copia e cola e cole o código.
       </p>
       <p className="flex items-center justify-center gap-1.5 text-center text-sm font-medium text-[#008069]">
-        <Heart className="size-4" aria-hidden="true" />
+        <AnimatedIcon icon={HeartIcon} size={16} autoplay />
         Valeu demais pelo apoio!
       </p>
     </div>

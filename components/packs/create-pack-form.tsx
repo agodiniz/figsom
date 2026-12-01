@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
-import { LoaderCircle } from "lucide-react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
+import { PlusIcon } from "@/components/icons/plus"
+import { Spinner } from "@/components/icons/spinner"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -45,7 +45,7 @@ export function CreatePackForm() {
         className="h-12 flex-1 rounded-full bg-white px-4"
       />
       <Button type="submit" className="h-12 px-5" disabled={busy}>
-        {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : <AnimatedIcon icon={BookmarkPlusIcon} />}
+        {busy ? <Spinner /> : <AnimatedIcon icon={PlusIcon} />}
         Criar
       </Button>
     </form>

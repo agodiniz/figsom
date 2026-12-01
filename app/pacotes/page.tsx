@@ -2,7 +2,8 @@ import type { Metadata } from "next"
 import { Suspense } from "react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { Package } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { BoxIcon } from "@/components/icons/box"
 import { SignOutButton } from "@/components/auth/account-button"
 import { CreatePackForm } from "@/components/packs/create-pack-form"
 import { PackCover } from "@/components/packs/pack-cover"
@@ -51,11 +52,11 @@ async function PackList() {
       ) : packs.length === 0 ? (
         <div className="mt-8 grid place-items-center gap-3 rounded-[2rem] bg-white p-10 text-center ring-1 ring-[#111B21]/8">
           <span className="grid size-14 place-items-center rounded-full bg-[#E6FFDA] text-[#008069]">
-            <Package className="size-7" aria-hidden="true" />
+            <AnimatedIcon icon={BoxIcon} size={28} autoplay />
           </span>
           <p className="text-lg font-semibold">Nenhum pacote ainda.</p>
           <p className="max-w-sm text-sm text-[#111B21]/65">
-            Crie um pacote acima ou, na galeria, toque no ícone de pacote de qualquer figurinha.
+            Crie um pacote acima ou, na galeria, toque em salvar no pacote de qualquer figurinha.
           </p>
           <Link href="/" className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
             Ir para a galeria

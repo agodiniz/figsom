@@ -5,7 +5,8 @@ import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { XIcon } from "@/components/icons/x"
 
 function Dialog({
   ...props
@@ -74,8 +75,7 @@ function DialogContent({
               className="absolute top-2 right-2"
               size="icon-sm"
             >
-              <XIcon
-              />
+              <AnimatedIcon icon={XIcon} size={16} />
               <span className="sr-only">Fechar</span>
             </Button>
           </DialogPrimitive.Close>

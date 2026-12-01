@@ -3,10 +3,12 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react"
-import { Check, LoaderCircle, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
+import { CheckIcon } from "@/components/icons/check"
+import { PlusIcon } from "@/components/icons/plus"
+import { Spinner } from "@/components/icons/spinner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -162,7 +164,7 @@ export function SaveToPack({ stickerId, title, trigger }: { stickerId: string; t
                 className="h-12 flex-1 rounded-full bg-white px-4"
               />
               <Button type="submit" className="h-12 px-4" disabled={busy !== null} aria-label="Criar pacote com esta figurinha">
-                {busy === "new" ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}
+                {busy === "new" ? <Spinner /> : <AnimatedIcon icon={PlusIcon} />}
                 <span className="hidden sm:inline">Criar</span>
               </Button>
             </form>
@@ -176,7 +178,7 @@ export function SaveToPack({ stickerId, title, trigger }: { stickerId: string; t
               </p>
             ) : packs === null ? (
               <div className="grid place-items-center py-6 text-[#111B21]/50">
-                <LoaderCircle className="size-6 animate-spin" aria-label="Carregando pacotes" />
+                <Spinner size={24} label="Carregando pacotes" />
               </div>
             ) : packs.length === 0 ? (
               <p className="text-sm text-[#111B21]/65">Você ainda não tem pacotes. Dá um nome acima para criar o primeiro.</p>
@@ -199,9 +201,9 @@ export function SaveToPack({ stickerId, title, trigger }: { stickerId: string; t
                           }`}
                         >
                           {busy === pack.id ? (
-                            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                            <Spinner size={16} />
                           ) : has ? (
-                            <Check className="size-4" aria-hidden="true" />
+                            <AnimatedIcon icon={CheckIcon} size={16} autoplay />
                           ) : null}
                         </span>
                         <span className="min-w-0 flex-1 truncate font-semibold">{pack.name}</span>

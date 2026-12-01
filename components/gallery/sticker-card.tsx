@@ -1,11 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Volume2, VolumeX } from "lucide-react"
 import { toast } from "sonner"
 import { Logo } from "@/components/brand/logo"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { LinkIcon } from "@/components/icons/link"
 import { SaveToPackIcon } from "@/components/packs/save-to-pack"
@@ -145,7 +145,7 @@ export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAct
               sound ? "bg-[#25D366] text-[#111B21]" : "bg-black/45 text-white"
             }`}
           >
-            {sound ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+            <AnimatedIcon key={String(sound)} icon={sound ? VolumeOnIcon : VolumeOffIcon} size={16} autoplay />
             {formatClock(sticker.duration)}
           </span>
           <span className="-mx-2.5 -mb-2.5 truncate bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 pb-2.5 text-[13px] font-semibold text-white">

@@ -1,7 +1,10 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react"
-import { Pause, Play, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { VolumeOffIcon, VolumeOnIcon, ZoomInIcon, ZoomOutIcon } from "@/components/icons/custom"
+import { PauseIcon } from "@/components/icons/pause"
+import { PlayIcon } from "@/components/icons/play"
 import { Slider } from "@/components/ui/slider"
 import { computeCrop, previewPlacement } from "@/lib/crop"
 
@@ -173,7 +176,7 @@ export function CropStage({
           aria-label={playing ? "Pausar prévia" : "Tocar prévia"}
           className="absolute bottom-4 left-4 z-10 grid size-12 place-items-center rounded-full bg-white text-[#111B21] shadow-md"
         >
-          {playing ? <Pause className="size-5" /> : <Play className="size-5 translate-x-px" />}
+          <AnimatedIcon key={String(playing)} icon={playing ? PauseIcon : PlayIcon} className={playing ? undefined : "translate-x-px"} />
         </button>
         <button
           type="button"
@@ -183,7 +186,7 @@ export function CropStage({
           aria-pressed={!muted}
           className="absolute right-4 bottom-4 z-10 grid size-12 place-items-center rounded-full bg-white text-[#111B21] shadow-md"
         >
-          {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
+          <AnimatedIcon key={String(muted)} icon={muted ? VolumeOffIcon : VolumeOnIcon} autoplay />
         </button>
         {busy ? (
           <div
@@ -209,7 +212,7 @@ export function CropStage({
           aria-label="Afastar"
           className="grid size-9 shrink-0 place-items-center rounded-full text-[#111B21]/70 transition-colors hover:bg-[#111B21]/5 disabled:opacity-35"
         >
-          <ZoomOut className="size-5" />
+          <AnimatedIcon icon={ZoomOutIcon} />
         </button>
         <Slider
           id="zoom"
@@ -228,7 +231,7 @@ export function CropStage({
           aria-label="Aproximar"
           className="grid size-9 shrink-0 place-items-center rounded-full text-[#111B21]/70 transition-colors hover:bg-[#111B21]/5 disabled:opacity-35"
         >
-          <ZoomIn className="size-5" />
+          <AnimatedIcon icon={ZoomInIcon} />
         </button>
         <span className="w-9 shrink-0 text-right text-sm text-[#111B21]/60 tabular-nums">
           {zoom.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}×

@@ -1,13 +1,10 @@
 "use client"
 
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { CircleCheckIcon } from "@/components/icons/circle-check"
+import { CircleAlertIcon, InfoIcon } from "@/components/icons/custom"
+import { Spinner } from "@/components/icons/spinner"
 
 function Toaster({ ...props }: ToasterProps) {
   return (
@@ -15,11 +12,11 @@ function Toaster({ ...props }: ToasterProps) {
       theme="light"
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <AnimatedIcon icon={CircleCheckIcon} size={16} autoplay />,
+        info: <AnimatedIcon icon={InfoIcon} size={16} autoplay />,
+        warning: <AnimatedIcon icon={CircleAlertIcon} size={16} autoplay />,
+        error: <AnimatedIcon icon={CircleAlertIcon} size={16} autoplay />,
+        loading: <Spinner size={16} />,
       }}
       style={
         {

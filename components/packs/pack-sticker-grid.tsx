@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { LoaderCircle, X } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { BookmarkMinusIcon } from "@/components/icons/bookmark-minus"
+import { Spinner } from "@/components/icons/spinner"
 import { toast } from "sonner"
 import { StickerCard } from "@/components/gallery/sticker-card"
 import type { Sticker } from "@/lib/types"
@@ -48,9 +50,9 @@ export function PackStickerGrid({ packId, stickers }: { packId: string; stickers
                   className={className}
                 >
                   {removing === sticker.id ? (
-                    <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+                    <Spinner />
                   ) : (
-                    <X className="size-5" aria-hidden="true" />
+                    <AnimatedIcon icon={BookmarkMinusIcon} />
                   )}
                 </button>
               )}

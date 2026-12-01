@@ -1,7 +1,13 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowUpRight, ChevronRight, Download, MessageCircle, Send, Sticker } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { AnimatedIcon, type IconComponent } from "@/components/icons/animated-icon"
+import { ArrowUpRightIcon } from "@/components/icons/arrow-up-right"
+import { ChevronRightIcon } from "@/components/icons/chevron-right"
+import { StickerIcon } from "@/components/icons/custom"
+import { DownloadIcon } from "@/components/icons/download"
+import { MessageCircleIcon } from "@/components/icons/message-circle"
+import { SendIcon } from "@/components/icons/send"
 import { cn } from "@/lib/utils"
 import { isIOSDevice } from "@/lib/export-plan"
 import {
@@ -120,11 +126,11 @@ export function WhatsappSendButton({
           className={optionClass(true)}
         >
           <OptionContent
-            icon={<MessageCircle />}
+            icon={MessageCircleIcon}
             title="Receber com som"
             badge="Mais fácil"
             description="Nosso número te manda a figurinha pronta. É só salvar."
-            trailing={<ArrowUpRight />}
+            trailing={ArrowUpRightIcon}
           />
         </a>
       ) : null}
@@ -136,17 +142,17 @@ export function WhatsappSendButton({
         className={optionClass(!botHref)}
       >
         <OptionContent
-          icon={<Sticker />}
+          icon={StickerIcon}
           title="Criar figurinha no WhatsApp"
           description="Salva o vídeo e mostra o passo a passo."
         />
       </button>
       {guide ? <SoundStickerSteps /> : null}
       <button type="button" data-testid="share-sticker" onClick={onSendVideo} className={optionClass(false)}>
-        <OptionContent icon={<Send />} title="Enviar como vídeo" description="Manda o MP4 com som numa conversa." />
+        <OptionContent icon={SendIcon} title="Enviar como vídeo" description="Manda o MP4 com som numa conversa." />
       </button>
       <a href={downloadHref} download={downloadName} className={optionClass(false)}>
-        <OptionContent icon={<Download />} title="Baixar o arquivo" description="MP4 quadrado com som, até 5 segundos." />
+        <OptionContent icon={DownloadIcon} title="Baixar o arquivo" description="MP4 quadrado com som, até 5 segundos." />
       </a>
       {hint ? (
         <p data-testid="share-hint" className="px-1 text-sm font-medium text-[#111B21]">
@@ -171,18 +177,19 @@ function OptionContent({
   title,
   description,
   badge,
-  trailing = <ChevronRight />,
+  trailing = ChevronRightIcon,
 }: {
-  icon: ReactNode
+  icon: IconComponent
   title: string
   description: string
   badge?: string
-  trailing?: ReactNode
+  /** ">" fica nesta tela; "↗" abre o WhatsApp em outra aba. */
+  trailing?: IconComponent
 }) {
   return (
     <>
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#25D366] text-[#111B21] [&_svg]:size-5">
-        {icon}
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#25D366] text-[#111B21]">
+        <AnimatedIcon icon={icon} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
@@ -193,8 +200,8 @@ function OptionContent({
         </span>
         <span className="mt-0.5 block text-[13px] leading-snug text-[#111B21]/65">{description}</span>
       </span>
-      <span className="shrink-0 text-[#111B21]/45 [&_svg]:size-5" aria-hidden="true">
-        {trailing}
+      <span className="shrink-0 text-[#111B21]/45">
+        <AnimatedIcon icon={trailing} />
       </span>
     </>
   )

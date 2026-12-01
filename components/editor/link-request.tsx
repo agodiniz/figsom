@@ -1,7 +1,8 @@
 "use client"
 
-import { ClipboardPaste, LoaderCircle } from "lucide-react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { ClipboardPasteIcon } from "@/components/icons/custom"
+import { Spinner } from "@/components/icons/spinner"
 import { ArrowRightIcon } from "@/components/icons/arrow-right"
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { parseVideoLink, VIDEO_PLATFORM_NAME } from "@/lib/whatsapp-bot"
@@ -177,7 +178,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
           </button>
         ) : loading ? (
           <span className="grid size-11 shrink-0 place-items-center text-[#008069]">
-            <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+            <Spinner />
           </span>
         ) : (
           <button
@@ -187,7 +188,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
             disabled={disabled}
             className="inline-flex h-11 shrink-0 touch-manipulation items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d] disabled:opacity-60"
           >
-            <ClipboardPaste className="size-4" aria-hidden="true" />
+            <AnimatedIcon icon={ClipboardPasteIcon} size={16} />
             Colar
           </button>
         )}

@@ -3,8 +3,11 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { CircleAlert, CircleCheck, Download, LoaderCircle } from "lucide-react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { CircleCheckIcon } from "@/components/icons/circle-check"
+import { CircleAlertIcon } from "@/components/icons/custom"
+import { DownloadIcon } from "@/components/icons/download"
+import { Spinner } from "@/components/icons/spinner"
 import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
 import { UploadIcon } from "@/components/icons/upload"
 import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
@@ -361,7 +364,7 @@ function Editor() {
             }}
           />
           <span className="pointer-events-none grid size-11 shrink-0 place-items-center rounded-full bg-[#F0EBE3] text-[#103928]">
-            {reading ? <LoaderCircle className="size-5 animate-spin" /> : <AnimatedIcon icon={UploadIcon} />}
+            {reading ? <Spinner /> : <AnimatedIcon icon={UploadIcon} />}
           </span>
           <span className="pointer-events-none min-w-0">
             <span className="block font-semibold">
@@ -572,7 +575,7 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
     return (
       <div data-testid="publish-status" aria-live="polite" className="rounded-2xl bg-white p-4 ring-1 ring-[#111B21]/8">
         <div className="flex items-center gap-2.5">
-          <LoaderCircle className="size-5 shrink-0 animate-spin text-[#008069]" aria-hidden="true" />
+          <Spinner className="text-[#008069]" />
           <p className="flex-1 text-sm font-semibold">
             {sending ? "Publicando na galeria…" : "Quase lá, salvando na galeria…"}
           </p>
@@ -597,7 +600,7 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
         aria-live="polite"
         className="flex items-center gap-2.5 rounded-2xl bg-[#E6FFDA] p-4 text-[#103928]"
       >
-        <CircleCheck className="size-5 shrink-0 text-[#008069]" aria-hidden="true" />
+        <AnimatedIcon icon={CircleCheckIcon} autoplay className="text-[#008069]" />
         <p className="flex-1 text-sm font-semibold">Publicada. Já está na galeria.</p>
         <SaveToPack
           stickerId={state.id}
@@ -622,7 +625,7 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
         state.status === "failed" ? "bg-[#FDECEC] text-[#7a1717]" : "bg-white text-[#111B21] ring-1 ring-[#111B21]/8"
       }`}
     >
-      <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <AnimatedIcon icon={CircleAlertIcon} autoplay className="mt-0.5" />
       <p className="flex-1 text-sm leading-relaxed">{state.message}</p>
       {state.status === "failed" ? (
         <button type="button" onClick={onRetry} className="shrink-0 text-sm font-semibold underline underline-offset-4">
@@ -643,7 +646,7 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
   if (publish.status === "idle" || publish.status === "publishing") {
     return (
       <button type="button" disabled data-testid="receive-pending" className={`${primary} cursor-wait opacity-60`}>
-        <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+        <Spinner />
         Preparando para o WhatsApp…
       </button>
     )
@@ -670,7 +673,7 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
   }
   return (
     <a data-testid="download-sticker" href={downloadHref} download="figurinha-com-audio-whatsapp.mp4" className={primary}>
-      <Download className="size-5" aria-hidden="true" />
+      <AnimatedIcon icon={DownloadIcon} />
       Baixar figurinha
     </a>
   )
@@ -689,12 +692,12 @@ function PublishChip({ state }: { state: PublishState }) {
     >
       {done ? (
         <>
-          <CircleCheck className="size-4" />
+          <AnimatedIcon icon={CircleCheckIcon} size={16} autoplay />
           Na galeria
         </>
       ) : (
         <>
-          <LoaderCircle className="size-4 animate-spin" />
+          <Spinner size={16} />
           Publicando{state.progress > 0 && state.progress < 1 ? ` ${Math.round(state.progress * 100)}%` : "…"}
         </>
       )}

@@ -2,7 +2,8 @@ import type { Metadata } from "next"
 import { Suspense } from "react"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-import { ChevronLeft } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { ChevronLeftIcon } from "@/components/icons/chevron-left"
 import { PackHeader } from "@/components/packs/pack-header"
 import { PackStickerGrid } from "@/components/packs/pack-sticker-grid"
 import { getCurrentUser } from "@/lib/auth"
@@ -25,7 +26,7 @@ export default function PacotePage({ params }: PageProps<"/pacotes/[id]">) {
         href="/pacotes"
         className="-ml-2 inline-flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-[#008069] hover:bg-[#008069]/8"
       >
-        <ChevronLeft className="size-4" aria-hidden="true" />
+        <AnimatedIcon icon={ChevronLeftIcon} size={16} />
         Meus pacotes
       </Link>
       <Suspense fallback={<div className="mt-4 h-40 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
@@ -56,7 +57,7 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
         <div className="mt-8 rounded-[2rem] bg-white p-8 text-center ring-1 ring-[#111B21]/8">
           <p className="text-lg font-semibold">Pacote vazio.</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-[#111B21]/65">
-            Na galeria, toque no ícone de pacote de uma figurinha e escolha {pack.name}.
+            Na galeria, toque em salvar no pacote de uma figurinha e escolha {pack.name}.
           </p>
           <Link href="/" className="mt-3 inline-block text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
             Ir para a galeria

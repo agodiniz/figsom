@@ -1,9 +1,9 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { GroupChat, GroupChatWithStickers } from "@/components/home/group-chat"
-import { ArrowDown } from "lucide-react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { ChevronRightIcon } from "@/components/icons/chevron-right"
+import { ArrowDownIcon } from "@/components/icons/arrow-down"
+import { PlusIcon } from "@/components/icons/plus"
 import { Button } from "@/components/ui/button"
 
 export function Hero() {
@@ -26,13 +26,13 @@ export function Hero() {
           <Button asChild className="h-12 w-full px-6 text-base sm:w-auto">
             <Link href="/criar">
               Criar figurinha
-              <AnimatedIcon icon={ChevronRightIcon} />
+              <AnimatedIcon icon={PlusIcon} />
             </Link>
           </Button>
           <Button asChild variant="outline" className="h-12 w-full px-6 text-base sm:w-auto">
             <Link href="#galeria-titulo">
               Ver a galeria
-              <ArrowDown className="size-5" aria-hidden="true" />
+              <AnimatedIcon icon={ArrowDownIcon} />
             </Link>
           </Button>
         </div>

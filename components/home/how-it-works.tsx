@@ -1,38 +1,45 @@
 import Link from "next/link"
-import { Link2, Scissors, Send } from "lucide-react"
-import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { AnimatedIcon, type IconComponent } from "@/components/icons/animated-icon"
+import { ArrowDownIcon } from "@/components/icons/arrow-down"
 import { ChevronRightIcon } from "@/components/icons/chevron-right"
-import type { LucideIcon } from "lucide-react"
+import { ScissorsIcon } from "@/components/icons/custom"
+import { Link2Icon } from "@/components/icons/link-2"
+import { SendIcon } from "@/components/icons/send"
 
 type Step = {
-  icon: LucideIcon
+  icon: IconComponent
   title: [string, string]
   text: string
   href: string
   cta: string
+  /** Seta do botão: ">" leva a outra página, "↓" desce até a galeria. */
+  ctaIcon: IconComponent
 }
 
 const STEPS: Step[] = [
   {
-    icon: Link2,
+    icon: Link2Icon,
     title: ["Escolha o vídeo", "ou cole um link"],
     text: "Vale vídeo do celular ou link do TikTok, Instagram e YouTube. O original não fica salvo.",
     href: "/criar",
     cta: "Começar agora",
+    ctaIcon: ChevronRightIcon,
   },
   {
-    icon: Scissors,
+    icon: ScissorsIcon,
     title: ["Corte o melhor", "pedaço"],
     text: "Ajuste o enquadramento quadrado e escolha até 8 segundos. Tudo roda no seu aparelho.",
     href: "/criar",
     cta: "Abrir o editor",
+    ctaIcon: ChevronRightIcon,
   },
   {
-    icon: Send,
+    icon: SendIcon,
     title: ["Mande no WhatsApp", "com o som original"],
     text: "Baixe a figurinha ou receba pelo nosso número e salve nas suas figurinhas.",
     href: "/#galeria-titulo",
     cta: "Ver exemplos",
+    ctaIcon: ArrowDownIcon,
   },
 ]
 
@@ -44,12 +51,11 @@ export function HowItWorks() {
       </h2>
       <ol className="mt-8 grid gap-4 md:grid-cols-3">
         {STEPS.map((step, index) => {
-          const Icon = step.icon
           return (
             <li key={step.cta} className="flex flex-col rounded-[2rem] bg-white p-6 ring-1 ring-[#111B21]/5">
               <div className="flex items-center justify-between">
                 <span className="grid size-12 place-items-center rounded-full bg-[#E6FFDA] text-[#103928]">
-                  <Icon className="size-5" aria-hidden="true" />
+                  <AnimatedIcon icon={step.icon} />
                 </span>
                 <span className="text-sm font-semibold text-[#111B21]/40">0{index + 1}</span>
               </div>
@@ -64,7 +70,7 @@ export function HowItWorks() {
                 className="mt-6 inline-flex h-11 items-center gap-1.5 self-start rounded-full border border-[#111B21] px-5 text-sm font-semibold transition-colors hover:bg-[#111B21]/5"
               >
                 {step.cta}
-                <AnimatedIcon icon={ChevronRightIcon} size={16} />
+                <AnimatedIcon icon={step.ctaIcon} size={16} />
               </Link>
             </li>
           )

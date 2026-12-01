@@ -3,7 +3,11 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useId, useState, type FormEvent, type ReactNode } from "react"
-import { CircleCheck, Eye, EyeOff, LoaderCircle } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { CircleCheckIcon } from "@/components/icons/circle-check"
+import { EyeIcon } from "@/components/icons/eye"
+import { EyeOffIcon } from "@/components/icons/eye-off"
+import { Spinner } from "@/components/icons/spinner"
 import { EmailField } from "@/components/auth/email-field"
 import { PasswordStrength } from "@/components/auth/password-strength"
 import { Button } from "@/components/ui/button"
@@ -240,7 +244,8 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
             aria-pressed={showPassword}
             className="absolute inset-y-0 right-1 grid w-10 place-items-center rounded-full text-[#111B21]/60 hover:text-[#111B21]"
           >
-            {showPassword ? <EyeOff className="size-5" aria-hidden="true" /> : <Eye className="size-5" aria-hidden="true" />}
+            {/* O ícone mostra o que o toque faz: olho riscado esconde, olho aberto mostra. */}
+            <AnimatedIcon key={String(showPassword)} icon={showPassword ? EyeOffIcon : EyeIcon} />
           </button>
         </div>
         {signingUp ? <PasswordStrength password={password} id={strengthId} /> : null}
@@ -254,7 +259,7 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
 
       <div className="grid gap-3">
         <Button type="submit" className="h-12 w-full text-base" disabled={loading} aria-busy={loading}>
-          {loading ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
+          {loading ? <Spinner /> : null}
           {loading ? (signingUp ? "Criando sua conta…" : "Entrando…") : signingUp ? "Criar conta" : "Entrar"}
         </Button>
         {signingUp ? (
@@ -303,7 +308,10 @@ function Field({
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
         {ok && !error && !invalid ? (
-          <CircleCheck className="size-4 shrink-0 text-[#008069]" aria-label="Preenchido certo" />
+          <span className="text-[#008069]">
+            <AnimatedIcon icon={CircleCheckIcon} size={16} autoplay />
+            <span className="sr-only">Preenchido certo</span>
+          </span>
         ) : null}
       </div>
       {children}

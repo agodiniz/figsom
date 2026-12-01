@@ -1,4 +1,6 @@
-import { Check, Circle } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { CheckIcon } from "@/components/icons/check"
+import { CircleDashedIcon } from "@/components/icons/circle-dashed"
 import { passwordStrength } from "@/lib/signup-rules"
 
 const BAR_COLORS = ["bg-[#E5484D]", "bg-[#E5484D]", "bg-[#F5A623]", "bg-[#E5C100]", "bg-[#25D366]", "bg-[#008069]"]
@@ -29,9 +31,9 @@ export function PasswordStrength({ password, id }: { password: string; id: strin
         {strength.checks.map((check) => (
           <li key={check.id} className={`flex items-center gap-2 ${check.ok ? "text-[#008069]" : "text-[#111B21]/60"}`}>
             {check.ok ? (
-              <Check className="size-4 shrink-0" aria-hidden="true" />
+              <AnimatedIcon icon={CheckIcon} size={16} autoplay />
             ) : (
-              <Circle className="size-4 shrink-0 opacity-40" aria-hidden="true" />
+              <AnimatedIcon icon={CircleDashedIcon} size={16} className="opacity-40" />
             )}
             <span>
               {check.label}

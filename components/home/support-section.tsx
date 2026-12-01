@@ -1,7 +1,7 @@
 "use client"
 
-import { Coffee } from "lucide-react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { CoffeeIcon } from "@/components/icons/coffee"
 import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { DonationDialog } from "@/components/donate/donation-dialog"
 import { COFFEE_COUNTS, COFFEE_PRICE } from "@/lib/donation"
@@ -16,7 +16,7 @@ export function SupportSection() {
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:py-20 lg:grid-cols-[1.2fr_1fr] lg:items-center">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#103928]">
-            <Coffee className="size-4" aria-hidden="true" />
+            <AnimatedIcon icon={CoffeeIcon} size={16} />
             Pague um café
           </p>
           <h2 id="apoie-titulo" className="mt-5 text-4xl leading-[1.05] font-bold tracking-tight text-[#111B21] sm:text-5xl">

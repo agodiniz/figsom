@@ -2,7 +2,10 @@
 
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
-import { LoaderCircle, Pencil, Trash2 } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { DeleteIcon } from "@/components/icons/delete"
+import { Spinner } from "@/components/icons/spinner"
+import { SquarePenIcon } from "@/components/icons/square-pen"
 import { toast } from "sonner"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { Button } from "@/components/ui/button"
@@ -86,7 +89,7 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
           <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" className="h-12 flex-1 px-4 sm:flex-none" aria-label="Renomear o pacote">
-                <Pencil aria-hidden="true" />
+                <AnimatedIcon icon={SquarePenIcon} size={16} />
                 <span className="sm:sr-only">Renomear</span>
               </Button>
             </DialogTrigger>
@@ -106,7 +109,7 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
                   autoFocus
                 />
                 <Button type="submit" className="h-12" disabled={busy}>
-                  {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
+                  {busy ? <Spinner /> : null}
                   Salvar
                 </Button>
               </form>
@@ -116,7 +119,7 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
           <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
             <DialogTrigger asChild>
               <Button variant="destructive" className="h-12 flex-1 px-4 sm:flex-none" aria-label="Apagar o pacote">
-                <Trash2 aria-hidden="true" />
+                <AnimatedIcon icon={DeleteIcon} size={16} />
                 <span className="sm:sr-only">Apagar</span>
               </Button>
             </DialogTrigger>
@@ -130,7 +133,7 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
                   Cancelar
                 </Button>
                 <Button variant="destructive" className="h-12" onClick={remove} disabled={busy}>
-                  {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
+                  {busy ? <Spinner /> : null}
                   Apagar
                 </Button>
               </div>
