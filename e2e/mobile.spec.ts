@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await mockPublish(page)
 })
 
-test("mobile shell, cookies, legal pages, editor and donation", async ({ page }, testInfo) => {
+test("mobile shell, cookies, legal pages and editor", async ({ page }, testInfo) => {
   const shot = (name: string, fullPage = false) =>
     page.screenshot({ path: `${shots}/${name}_${testInfo.project.name}.png`, fullPage })
 
@@ -18,7 +18,7 @@ test("mobile shell, cookies, legal pages, editor and donation", async ({ page },
   expect(headers["cross-origin-embedder-policy"]).toBeUndefined()
   expect(headers["cross-origin-opener-policy"]).toBeUndefined()
   await expect(page.getByRole("heading", { name: /Seu vídeo vira\s*figurinha com áudio/ })).toBeVisible()
-  await expect(page.getByTestId("coffee-widget")).toBeVisible()
+  await expect(page.getByTestId("floating-actions")).toBeAttached()
   await expect(page.getByTestId("cookie-banner")).toBeVisible()
   await shot("cookies", true)
   await page.getByRole("button", { name: "Só o essencial" }).click()
@@ -44,20 +44,11 @@ test("mobile shell, cookies, legal pages, editor and donation", async ({ page },
   await expect(page.getByTestId("whatsapp-hint")).toContainText("5")
   await shot("editor")
 
-  await page.getByRole("button", { name: "Pague um café" }).first().click()
-  await expect(page.getByRole("dialog")).toBeVisible()
-  await expect(
-    page.getByText("O Pix deste projeto ainda não foi configurado.").or(page.getByAltText("QR Code Pix para pagar um café")),
-  ).toBeVisible()
-  await shot("donation")
-  await page.getByRole("button", { name: "Fechar" }).click()
-
   await page.getByTestId("category-picker").getByRole("button", { name: "Memes" }).click()
   await page.getByRole("button", { name: "Exportar figurinha" }).click()
   const done = page.getByRole("button", { name: "Fazer outra" })
   const failure = page.locator("p[role='alert']")
   await expect(done.or(failure)).toBeVisible({ timeout: 150_000 })
   await expect(done).toBeVisible()
-  await expect(page.getByTestId("coffee-nudge")).toBeVisible()
   testInfo.annotations.push({ type: "export", description: "figurinha pronta" })
 })

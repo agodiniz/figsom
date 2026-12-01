@@ -9,6 +9,7 @@ import { SignOutButton } from "@/components/auth/account-button"
 import { CreatePackForm } from "@/components/packs/create-pack-form"
 import { PackCover } from "@/components/packs/pack-cover"
 import { getCurrentUser } from "@/lib/auth"
+import { creditBalance } from "@/lib/credits"
 import { MAX_STICKERS_PER_PACK } from "@/lib/pack-rules"
 import { listPacks } from "@/lib/packs"
 
@@ -34,10 +35,26 @@ export default function PacotesPage() {
 async function PackList() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fpacotes")
-  const packs = await listPacks(user.id).catch(() => null)
+  const [packs, balance] = await Promise.all([
+    listPacks(user.id).catch(() => null),
+    creditBalance(user.id).catch(() => null),
+  ])
 
   return (
     <>
+      <Link
+        href="/creditos"
+        className="mt-6 flex items-center justify-between gap-3 rounded-[1.5rem] bg-[#103928] px-5 py-4 text-white outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-[#25D366]"
+      >
+        <span>
+          <span className="block text-sm text-white/75">Figurinhas com som</span>
+          <span className="text-xl font-bold">
+            {balance === null ? "Ver créditos" : balance === 1 ? "1 crédito" : `${balance} créditos`}
+          </span>
+        </span>
+        <span className="rounded-full bg-[#25D366] px-4 py-2 text-sm font-bold text-[#103928]">Comprar</span>
+      </Link>
+
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <CreatePackForm />
         <div className="flex items-center justify-between gap-2 sm:ml-auto">

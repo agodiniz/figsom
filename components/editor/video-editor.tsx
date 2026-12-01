@@ -20,7 +20,6 @@ import { needsSeparateWhatsappFile, WHATSAPP_STICKER_SECONDS } from "@/lib/stick
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { SaveToPack } from "@/components/packs/save-to-pack"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
-import { CoffeeNudge } from "@/components/donate/coffee-nudge"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
 import { CropStage } from "@/components/editor/crop-stage"
 import { LinkRequest } from "@/components/editor/link-request"
@@ -408,7 +407,6 @@ function Editor() {
             Fazer outra
             <AnimatedIcon icon={RotateCCWIcon} />
           </Button>
-          <CoffeeNudge />
         </div>
       </section>
     )

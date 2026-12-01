@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { AccountButton } from "@/components/auth/account-button"
-import { DonationButton } from "@/components/donate/donation-dialog"
 import { Logo, Wordmark } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
@@ -23,7 +22,6 @@ export function SiteHeader() {
         </Link>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <AccountButton />
-          <DonationButton />
           {creating ? (
             <Button asChild variant="outline" className="h-11 px-4">
               <Link href="/">

@@ -24,8 +24,8 @@ export default function TermosPage() {
         curto, o mesmo arquivo serve para os dois.
       </p>
       <p>
-        “Pague um café” é uma doação opcional via Pix. Não destrava função, não é pagamento pelo uso e não cria
-        relação de consumo com o Figurinhas com áudio.
+        Criar, baixar e ver a galeria são grátis. Créditos são comprados por Pix, em pacotes, sem assinatura,
+        e não expiram. Cada crédito vale uma figurinha com som entregue pelo bot no WhatsApp.
       </p>
       <p>
         O serviço é oferecido como está. A exportação depende do navegador do aparelho e pode falhar em vídeos

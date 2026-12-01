@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
-import { CoffeeWidget } from "@/components/donate/coffee-widget"
+import { FloatingActions } from "@/components/layout/floating-actions"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
 import { Toaster } from "@/components/ui/sonner"
@@ -45,7 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="mx-auto w-full max-w-6xl flex-1 px-4">{children}</main>
         </div>
         <SiteFooter />
-        <CoffeeWidget />
+        <FloatingActions />
         <CookieConsentLoader />
         <Toaster position="top-center" />
       </body>

@@ -36,8 +36,9 @@ export default function PrivacidadePage() {
         Dá para mudar a escolha em Preferências de cookies, no rodapé.
       </p>
       <p>
-        A chave Pix mostrada no “Pague um café” é a chave do projeto, não a sua. O Figurinhas com áudio não recebe os dados
-        do seu banco. O pagamento acontece no aplicativo que você usar para ler o código.
+        A compra de créditos é processada pela AbacatePay. O Figurinhas com áudio guarda o pedido, o valor e o
+        status do pagamento, mas não recebe os dados do seu banco. O pagamento acontece no aplicativo que você
+        usar para ler o código Pix.
       </p>
       <p>
         Pedidos de publicação e de mídia passam por um limite simples de frequência no servidor, sem guardar o

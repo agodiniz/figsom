@@ -39,12 +39,9 @@ Copie `.env.example` para `.env.local`. Sem elas o app abre: a galeria avisa que
 | `BETTER_AUTH_URL` | URL pública do site. Na Vercel, cai na URL de produção se ficar vazia |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Opcional. Outras origens aceitas no login, separadas por vírgula |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob. Publicação |
-| `PIX_KEY` | Chave Pix estática do QR “Pague um café”. Uma chave Pix do Asaas funciona aqui |
-| `PIX_MERCHANT_NAME` | Opcional. Padrão `FIGSOM` |
-| `PIX_MERCHANT_CITY` | Opcional. Padrão `SAO PAULO` |
+| `ABACATEPAY_API_KEY` | Chave da AbacatePay (`abc_dev_` no Modo Teste). Créditos por Pix |
+| `ABACATEPAY_WEBHOOK_SECRET` | Secret do webhook v2, o mesmo do painel da AbacatePay |
 | `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` | Opcional. Número do bot (`bot/`), só dígitos com DDI. Mostra **Receber com som no WhatsApp** |
-
-Não há integração com gateway. O QR é um BR Code estático montado com `PIX_KEY`.
 
 ```bash
 npm run migrate
@@ -57,7 +54,7 @@ A tabela `stickers` guarda `videoUrl` (até 8s, toca na galeria) e `whatsappUrl`
 1. Na Vercel, importe https://github.com/agodiniz/figsom e preencha as variáveis.
 2. Crie o banco no Neon e rode `npm run migrate`.
 3. Crie um Blob store e use o token de leitura e escrita.
-4. Coloque em `PIX_KEY` a chave que vai receber, inclusive a chave Pix de uma conta Asaas.
+4. Preencha `ABACATEPAY_API_KEY` e `ABACATEPAY_WEBHOOK_SECRET` e cadastre o webhook (veja Créditos por Pix).
 
 ## Arquivo do WhatsApp
 
@@ -100,6 +97,26 @@ junta figurinhas publicadas na galeria. Apagar um pacote não apaga as figurinha
 `pack_stickers` estão em `sql/004_packs.sql`. O código `PACOTE-<id>` não é secreto: quem tiver o link recebe
 as figurinhas, que já são públicas na galeria.
 
+## Créditos por Pix (AbacatePay)
+
+Quem entra compra créditos por Pix. 1 crédito = 1 figurinha com som entregue pelo bot, e créditos não expiram.
+Os pacotes ficam em [lib/credit-packages.ts](lib/credit-packages.ts) (30 por R$ 4,99, 70 por R$ 9,90, 200 por
+R$ 24,90, 450 por R$ 49,90). Usa a API v2 da AbacatePay, checkout transparente ([lib/abacatepay.ts](lib/abacatepay.ts)).
+
+- `GET /api/creditos`: saldo e pacotes.
+- `POST /api/creditos/pix` com `{ "pacote": "p70" }`: cria o pedido e o Pix e devolve `pix.brCode` (copia e cola) e `pix.qrCode` (imagem).
+- `GET /api/creditos/pix?pedido=<id>`: status do pedido e saldo. Se o webhook atrasar, consulta a AbacatePay e credita.
+- `POST /api/webhooks/abacatepay`: webhook v2. Confere `X-Webhook-Secret` e a assinatura HMAC `X-Webhook-Signature` do corpo cru, e credita no `transparent.completed` e estorna no `transparent.refunded`.
+
+O saldo é a soma de `credit_ledger` (`sql/007_credits.sql`). Creditar é idempotente: webhook repetido ou
+chegando junto com a consulta não credita duas vezes, e o valor pago precisa ser o do pedido. Evento do Modo
+Teste (`devMode: true`) só vale com chave `abc_dev_`, e evento de produção só com chave de produção.
+
+No painel da AbacatePay, cadastre um webhook v2 com URL `https://<site>/api/webhooks/abacatepay`, eventos
+`transparent.completed` e `transparent.refunded` e o secret de `ABACATEPAY_WEBHOOK_SECRET`. Em
+desenvolvimento, `abacatepay listen --forward-to http://localhost:43123/api/webhooks/abacatepay` repassa os
+eventos do Modo Teste, e `POST /v2/transparents/simulate-payment?id=<pix_char_…>` marca um Pix como pago.
+
 ## Busca e categorias
 
 A galeria tem busca pelo nome e filtro por categoria, guardados na URL (`/?q=risada&categoria=memes`), então
@@ -121,4 +138,4 @@ bloqueado. Leia o README do bot antes de ligar.
 
 `/termos` e `/privacidade` estão marcados como texto provisório. O aviso de cookies aparece na primeira visita. Cookies essenciais ficam sempre ligados. O cookie de medição só é gravado depois do aceite, e nenhum script de análise é carregado. Dá para mudar em **Preferências de cookies**, no rodapé.
 
-Publicar aceita 8 envios a cada 10 minutos. O QR do Pix aceita 60 por minuto, a galeria em `/api/stickers` aceita 120 e o proxy de mídia aceita 300. O limite fica na memória da instância (não atravessa várias funções da Vercel) e usa o hash do IP que a plataforma informa (`x-real-ip`, ou o último salto de `x-forwarded-for`). O endereço em texto aberto não é gravado. O proxy só busca `https://<loja>.public.blob.vercel-storage.com` se a URL estiver numa linha da tabela `stickers`, e para em 8 MB. Os cabeçalhos de segurança incluem CSP, `X-Frame-Options: DENY` e `nosniff`. Não há COOP nem COEP, para o ffmpeg de uma thread abrir no Safari.
+Publicar aceita 8 envios a cada 10 minutos. Gerar Pix de créditos aceita 10 a cada 10 minutos por conta, a galeria em `/api/stickers` aceita 120 e o proxy de mídia aceita 300. O limite fica na memória da instância (não atravessa várias funções da Vercel) e usa o hash do IP que a plataforma informa (`x-real-ip`, ou o último salto de `x-forwarded-for`). O endereço em texto aberto não é gravado. O proxy só busca `https://<loja>.public.blob.vercel-storage.com` se a URL estiver numa linha da tabela `stickers`, e para em 8 MB. Os cabeçalhos de segurança incluem CSP, `X-Frame-Options: DENY` e `nosniff`. Não há COOP nem COEP, para o ffmpeg de uma thread abrir no Safari.

@@ -3,7 +3,6 @@ import test from "node:test"
 import { computeCrop } from "../lib/crop.ts"
 import { sniffCodecBytes, exportPlan } from "../lib/export-plan.ts"
 import { readMp4Info } from "../lib/mp4.ts"
-import { buildPixPayload, crc16 } from "../lib/pix.ts"
 import { isPublicBlobUrl } from "../lib/media-url.ts"
 import { clientKey, rateLimit, resetRateLimits } from "../lib/rate-limit.ts"
 import { validateSourceFile } from "../lib/source-file.ts"
@@ -11,23 +10,6 @@ import { needsSeparateWhatsappFile, whatsappClipSeconds } from "../lib/sticker-v
 import { validateSticker } from "../lib/validate-sticker.ts"
 import { whatsappVideoFlags } from "../lib/whatsapp-encode.ts"
 import { SOUND_STICKER_NOTE, SOUND_STICKER_STEPS, whatsappFallbackText, whatsappFile } from "../lib/whatsapp-share.ts"
-
-test("crc16 matches the CCITT-FALSE vector", () => {
-  assert.equal(crc16("123456789"), "29B1")
-})
-
-test("pix payload is a static BR Code and omits the amount when it is open", () => {
-  const open = buildPixPayload({ key: "figsom@example.com", name: "FigSom", city: "São Paulo" })
-  assert.equal(open.slice(-4), crc16(open.slice(0, -4)))
-  assert.ok(open.includes("br.gov.bcb.pix"))
-  assert.ok(open.includes("FIGSOM"))
-  assert.ok(open.includes("SAO PAULO"))
-  assert.equal(open.includes("5404"), false)
-
-  const priced = buildPixPayload({ key: "figsom@example.com", amount: 5 })
-  assert.ok(priced.includes("54045.00"))
-  assert.equal(priced.slice(-4), crc16(priced.slice(0, -4)))
-})
 
 test("whatsapp encode flags stay baseline, yuv420p, aac and faststart", () => {
   const flags = whatsappVideoFlags("baseline")

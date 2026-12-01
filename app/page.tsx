@@ -3,7 +3,6 @@ import { GallerySection, type GallerySearchParams } from "@/components/gallery/g
 import { GallerySkeleton } from "@/components/gallery/gallery-state"
 import { Hero } from "@/components/home/hero"
 import { HowItWorks } from "@/components/home/how-it-works"
-import { SupportSection } from "@/components/home/support-section"
 
 export default function Home({ searchParams }: { searchParams: GallerySearchParams }) {
   return (
@@ -19,7 +18,6 @@ export default function Home({ searchParams }: { searchParams: GallerySearchPara
         </Suspense>
       </section>
       <HowItWorks />
-      <SupportSection />
     </div>
   )
 }
