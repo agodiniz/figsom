@@ -72,6 +72,9 @@ Cada número recebe `FREE_PER_DAY` figurinhas com som grátis por dia (padrão 3
 Depois, cada figurinha com som gasta 1 crédito da conta do site cujo celular é o número que pediu. O bot lê o
 número do chat (ou de `key.remoteJidAlt` nos chats `@lid`) e aceita o celular com e sem o 9. Créditos são
 comprados em `/creditos` no site (`sql/007_credits.sql`); o saldo é a soma de `credit_ledger`.
+Quando o número é de uma conta, cada grátis usada entra em `credit_ledger` com `reason = 'free'` e delta 0
+(`sql/009_free_stickers.sql`): aparece no extrato do site e conta na cota do dia mesmo depois de o bot reiniciar.
+Use o mesmo `FREE_PER_DAY` no bot e no site.
 
 - Só cobra o que chegou com som. Se o WhatsApp recusar o som ou o vídeo não tiver áudio, a figurinha sai de graça.
 - Confere a cota e o saldo antes de converter. Sem os dois, responde com o link para comprar (ou para criar a

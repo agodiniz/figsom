@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon, WalletIcon } from "@/components/icons/custom"
+import type { FreeToday } from "@/lib/credits"
 import { cn } from "@/lib/utils"
 
 function hint(balance: number | null) {
@@ -13,19 +14,21 @@ function hint(balance: number | null) {
 /**
  * Saldo de créditos. Com `buy`, leva para a compra; na própria página de compra, fica só o saldo.
  * `statement` mostra o link do extrato (fora da própria página do extrato).
+ * `free` mostra quantas figurinhas grátis do dia ainda sobram (null: não deu para ler).
  */
 export function CreditWallet({
   balance,
   buy = false,
   statement = true,
+  free,
   className,
 }: {
   balance: number | null
+  free?: FreeToday | null
   buy?: boolean
   statement?: boolean
   className?: string
 }) {
-  const empty = balance !== null && balance <= 0
   return (
     <section
       aria-label="Seus créditos"
@@ -39,19 +42,16 @@ export function CreditWallet({
         {buy ? (
           <Link
             href="/creditos"
-            className={cn(
-              "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-bold outline-none transition-colors focus-visible:ring-4 focus-visible:ring-[#25D366]/50",
-              empty ? "bg-[#25D366] text-[#103928] hover:bg-[#1ebe5d]" : "bg-white/12 text-white hover:bg-white/20",
-            )}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-bold text-[#103928] outline-none transition-colors hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
           >
             <AnimatedIcon icon={DollarSignIcon} size={16} />
-            {empty ? "Comprar créditos" : "Comprar mais"}
+            {balance !== null && balance <= 0 ? "Comprar créditos" : "Comprar mais"}
           </Link>
         ) : null}
       </div>
 
       <div className="mt-4 flex items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#25D366] text-[#103928]" aria-hidden="true">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white" aria-hidden="true">
           <AnimatedIcon icon={DollarSignIcon} size={26} autoplay />
         </span>
         <p className="flex items-baseline gap-2">
@@ -61,6 +61,7 @@ export function CreditWallet({
       </div>
 
       <p className="mt-3 text-sm leading-relaxed text-white/70">{hint(balance)}</p>
+      {free !== undefined ? <FreeLine free={free} /> : null}
       {statement ? (
         <Link
           href="/creditos/extrato"
@@ -70,5 +71,31 @@ export function CreditWallet({
         </Link>
       ) : null}
     </section>
+  )
+}
+
+/** Grátis do dia: uma bolinha por figurinha, cheia enquanto ainda dá para usar. */
+function FreeLine({ free }: { free: FreeToday | null }) {
+  if (free === null) {
+    return <p className="mt-3 text-sm text-white/70">Não deu para ver suas grátis de hoje agora.</p>
+  }
+  if (free.perDay <= 0) return null
+  const label =
+    free.left === 0
+      ? "As grátis de hoje acabaram"
+      : `${free.left} de ${free.perDay} grátis hoje`
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/8 px-3 py-2.5">
+      <span className="flex shrink-0 gap-1" aria-hidden="true">
+        {Array.from({ length: free.perDay }, (_, index) => (
+          <span
+            key={index}
+            className={cn("size-2.5 rounded-full", index < free.left ? "bg-[#25D366]" : "bg-white/20")}
+          />
+        ))}
+      </span>
+      <span className="text-sm font-semibold">{label}</span>
+      <span className="ml-auto shrink-0 text-xs text-white/55">vira à meia-noite</span>
+    </div>
   )
 }

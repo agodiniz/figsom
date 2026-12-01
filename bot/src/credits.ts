@@ -1,7 +1,9 @@
 /**
  * Quem paga cada figurinha com som: primeiro a cota grátis do dia do número, depois 1 crédito da conta do site
  * cujo celular é este WhatsApp. O saldo é a soma de credit_ledger (sql/007_credits.sql do site).
- * A cota fica em memória, como os outros limites: o bot não grava números.
+ * A cota fica em memória, como os outros limites: o bot não grava números. Quando o número é de uma conta,
+ * a grátis usada também entra em credit_ledger (reason 'free', delta 0), para o site mostrar no extrato e a
+ * cota não voltar inteira se o bot reiniciar.
  */
 import { neon } from '@neondatabase/serverless';
 
@@ -63,7 +65,7 @@ export class DailyQuota {
   }
 }
 
-export type Account = { userId: string; balance: number };
+export type Account = { userId: string; balance: number; /** Grátis já usadas hoje por esta conta. */ freeToday: number };
 
 /** O que entra no extrato do site junto com o gasto: a figurinha da galeria e de onde veio o pedido. */
 export type ChargeDetail = { stickerId?: string; note?: string };
@@ -73,6 +75,8 @@ export type Wallet = {
   find(phone: string): Promise<Account | undefined>;
   /** Tira 1 crédito se o saldo der. Devolve o saldo depois, ou undefined se não havia crédito. */
   spend(userId: string, detail?: ChargeDetail): Promise<number | undefined>;
+  /** Registra uma figurinha grátis no extrato da conta. Não mexe no saldo. */
+  useFree(userId: string, detail?: ChargeDetail): Promise<void>;
 };
 
 export function createWallet(databaseUrl: string): Wallet {
@@ -80,7 +84,11 @@ export function createWallet(databaseUrl: string): Wallet {
   return {
     async find(phone) {
       const rows = (await sql`
-        SELECT u.id AS "userId", COALESCE(SUM(l.delta), 0)::int AS balance
+        SELECT u.id AS "userId", COALESCE(SUM(l.delta), 0)::int AS balance,
+               COUNT(l.id) FILTER (
+                 WHERE l.reason = 'free'
+                   AND l."createdAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
+               )::int AS "freeToday"
         FROM "user" u
         LEFT JOIN credit_ledger l ON l."userId" = u.id
         WHERE u.phone = ANY(${phoneCandidates(phone)})
@@ -109,12 +117,20 @@ export function createWallet(databaseUrl: string): Wallet {
       const row = rows[0];
       return row && row.spent > 0 ? row.balance : undefined;
     },
+    async useFree(userId, detail = {}) {
+      const stickerId = detail.stickerId ?? null;
+      const note = detail.note?.slice(0, 120) ?? null;
+      await sql`
+        INSERT INTO credit_ledger ("userId", delta, reason, "stickerId", note)
+        VALUES (${userId}, 0, 'free', (SELECT id FROM stickers WHERE id = ${stickerId}), ${note})
+      `;
+    },
   };
 }
 
 /** Como uma figurinha vai ser paga. Decidido antes de converter; cobrado só depois de enviar com som. */
 export type Payer =
-  | { kind: 'free'; left: number }
+  | { kind: 'free'; left: number; account?: Account }
   | { kind: 'credit'; account: Account }
   | { kind: 'none'; hasAccount: boolean };
 
@@ -127,15 +143,15 @@ export class Billing {
 
   /** Quantas figurinhas com som este chat ainda pode receber agora (cota + saldo). */
   async available(chat: string, phone: string | undefined): Promise<{ total: number; hasAccount: boolean }> {
-    const free = this.quota.left(chat);
     const account = await this.account(phone);
+    const free = this.freeLeft(chat, account);
     return { total: free + Math.max(0, account?.balance ?? 0), hasAccount: !!account };
   }
 
   async payer(chat: string, phone: string | undefined): Promise<Payer> {
-    const left = this.quota.left(chat);
-    if (left > 0) return { kind: 'free', left };
     const account = await this.account(phone);
+    const left = this.freeLeft(chat, account);
+    if (left > 0) return account ? { kind: 'free', left, account } : { kind: 'free', left };
     if (account && account.balance > 0) return { kind: 'credit', account };
     return { kind: 'none', hasAccount: !!account };
   }
@@ -144,7 +160,15 @@ export class Billing {
   async charge(chat: string, payer: Payer, detail?: ChargeDetail): Promise<{ freeLeft?: number; balance?: number }> {
     if (payer.kind === 'free') {
       this.quota.use(chat);
-      return { freeLeft: this.quota.left(chat) };
+      if (payer.account) {
+        payer.account.freeToday++;
+        try {
+          await this.wallet.useFree(payer.account.userId, detail);
+        } catch (error) {
+          this.onError(`Não consegui registrar a grátis: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      return { freeLeft: this.freeLeft(chat, payer.account) };
     }
     if (payer.kind === 'credit') {
       try {
@@ -158,6 +182,12 @@ export class Billing {
       }
     }
     return {};
+  }
+
+  /** Grátis que sobram hoje: a cota do chat, limitada pelo que a conta já usou (de outro chat ou antes de reiniciar). */
+  private freeLeft(chat: string, account: Account | undefined): number {
+    const left = this.quota.left(chat);
+    return account ? Math.min(left, Math.max(0, this.quota.limit - account.freeToday)) : left;
   }
 
   private async account(phone: string | undefined): Promise<Account | undefined> {

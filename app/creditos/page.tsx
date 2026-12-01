@@ -8,7 +8,7 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ChevronLeftIcon } from "@/components/icons/chevron-left"
 import { abacateApiKey } from "@/lib/abacatepay"
 import { getCurrentUser } from "@/lib/auth"
-import { creditBalance } from "@/lib/credits"
+import { creditBalance, freeToday } from "@/lib/credits"
 
 // Página privada: lê a sessão e o saldo na hora do pedido.
 export const instant = false
@@ -42,12 +42,15 @@ export default function CreditosPage() {
 async function Store() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fcreditos")
-  const balance = await creditBalance(user.id).catch(() => null)
+  const [balance, free] = await Promise.all([
+    creditBalance(user.id).catch(() => null),
+    freeToday(user.id).catch(() => null),
+  ])
   const enabled = abacateApiKey() !== null
 
   return (
     <div className="mt-6 grid gap-5">
-      <CreditWallet balance={balance} />
+      <CreditWallet balance={balance} free={free} />
 
       <h2 className="mt-2 text-xl font-bold tracking-tight">Quantos créditos você quer?</h2>
       {enabled ? (

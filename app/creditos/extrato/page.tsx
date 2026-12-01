@@ -7,7 +7,7 @@ import { CreditWallet } from "@/components/credits/credit-wallet"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ChevronLeftIcon } from "@/components/icons/chevron-left"
 import { getCurrentUser } from "@/lib/auth"
-import { creditBalance, creditStatement, STATEMENT_PAGE_SIZE, type StatementEntry } from "@/lib/credits"
+import { creditBalance, creditStatement, freeToday, STATEMENT_PAGE_SIZE, type StatementEntry } from "@/lib/credits"
 import { formatBRL } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
 
@@ -32,7 +32,7 @@ export default function ExtratoPage() {
         Créditos
       </Link>
       <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Extrato</h1>
-      <p className="mt-2 text-[#111B21]/70">Quando seus créditos entraram e em quais figurinhas foram usados.</p>
+      <p className="mt-2 text-[#111B21]/70">Quando seus créditos entraram, em quais figurinhas foram usados e as grátis do dia.</p>
       <Suspense fallback={<div className="mt-6 h-96 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
         <Statement />
       </Suspense>
@@ -43,14 +43,15 @@ export default function ExtratoPage() {
 async function Statement() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fcreditos%2Fextrato")
-  const [balance, entries] = await Promise.all([
+  const [balance, entries, free] = await Promise.all([
     creditBalance(user.id).catch(() => null),
     creditStatement(user.id).catch(() => null),
+    freeToday(user.id).catch(() => null),
   ])
 
   return (
-    <div className="mt-6 grid gap-5">
-      <CreditWallet balance={balance} buy statement={false} />
+    <div className="mt-6 grid grid-cols-1 gap-5">
+      <CreditWallet balance={balance} free={free} buy statement={false} />
 
       {entries === null ? (
         <p role="alert" className="rounded-2xl bg-[#FCF5EB] p-4 text-sm">
@@ -71,7 +72,7 @@ async function Statement() {
       )}
 
       <p className="text-center text-xs leading-relaxed text-[#111B21]/55">
-        As figurinhas grátis do dia não gastam crédito e não aparecem no extrato.
+        As grátis do dia não gastam crédito. Aparecem aqui as pedidas pelo WhatsApp cadastrado na sua conta.
       </p>
     </div>
   )
@@ -80,15 +81,20 @@ async function Statement() {
 function Summary({ entries }: { entries: StatementEntry[] }) {
   const added = entries.filter((entry) => entry.delta > 0).reduce((sum, entry) => sum + entry.delta, 0)
   const used = entries.filter((entry) => entry.reason === "sticker").reduce((sum, entry) => sum - entry.delta, 0)
+  const free = entries.filter((entry) => entry.reason === "free").length
   return (
-    <dl className="grid grid-cols-2 gap-3">
+    <dl className="grid grid-cols-3 gap-3">
       <div className="rounded-2xl bg-white p-4 ring-1 ring-[#111B21]/8">
         <dt className="text-xs font-medium text-[#111B21]/60">Entraram</dt>
         <dd className="mt-1 text-2xl font-bold text-[#008069] tabular-nums">+{added}</dd>
       </div>
       <div className="rounded-2xl bg-white p-4 ring-1 ring-[#111B21]/8">
-        <dt className="text-xs font-medium text-[#111B21]/60">Usados em figurinhas</dt>
+        <dt className="text-xs font-medium text-[#111B21]/60">Usados</dt>
         <dd className="mt-1 text-2xl font-bold tabular-nums">−{used}</dd>
+      </div>
+      <div className="rounded-2xl bg-white p-4 ring-1 ring-[#111B21]/8">
+        <dt className="text-xs font-medium text-[#111B21]/60">Grátis</dt>
+        <dd className="mt-1 text-2xl font-bold tabular-nums">{free}</dd>
       </div>
     </dl>
   )
@@ -116,7 +122,7 @@ function Days({ entries }: { entries: StatementEntry[] }) {
     else days.push({ key, label: dayLabel(date), items: [entry] })
   }
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {days.map((day) => (
         <section key={day.key} aria-label={day.label}>
           <h2 className="mb-2 px-1 text-sm font-semibold text-[#111B21]/60">{day.label}</h2>
@@ -145,6 +151,11 @@ function describe(entry: StatementEntry): { title: string; detail: string | null
         title: entry.stickerTitle || (entry.stickerId ? "Figurinha da galeria" : "Figurinha com som"),
         detail: entry.note ?? "Enviada pelo WhatsApp",
       }
+    case "free":
+      return {
+        title: entry.stickerTitle || (entry.stickerId ? "Figurinha da galeria" : "Figurinha com som"),
+        detail: entry.note ? `Grátis do dia · ${entry.note}` : "Grátis do dia",
+      }
   }
 }
 
@@ -157,7 +168,7 @@ function Row({ entry }: { entry: StatementEntry }) {
         {entry.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={mediaPath(entry.thumbnailUrl)} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
-        ) : entry.reason === "sticker" ? (
+        ) : entry.reason === "sticker" || entry.reason === "free" ? (
           <Logo className="size-6" />
         ) : (
           <span className={`text-lg font-bold ${positive ? "text-[#008069]" : "text-[#111B21]/70"}`} aria-hidden="true">
@@ -172,9 +183,13 @@ function Row({ entry }: { entry: StatementEntry }) {
           {detail ? ` · ${detail}` : ""}
         </span>
       </span>
-      <span className={`shrink-0 text-base font-bold tabular-nums ${positive ? "text-[#008069]" : "text-[#111B21]"}`}>
-        {positive ? `+${entry.delta}` : `−${Math.abs(entry.delta)}`}
-      </span>
+      {entry.reason === "free" ? (
+        <span className="shrink-0 rounded-full bg-[#E6FFDA] px-2.5 py-1 text-xs font-bold text-[#008069]">Grátis</span>
+      ) : (
+        <span className={`shrink-0 text-base font-bold tabular-nums ${positive ? "text-[#008069]" : "text-[#111B21]"}`}>
+          {positive ? `+${entry.delta}` : `−${Math.abs(entry.delta)}`}
+        </span>
+      )}
     </li>
   )
 }

@@ -12,7 +12,7 @@ export function CreditsSection() {
   const smallest = CREDIT_PACKAGES[0]
 
   return (
-    <section className="mt-16" aria-labelledby="creditos-titulo">
+    <section className="mt-16 mb-12 sm:mb-16" aria-labelledby="creditos-titulo">
       <div className="grid gap-8 overflow-hidden rounded-[2rem] bg-[#103928] p-6 text-white sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-[#25D366]">

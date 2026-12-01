@@ -28,15 +28,24 @@ test('free quota turns over at midnight in Brasília, not UTC', () => {
   assert.equal(quota.left('a', new Date('2026-12-02T04:00:00Z')), 2);
 });
 
-function fakeWallet(balances: Record<string, number>): Wallet & { spent: string[]; details: unknown[] } {
+function fakeWallet(
+  balances: Record<string, number>,
+  freeToday: Record<string, number> = {},
+): Wallet & { spent: string[]; details: unknown[]; free: unknown[] } {
   const spent: string[] = [];
   const details: unknown[] = [];
+  const free: unknown[] = [];
   return {
     spent,
     details,
+    free,
     async find(phone) {
       const userId = Object.keys(balances).find((id) => id === phone);
-      return userId ? { userId, balance: balances[userId]! } : undefined;
+      return userId ? { userId, balance: balances[userId]!, freeToday: freeToday[userId] ?? 0 } : undefined;
+    },
+    async useFree(userId, detail) {
+      free.push({ userId, detail });
+      freeToday[userId] = (freeToday[userId] ?? 0) + 1;
     },
     async spend(userId, detail) {
       if ((balances[userId] ?? 0) < 1) return undefined;
@@ -55,7 +64,8 @@ test('billing uses the free quota first, then one credit per sticker, then stops
 
   const first = await billing.payer(chat, phone);
   assert.equal(first.kind, 'free');
-  assert.deepEqual(await billing.charge(chat, first), { freeLeft: 0 });
+  assert.deepEqual(await billing.charge(chat, first, { stickerId: 'free1' }), { freeLeft: 0 });
+  assert.deepEqual(wallet.free, [{ userId: '5511912345678', detail: { stickerId: 'free1' } }]);
 
   const second = await billing.payer(chat, phone);
   assert.equal(second.kind, 'credit');
@@ -69,6 +79,17 @@ test('billing uses the free quota first, then one credit per sticker, then stops
   assert.deepEqual(await stranger.payer('x', '5521999999999'), { kind: 'none', hasAccount: false });
 });
 
+test('free stickers already used by the account count against the quota, even from another chat', async () => {
+  const wallet = fakeWallet({ '5511912345678': 0 }, { '5511912345678': 2 });
+  const billing = new Billing(new DailyQuota(3), wallet);
+  const payer = await billing.payer('fresh-chat', '5511912345678');
+  assert.equal(payer.kind, 'free');
+  assert.equal(payer.kind === 'free' && payer.left, 1);
+  assert.deepEqual(await billing.charge('fresh-chat', payer), { freeLeft: 0 });
+  assert.deepEqual(await billing.payer('fresh-chat', '5511912345678'), { kind: 'none', hasAccount: true });
+  assert.deepEqual(await billing.available('another-chat', '5511912345678'), { total: 0, hasAccount: true });
+});
+
 test('a database error never blocks a free sticker and never charges twice', async () => {
   const broken: Wallet = {
     find: async () => {
@@ -77,13 +98,16 @@ test('a database error never blocks a free sticker and never charges twice', asy
     spend: async () => {
       throw new Error('down');
     },
+    useFree: async () => {
+      throw new Error('down');
+    },
   };
   const errors: string[] = [];
   const billing = new Billing(new DailyQuota(1), broken, (message) => errors.push(message));
   assert.equal((await billing.payer('c', '5511912345678')).kind, 'free');
   assert.deepEqual(await billing.available('c', '5511912345678'), { total: 1, hasAccount: false });
-  assert.deepEqual(await billing.charge('c', { kind: 'credit', account: { userId: 'u', balance: 3 } }), {});
-  assert.equal(errors.length, 2);
+  assert.deepEqual(await billing.charge('c', { kind: 'credit', account: { userId: 'u', balance: 3, freeToday: 0 } }), {});
+  assert.equal(errors.length, 3);
 });
 
 test('messages point to the right page and say what is left', () => {

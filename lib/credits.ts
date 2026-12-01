@@ -114,14 +114,33 @@ export async function creditBalance(userId: string) {
   return Number(rows[0]?.balance ?? 0)
 }
 
+/** Figurinhas com som grátis por dia em cada WhatsApp. Precisa ser o mesmo FREE_PER_DAY do bot. */
+export const FREE_PER_DAY = Math.max(0, Number(process.env.FREE_PER_DAY ?? 3))
+
+/**
+ * Grátis de hoje (fuso de Brasília) já usadas pelo WhatsApp da conta. O bot só registra as grátis
+ * pedidas pelo número cadastrado na conta.
+ */
+export async function freeToday(userId: string) {
+  const rows = await db()`
+    SELECT count(*)::int AS used FROM credit_ledger
+    WHERE "userId" = ${userId} AND reason = 'free'
+      AND "createdAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
+  `
+  const used = Number(rows[0]?.used ?? 0)
+  return { used, left: Math.max(0, FREE_PER_DAY - used), perDay: FREE_PER_DAY }
+}
+
+export type FreeToday = Awaited<ReturnType<typeof freeToday>>
+
 export type StatementEntry = {
   id: string
   delta: number
-  reason: "purchase" | "refund" | "sticker" | "bonus"
+  reason: "purchase" | "refund" | "sticker" | "bonus" | "free"
   createdAt: string
   /** Compra e estorno: valor pago no Pix, em centavos. */
   amountCents: number | null
-  /** Gasto: figurinha da galeria entregue pelo bot, quando o bot sabe qual foi. */
+  /** Gasto ou grátis: figurinha da galeria entregue pelo bot, quando o bot sabe qual foi. */
   stickerId: string | null
   stickerTitle: string | null
   thumbnailUrl: string | null
