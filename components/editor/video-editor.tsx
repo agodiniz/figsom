@@ -61,7 +61,7 @@ function Editor() {
   const [reading, setReading] = useState(false)
   const [over, setOver] = useState(false)
   const [start, setStart] = useState(0)
-  const [end, setEnd] = useState(MAX_DURATION_SECONDS)
+  const [end, setEnd] = useState(WHATSAPP_STICKER_SECONDS)
   const [current, setCurrent] = useState(0)
   const [zoom, setZoom] = useState(1)
   const [center, setCenter] = useState({ x: 0, y: 0 })
@@ -133,7 +133,7 @@ function Editor() {
         return next
       })
       setStart(0)
-      setEnd(Math.min(MAX_DURATION_SECONDS, next.duration))
+      setEnd(Math.min(WHATSAPP_STICKER_SECONDS, next.duration))
       setZoom(1)
       setCenter({ x: next.width / 2, y: next.height / 2 })
       setMuted(false)
