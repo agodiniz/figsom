@@ -58,12 +58,12 @@ DEBUG=true npm start # mostra como cada mensagem chega, sem número nem texto
 
 ## Hospedagem
 
-O bot mantém uma conexão aberta o tempo todo, então **não roda na Vercel**. Use um servidor ou contêiner
-sempre ligado (Railway, Fly.io, uma VM) com o `Dockerfile` desta pasta e um volume persistente em `/data`
-para a sessão. Rode **uma cópia só**: duas cópias com a mesma sessão derrubam uma à outra.
+O bot mantém uma conexão aberta o tempo todo, então **não roda na Vercel**. Use um servidor sempre ligado
+(uma VM, por exemplo) com Node 22+ e ffmpeg instalados, rodando `npm start`, e guarde a pasta da sessão
+(`AUTH_DIR`) num disco que não se apague. Rode **uma cópia só**: duas cópias com a mesma sessão derrubam uma à outra.
 
-Para o primeiro QR, rode o contêiner com o terminal visível (`docker run -it -v figsom-bot:/data --env-file .env figsom-bot`) ou
-conecte uma vez localmente e copie a pasta `sessao` para o volume.
+Para o primeiro QR, rode `npm start` com o terminal visível ou conecte uma vez localmente e copie a pasta
+`sessao` para o servidor.
 
 ## Créditos
 
