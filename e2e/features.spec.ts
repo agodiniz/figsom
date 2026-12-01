@@ -20,7 +20,7 @@ test("categoria é obrigatória, vai na publicação e o editor volta vazio", as
   await expect(futebol).toHaveAttribute("aria-pressed", "true")
   await expect(page.getByText("Escolha uma categoria para a figurinha.")).toHaveCount(0)
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
-  await expect(page.getByTestId("download-sticker")).toBeVisible({ timeout: 150_000 })
+  await expect(page.getByRole("button", { name: "Fazer outra" })).toBeVisible({ timeout: 150_000 })
   await expect.poll(() => sent.length).toBe(1)
   expect(sent[0]?.category).toBe("futebol")
 
@@ -29,7 +29,7 @@ test("categoria é obrigatória, vai na publicação e o editor volta vazio", as
   await page.getByRole("link", { name: /Criar/ }).first().click()
   await page.waitForURL("**/criar")
   await expect(page.getByTestId("video-input")).toBeAttached()
-  await expect(page.getByTestId("download-sticker")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Fazer outra" })).toHaveCount(0)
 })
 
 test("busca pelo nome e categoria ficam na URL", async ({ page }) => {

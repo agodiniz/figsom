@@ -11,8 +11,8 @@ import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
 import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export-sticker"
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { needsSeparateWhatsappFile, WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
-import { whatsappFile } from "@/lib/whatsapp-share"
-import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
+import { soundStickerChatHref } from "@/lib/whatsapp-bot"
+import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { CoffeeNudge } from "@/components/donate/coffee-nudge"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
 import { CropStage } from "@/components/editor/crop-stage"
@@ -71,7 +71,6 @@ function Editor() {
   const [progress, setProgress] = useState(0)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
   const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null)
-  const [whatsappFileState, setWhatsappFileState] = useState<File | null>(null)
   const [publish, setPublish] = useState<PublishState>({ status: "idle" })
 
   useEffect(() => {
@@ -232,7 +231,6 @@ function Editor() {
       const waUrl = whatsapp && whatsapp !== full ? URL.createObjectURL(whatsapp) : whatsapp ? fullUrl : null
       setResultUrl(fullUrl)
       setWhatsappUrl(waUrl)
-      setWhatsappFileState(whatsapp ? whatsappFile(whatsapp) : null)
       setPhase("done")
       if (full.size > MAX_PUBLISH_VIDEO_BYTES || !whatsapp) {
         setPublish({
@@ -315,7 +313,6 @@ function Editor() {
       if (url && url !== resultRef.current) URL.revokeObjectURL(url)
       return null
     })
-    setWhatsappFileState(null)
     setPublish({ status: "idle" })
     setError(null)
     setStatus("")
@@ -390,49 +387,8 @@ function Editor() {
         <div className="grid content-start gap-3">
           <h2 className="text-xl font-semibold">Figurinha pronta</h2>
           <PublishStatus state={publish} onRetry={retryPublish} />
-          {whatsappUrl && whatsappFileState ? (
-            <WhatsappSendButton
-              file={whatsappFileState}
-              downloadHref={whatsappUrl}
-              stickerId={publish.status === "published" ? publish.id : null}
-            />
-          ) : null}
-          {whatsappUrl ? (
-            <a
-              data-testid="download-sticker"
-              href={whatsappUrl}
-              download="figurinha-com-audio-whatsapp.mp4"
-              className="inline-flex h-12 items-center justify-center rounded-full border border-[#111B21] bg-white px-4 text-sm font-semibold text-[#111B21]"
-            >
-              Baixar para WhatsApp
-              <Download className="ml-1.5 size-4" aria-hidden="true" />
-            </a>
-          ) : (
-            <a
-              data-testid="download-sticker"
-              href={resultUrl}
-              download="figurinha-com-audio.mp4"
-              className="inline-flex h-12 items-center justify-center rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#111B21]"
-            >
-              Baixar versão completa
-              <Download className="ml-1.5 size-4" aria-hidden="true" />
-            </a>
-          )}
-          {whatsappUrl && whatsappUrl !== resultUrl ? (
-            <p className="text-sm text-[#111B21]/70">
-              A prévia é o trecho inteiro, até 8s, e é ela que toca na galeria. O arquivo do WhatsApp leva só os
-              primeiros 5s, vídeo e som juntos.
-            </p>
-          ) : whatsappUrl ? (
-            <p className="text-sm text-[#111B21]/70">
-              Este trecho tem até 5 segundos, então o mesmo arquivo toca na galeria e vai para o WhatsApp.
-            </p>
-          ) : (
-            <p className="text-sm text-[#111B21]/70">
-              O download abaixo é o trecho inteiro. A versão de 5s para o WhatsApp não ficou pronta.
-            </p>
-          )}
-          <Button type="button" variant="outline" className="h-12 bg-white" onClick={reset}>
+          <ReceiveAction publish={publish} downloadHref={whatsappUrl ?? resultUrl} />
+          <Button type="button" variant="outline" className="h-14 bg-white text-base" onClick={reset}>
             Fazer outra
             <RotateCcw aria-hidden="true" />
           </Button>
@@ -616,7 +572,7 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
           />
         </div>
         <p className="mt-2 text-xs leading-relaxed text-[#111B21]/60">
-          Já dá para baixar. O botão para receber com som no WhatsApp aparece assim que publicar.
+          Assim que publicar, o botão do WhatsApp libera.
         </p>
       </div>
     )
@@ -652,6 +608,49 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
         </button>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * Uma ação só: receber a figurinha com som pelo nosso número. Sem publicação ou sem número
+ * configurado, o arquivo é baixado, para a figurinha não se perder.
+ */
+function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downloadHref: string }) {
+  const primary =
+    "inline-flex h-14 w-full touch-manipulation items-center justify-center gap-2.5 rounded-full bg-[#25D366] px-5 text-base font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
+  if (publish.status === "idle" || publish.status === "publishing") {
+    return (
+      <button type="button" disabled data-testid="receive-pending" className={`${primary} cursor-wait opacity-60`}>
+        <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+        Preparando para o WhatsApp…
+      </button>
+    )
+  }
+  const botHref = publish.status === "published" ? soundStickerChatHref(publish.id) : null
+  if (botHref) {
+    return (
+      <div className="grid gap-2">
+        <a
+          href={botHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="receive-sound-sticker"
+          className={primary}
+        >
+          <WhatsappIcon className="size-6" />
+          Receber no WhatsApp
+        </a>
+        <p className="text-center text-sm text-[#111B21]/65">
+          Abre a conversa com a mensagem pronta. Envie e a figurinha chega com som.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <a data-testid="download-sticker" href={downloadHref} download="figurinha-com-audio-whatsapp.mp4" className={primary}>
+      <Download className="size-5" aria-hidden="true" />
+      Baixar figurinha
+    </a>
   )
 }
 

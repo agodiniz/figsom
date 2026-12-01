@@ -171,7 +171,6 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
               </div>
             </DialogHeader>
             <WhatsappSendButton
-              variant="sheet"
               remoteUrl={mediaPath(sticker.whatsappUrl)}
               downloadHref={downloadHref}
               downloadName={downloadName}

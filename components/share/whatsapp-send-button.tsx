@@ -18,33 +18,25 @@ import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 
 const VIDEO_HINT = "Baixamos o vídeo. No WhatsApp, toque no clipe e anexe o arquivo."
 
+/** Opções de envio na folha da galeria: receber pelo bot, criar no WhatsApp, enviar como vídeo ou baixar. */
 export function WhatsappSendButton({
-  file = null,
   remoteUrl = null,
   downloadHref,
   stickerId = null,
-  variant = "buttons",
   downloadName = WHATSAPP_SHARE_FILENAME,
 }: {
-  file?: File | null
   remoteUrl?: string | null
   downloadHref: string
   stickerId?: string | null
-  /** "sheet": lista de opções com ícone e uma linha de explicação, para a folha da galeria. */
-  variant?: "buttons" | "sheet"
   downloadName?: string
 }) {
-  const prepared = useRef<File | null>(file)
+  const prepared = useRef<File | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [guide, setGuide] = useState(false)
   const [hint, setHint] = useState<string | null>(null)
 
   useEffect(() => {
-    if (file) prepared.current = file
-  }, [file])
-
-  useEffect(() => {
-    if (file || !remoteUrl) return
+    if (!remoteUrl) return
     const node = buttonRef.current
     if (!node) return
     let stop = false
@@ -73,10 +65,10 @@ export function WhatsappSendButton({
       stop = true
       observer.disconnect()
     }
-  }, [file, remoteUrl])
+  }, [remoteUrl])
 
   function readyFile() {
-    return file ?? prepared.current
+    return prepared.current
   }
 
   function galleryUrl() {
@@ -117,106 +109,47 @@ export function WhatsappSendButton({
 
   const botHref = stickerId ? soundStickerChatHref(stickerId) : null
 
-  if (variant === "sheet") {
-    return (
-      <div className="grid gap-2">
-        {botHref ? (
-          <a
-            href={botHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="receive-sound-sticker"
-            className={optionClass(true)}
-          >
-            <OptionContent
-              icon={<MessageCircle />}
-              title="Receber com som"
-              badge="Mais fácil"
-              description="Nosso número te manda a figurinha pronta. É só salvar."
-              trailing={<ArrowUpRight />}
-            />
-          </a>
-        ) : null}
-        <button
-          ref={buttonRef}
-          type="button"
-          data-testid="create-sound-sticker"
-          onClick={onCreate}
-          className={optionClass(!botHref)}
-        >
-          <OptionContent
-            icon={<Sticker />}
-            title="Criar figurinha no WhatsApp"
-            description="Salva o vídeo e mostra o passo a passo."
-          />
-        </button>
-        {guide ? <SoundStickerSteps /> : null}
-        <button type="button" data-testid="share-sticker" onClick={onSendVideo} className={optionClass(false)}>
-          <OptionContent icon={<Send />} title="Enviar como vídeo" description="Manda o MP4 com som numa conversa." />
-        </button>
-        <a href={downloadHref} download={downloadName} className={optionClass(false)}>
-          <OptionContent icon={<Download />} title="Baixar o arquivo" description="MP4 quadrado com som, até 5 segundos." />
-        </a>
-        {hint ? (
-          <p data-testid="share-hint" className="px-1 text-sm font-medium text-[#111B21]">
-            {hint}
-          </p>
-        ) : null}
-      </div>
-    )
-  }
-
   return (
     <div className="grid gap-2">
       {botHref ? (
-        <>
-          <a
-            href={botHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="receive-sound-sticker"
-            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
-          >
-            Receber com som no WhatsApp
-            <ArrowUpRight className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
-          </a>
-          <p className="text-sm leading-relaxed text-[#111B21]/70">
-            Abre uma conversa com o nosso número. Envie a mensagem e a figurinha chega com som. Depois é só salvar nas
-            favoritas.
-          </p>
-        </>
+        <a
+          href={botHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="receive-sound-sticker"
+          className={optionClass(true)}
+        >
+          <OptionContent
+            icon={<MessageCircle />}
+            title="Receber com som"
+            badge="Mais fácil"
+            description="Nosso número te manda a figurinha pronta. É só salvar."
+            trailing={<ArrowUpRight />}
+          />
+        </a>
       ) : null}
       <button
         ref={buttonRef}
         type="button"
         data-testid="create-sound-sticker"
-        aria-label="Criar figurinha com som no WhatsApp"
         onClick={onCreate}
-        className={
-          botHref
-            ? "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full border border-[#111B21] bg-white px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
-            : "inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21]"
-        }
+        className={optionClass(!botHref)}
       >
-        Criar figurinha com som no WhatsApp
-        <Sticker className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
+        <OptionContent
+          icon={<Sticker />}
+          title="Criar figurinha no WhatsApp"
+          description="Salva o vídeo e mostra o passo a passo."
+        />
       </button>
       {guide ? <SoundStickerSteps /> : null}
-      <button
-        type="button"
-        data-testid="share-sticker"
-        aria-label="Enviar como vídeo para o WhatsApp"
-        onClick={onSendVideo}
-        className="inline-flex h-12 w-full touch-manipulation items-center justify-center rounded-full border border-[#111B21] bg-white px-4 text-sm font-semibold text-[#111B21]"
-      >
-        Enviar como vídeo
-        <Send className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
+      <button type="button" data-testid="share-sticker" onClick={onSendVideo} className={optionClass(false)}>
+        <OptionContent icon={<Send />} title="Enviar como vídeo" description="Manda o MP4 com som numa conversa." />
       </button>
-      <p className="text-sm leading-relaxed text-[#111B21]/70">
-        O arquivo é um vídeo MP4 512×512 com som. A figurinha com som só é criada dentro do WhatsApp.
-      </p>
+      <a href={downloadHref} download={downloadName} className={optionClass(false)}>
+        <OptionContent icon={<Download />} title="Baixar o arquivo" description="MP4 quadrado com som, até 5 segundos." />
+      </a>
       {hint ? (
-        <p data-testid="share-hint" className="text-sm font-medium text-[#111B21]">
+        <p data-testid="share-hint" className="px-1 text-sm font-medium text-[#111B21]">
           {hint}
         </p>
       ) : null}
