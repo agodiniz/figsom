@@ -1,7 +1,8 @@
 "use client"
 
-import { useEffect, useRef, useState, type RefObject } from "react"
-import { Pause, Play, Volume2, VolumeX } from "lucide-react"
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react"
+import { Pause, Play, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react"
+import { Slider } from "@/components/ui/slider"
 import { computeCrop, previewPlacement } from "@/lib/crop"
 
 export function CropStage({
@@ -17,6 +18,9 @@ export function CropStage({
   onReset,
   muted,
   onToggleMuted,
+  onSoundBlocked,
+  busy = null,
+  stageRef,
 }: {
   src: string
   videoRef: RefObject<HTMLVideoElement | null>
@@ -30,6 +34,11 @@ export function CropStage({
   onReset: () => void
   muted: boolean
   onToggleMuted: () => void
+  /** O navegador não deixou começar com som: a prévia segue sem som e o botão avisa. */
+  onSoundBlocked: () => void
+  /** Exportando: cobre a prévia com o andamento. */
+  busy?: { status: string; progress: number } | null
+  stageRef?: RefObject<HTMLDivElement | null>
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [container, setContainer] = useState(320)
@@ -51,13 +60,24 @@ export function CropStage({
 
   useEffect(() => {
     const video = videoRef.current
+    if (video) video.muted = muted
+  }, [muted, videoRef])
+
+  // Vídeo novo: tenta tocar com som. Se o navegador barrar, toca sem som e o botão de som fica à mão.
+  const soundBlocked = useEffectEvent(onSoundBlocked)
+  useEffect(() => {
+    const video = videoRef.current
     if (!video) return
     video.playsInline = true
-    video.muted = muted
     video.setAttribute("playsinline", "")
     video.setAttribute("webkit-playsinline", "true")
-    if (muted) void video.play().catch(() => undefined)
-  }, [muted, src, videoRef])
+    void video.play().catch(() => {
+      if (video.muted) return
+      video.muted = true
+      soundBlocked()
+      void video.play().catch(() => undefined)
+    })
+  }, [src, videoRef])
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -101,6 +121,11 @@ export function CropStage({
     const video = videoRef.current
     if (!video) return
     if (video.paused) {
+      // Tocar é para ouvir: dar play numa prévia sem som já liga o som.
+      if (video.muted) {
+        onToggleMuted()
+        return
+      }
       try {
         await video.play()
       } catch {
@@ -112,7 +137,7 @@ export function CropStage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[440px]">
+    <div ref={stageRef} className="mx-auto w-full max-w-[440px] scroll-mt-20">
       <div
         ref={frameRef}
         data-testid="crop-stage"
@@ -160,10 +185,56 @@ export function CropStage({
         >
           {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
         </button>
+        {busy ? (
+          <div
+            className="absolute inset-0 z-20 flex flex-col justify-end gap-3 bg-[#111B21]/70 p-5 text-white backdrop-blur-[2px]"
+            aria-live="polite"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <p className="text-sm leading-snug font-semibold">{busy.status}</p>
+            <div className="h-2 overflow-hidden rounded-full bg-white/20">
+              <div
+                className="h-full rounded-full bg-[#25D366] transition-[width] duration-300"
+                style={{ width: `${Math.max(4, Math.round(busy.progress * 100))}%` }}
+              />
+            </div>
+          </div>
+        ) : null}
       </div>
-      <p className="mt-3 text-center text-sm text-[#111B21]/65">
-        Arraste para posicionar. Belisca ou usa o zoom para chegar mais perto.
-      </p>
+      <div className="mt-3 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => onZoom(zoom - 0.25)}
+          disabled={zoom <= 1}
+          aria-label="Afastar"
+          className="grid size-9 shrink-0 place-items-center rounded-full text-[#111B21]/70 transition-colors hover:bg-[#111B21]/5 disabled:opacity-35"
+        >
+          <ZoomOut className="size-5" />
+        </button>
+        <Slider
+          id="zoom"
+          aria-label="Zoom"
+          min={1}
+          max={3}
+          step={0.01}
+          value={[zoom]}
+          onValueChange={(value) => onZoom(value[0] ?? 1)}
+          className="flex-1"
+        />
+        <button
+          type="button"
+          onClick={() => onZoom(zoom + 0.25)}
+          disabled={zoom >= 3}
+          aria-label="Aproximar"
+          className="grid size-9 shrink-0 place-items-center rounded-full text-[#111B21]/70 transition-colors hover:bg-[#111B21]/5 disabled:opacity-35"
+        >
+          <ZoomIn className="size-5" />
+        </button>
+        <span className="w-9 shrink-0 text-right text-sm text-[#111B21]/60 tabular-nums">
+          {zoom.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}×
+        </span>
+      </div>
+      <p className="mt-1 text-center text-sm text-[#111B21]/65">Arraste para posicionar. Belisca para chegar mais perto.</p>
     </div>
   )
 }

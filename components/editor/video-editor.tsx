@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Download, RotateCcw } from "lucide-react"
+import Link from "next/link"
+import { CircleAlert, CircleCheck, Download, LoaderCircle, RotateCcw } from "lucide-react"
 import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
 import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
@@ -21,13 +22,12 @@ import { TrimBar } from "@/components/editor/trim-bar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Slider } from "@/components/ui/slider"
 
 type Source = Awaited<ReturnType<typeof readSource>>
 type Phase = "pick" | "edit" | "exporting" | "done"
 type PublishState =
   | { status: "idle" }
-  | { status: "publishing" }
+  | { status: "publishing"; progress: number }
   | { status: "published"; id: string }
   | { status: "unavailable"; message: string }
   | { status: "failed"; message: string }
@@ -64,6 +64,9 @@ function Editor() {
   const [category, setCategory] = useState<string | null>(null)
   const [categoryMissing, setCategoryMissing] = useState(false)
   const categoryRef = useRef<HTMLFieldSetElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const doneRef = useRef<HTMLElement>(null)
+  const publishArgs = useRef<[Blob, Blob | null, Blob] | null>(null)
   const [status, setStatus] = useState("")
   const [progress, setProgress] = useState(0)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
@@ -89,6 +92,11 @@ function Editor() {
     video.addEventListener("timeupdate", onTime)
     return () => video.removeEventListener("timeupdate", onTime)
   }, [end, phase, start])
+
+  // Figurinha pronta: volta para o topo do resultado, onde estão o vídeo e o status da publicação.
+  useEffect(() => {
+    if (phase === "done") doneRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [phase])
 
   useEffect(() => {
     return () => {
@@ -123,7 +131,7 @@ function Editor() {
       setEnd(Math.min(MAX_DURATION_SECONDS, next.duration))
       setZoom(1)
       setCenter({ x: next.width / 2, y: next.height / 2 })
-      setMuted(true)
+      setMuted(false)
       setTitle("")
       setCategory(null)
       setCategoryMissing(false)
@@ -147,6 +155,7 @@ function Editor() {
       categoryRef.current?.querySelector("button")?.focus({ preventScroll: true })
       return
     }
+    stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
     const video = videoRef.current
     if (video) {
       video.muted = false
@@ -235,6 +244,7 @@ function Editor() {
         return
       }
       const thumb = await thumbnailFromBlob(full)
+      publishArgs.current = [full, whatsapp === full ? null : whatsapp, thumb]
       void publishSticker(full, whatsapp === full ? null : whatsapp, thumb)
     } catch (exportError) {
       console.error(exportError)
@@ -255,7 +265,7 @@ function Editor() {
       })
       return
     }
-    setPublish({ status: "publishing" })
+    setPublish({ status: "publishing", progress: 0 })
     const form = new FormData()
     form.append("video", new File([video], "figurinha.mp4", { type: "video/mp4" }))
     if (whatsapp) {
@@ -265,8 +275,10 @@ function Editor() {
     if (title.trim()) form.append("title", title.trim())
     if (category) form.append("category", category)
     try {
-      const response = await fetch("/api/stickers", { method: "POST", body: form })
-      const data = (await response.json().catch(() => ({}))) as { error?: string; id?: string }
+      const response = await uploadWithProgress("/api/stickers", form, (progress) =>
+        setPublish((state) => (state.status === "publishing" ? { status: "publishing", progress } : state)),
+      )
+      const data = response.data
       if (response.ok && data.id) {
         setPublish({ status: "published", id: data.id })
         return
@@ -287,7 +299,13 @@ function Editor() {
     }
   }
 
+  function retryPublish() {
+    const args = publishArgs.current
+    if (args) void publishSticker(...args)
+  }
+
   function reset() {
+    publishArgs.current = null
     setPhase("pick")
     setResultUrl((url) => {
       if (url) URL.revokeObjectURL(url)
@@ -353,19 +371,25 @@ function Editor() {
 
   if (phase === "done" && resultUrl) {
     return (
-      <section className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,420px)_1fr] lg:items-start">
-        <video
-          src={resultUrl}
-          playsInline
-          autoPlay
-          muted
-          loop
-          controls
-          className="mx-auto aspect-square w-full max-w-[440px] rounded-[1.75rem] bg-[#111B21]"
-        />
+      <section
+        ref={doneRef}
+        className="mt-6 grid scroll-mt-20 gap-4 lg:grid-cols-[minmax(0,420px)_1fr] lg:items-start"
+      >
+        <div className="relative mx-auto w-full max-w-[440px]">
+          <video
+            src={resultUrl}
+            playsInline
+            autoPlay
+            muted
+            loop
+            controls
+            className="aspect-square w-full rounded-[1.75rem] bg-[#111B21]"
+          />
+          <PublishChip state={publish} />
+        </div>
         <div className="grid content-start gap-3">
           <h2 className="text-xl font-semibold">Figurinha pronta</h2>
-          <PublishNote state={publish} />
+          <PublishStatus state={publish} onRetry={retryPublish} />
           {whatsappUrl && whatsappFileState ? (
             <WhatsappSendButton
               file={whatsappFileState}
@@ -431,6 +455,9 @@ function Editor() {
         centerX={center.x}
         centerY={center.y}
         muted={muted}
+        stageRef={stageRef}
+        busy={phase === "exporting" ? { status: status || "Preparando…", progress } : null}
+        onSoundBlocked={() => setMuted(true)}
         onToggleMuted={() => {
           const video = videoRef.current
           const next = !muted
@@ -456,6 +483,11 @@ function Editor() {
         }}
       />
       <div className="grid gap-5">
+        {error ? (
+          <p role="alert" className="rounded-2xl bg-[#FDECEC] px-3 py-2 text-sm font-medium text-[#9b1c1c]">
+            {error}
+          </p>
+        ) : null}
         <TrimBar
           src={source.url}
           duration={source.duration}
@@ -478,25 +510,6 @@ function Editor() {
             5s, vídeo e som juntos. Na galeria, o trecho inteiro continua.
           </p>
         ) : null}
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between text-sm">
-            <Label htmlFor="zoom">Zoom</Label>
-            <span className="text-[#111B21]/60">{zoom.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}×</span>
-          </div>
-          <Slider
-            id="zoom"
-            min={1}
-            max={3}
-            step={0.01}
-            value={[zoom]}
-            onValueChange={(value) => {
-              const next = value[0] ?? 1
-              const crop = computeCrop(source.width, source.height, next, center.x, center.y)
-              setZoom(next)
-              setCenter({ x: crop.x + crop.size / 2, y: crop.y + crop.size / 2 })
-            }}
-          />
-        </div>
         <div className="grid gap-2">
           <Label htmlFor="titulo">Nome (opcional)</Label>
           <Input
@@ -549,19 +562,6 @@ function Editor() {
           O corte acontece neste aparelho. O vídeo original não vai para o servidor. A galeria toca o trecho
           inteiro, até 8 segundos. Baixar para WhatsApp entrega no máximo 5 segundos.
         </p>
-        {phase === "exporting" ? (
-          <div className="grid gap-2" aria-live="polite">
-            <p className="text-sm font-medium">{status}</p>
-            <div className="h-2 overflow-hidden rounded-full bg-black/10">
-              <div className="h-full bg-[#25D366] transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
-            </div>
-          </div>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-sm font-medium text-[#9b1c1c]">
-            {error}
-          </p>
-        ) : null}
         <div className="hidden lg:block">
           <Button
             type="button"
@@ -594,11 +594,118 @@ function Editor() {
   )
 }
 
-function PublishNote({ state }: { state: PublishState }) {
-  if (state.status === "publishing") return <p className="text-sm">Publicando na galeria…</p>
-  if (state.status === "published") return <p className="text-sm font-medium">Publicada. Já está na galeria.</p>
-  if (state.status === "unavailable" || state.status === "failed") return <p className="text-sm">{state.message}</p>
-  return null
+/** Status da publicação na galeria, com o envio em porcentagem e o que muda quando termina. */
+function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () => void }) {
+  if (state.status === "idle") return null
+  if (state.status === "publishing") {
+    const sending = state.progress < 1
+    const percent = Math.round(state.progress * 100)
+    return (
+      <div data-testid="publish-status" aria-live="polite" className="rounded-2xl bg-white p-4 ring-1 ring-[#111B21]/8">
+        <div className="flex items-center gap-2.5">
+          <LoaderCircle className="size-5 shrink-0 animate-spin text-[#008069]" aria-hidden="true" />
+          <p className="flex-1 text-sm font-semibold">
+            {sending ? "Publicando na galeria…" : "Quase lá, salvando na galeria…"}
+          </p>
+          {sending && percent > 0 ? <span className="text-sm text-[#111B21]/60 tabular-nums">{percent}%</span> : null}
+        </div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#111B21]/8">
+          <div
+            className={`h-full rounded-full bg-[#25D366] transition-[width] duration-300 ${sending ? "" : "animate-pulse"}`}
+            style={{ width: `${Math.max(4, percent)}%` }}
+          />
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-[#111B21]/60">
+          Já dá para baixar. O botão para receber com som no WhatsApp aparece assim que publicar.
+        </p>
+      </div>
+    )
+  }
+  if (state.status === "published") {
+    return (
+      <div
+        data-testid="publish-status"
+        aria-live="polite"
+        className="flex items-center gap-2.5 rounded-2xl bg-[#E6FFDA] p-4 text-[#103928]"
+      >
+        <CircleCheck className="size-5 shrink-0 text-[#008069]" aria-hidden="true" />
+        <p className="flex-1 text-sm font-semibold">Publicada. Já está na galeria.</p>
+        <Link href={`/#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
+          Ver
+        </Link>
+      </div>
+    )
+  }
+  return (
+    <div
+      data-testid="publish-status"
+      role="alert"
+      className={`flex items-start gap-2.5 rounded-2xl p-4 ${
+        state.status === "failed" ? "bg-[#FDECEC] text-[#7a1717]" : "bg-white text-[#111B21] ring-1 ring-[#111B21]/8"
+      }`}
+    >
+      <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <p className="flex-1 text-sm leading-relaxed">{state.message}</p>
+      {state.status === "failed" ? (
+        <button type="button" onClick={onRetry} className="shrink-0 text-sm font-semibold underline underline-offset-4">
+          Tentar de novo
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/** Selo sobre o vídeo pronto: no celular, o quadro de status fica abaixo da dobra. */
+function PublishChip({ state }: { state: PublishState }) {
+  if (state.status !== "publishing" && state.status !== "published") return null
+  const done = state.status === "published"
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-md backdrop-blur-md ${
+        done ? "bg-[#25D366] text-[#111B21]" : "bg-black/55 text-white"
+      }`}
+    >
+      {done ? (
+        <>
+          <CircleCheck className="size-4" />
+          Na galeria
+        </>
+      ) : (
+        <>
+          <LoaderCircle className="size-4 animate-spin" />
+          Publicando{state.progress > 0 && state.progress < 1 ? ` ${Math.round(state.progress * 100)}%` : "…"}
+        </>
+      )}
+    </span>
+  )
+}
+
+/** fetch não informa o andamento do envio; o XHR sim. */
+function uploadWithProgress(
+  url: string,
+  body: FormData,
+  onProgress: (fraction: number) => void,
+): Promise<{ ok: boolean; status: number; data: { error?: string; id?: string } }> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open("POST", url)
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress(Math.min(1, event.loaded / event.total))
+    }
+    request.upload.onload = () => onProgress(1)
+    request.onload = () => {
+      let data: { error?: string; id?: string } = {}
+      try {
+        data = JSON.parse(request.responseText) as typeof data
+      } catch {
+        // Resposta sem JSON: fica o texto padrão de erro.
+      }
+      resolve({ ok: request.status >= 200 && request.status < 300, status: request.status, data })
+    }
+    request.onerror = () => reject(new Error("network"))
+    request.send(body)
+  })
 }
 
 function parkVideo(video: HTMLVideoElement) {
