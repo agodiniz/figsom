@@ -1,0 +1,15 @@
+{
+  "name": "coletor-figurinhas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "coletar": "node coletar.mjs",
+    "publicar": "node publicar.mjs",
+    "tudo": "node coletar.mjs && node publicar.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@vercel/blob": "^2.9.0",
+    "playwright": "^1.65.1"
+  }
+}
