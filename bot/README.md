@@ -65,6 +65,21 @@ para a sessão. Rode **uma cópia só**: duas cópias com a mesma sessão derrub
 Para o primeiro QR, rode o contêiner com o terminal visível (`docker run -it -v figsom-bot:/data --env-file .env figsom-bot`) ou
 conecte uma vez localmente e copie a pasta `sessao` para o volume.
 
+## Créditos
+
+Cada número recebe `FREE_PER_DAY` figurinhas com som grátis por dia (padrão 3, vira à meia-noite de Brasília).
+Depois, cada figurinha com som gasta 1 crédito da conta do site cujo celular é o número que pediu. O bot lê o
+número do chat (ou de `key.remoteJidAlt` nos chats `@lid`) e aceita o celular com e sem o 9. Créditos são
+comprados em `/creditos` no site (`sql/007_credits.sql`); o saldo é a soma de `credit_ledger`.
+
+- Só cobra o que chegou com som. Se o WhatsApp recusar o som ou o vídeo não tiver áudio, a figurinha sai de graça.
+- Confere a cota e o saldo antes de converter. Sem os dois, responde com o link para comprar (ou para criar a
+  conta com este número).
+- Pacote: cobra figurinha por figurinha e para quando a cota e o saldo acabam, avisando quantas foram.
+- Se o banco falhar ao descontar, a figurinha já entregue sai de graça e o erro vai para o log.
+- A cota fica em memória, como os outros limites, e zera se o bot reiniciar. O número não é gravado.
+- O celular do cadastro não é verificado. Se duas contas têm o mesmo número, vale a de maior saldo.
+
 ## Regras
 
 - Só conversas individuais. Grupos, status e canais são ignorados.

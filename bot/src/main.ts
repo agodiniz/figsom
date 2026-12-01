@@ -21,10 +21,11 @@ import QRCode from 'qrcode';
 import { convertSticker, MAX_SECONDS, type ConvertedSticker } from './convert.ts';
 import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
-  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, NOT_FOUND_TEXT, PACK_LIMIT_TEXT,
-  PACK_NOT_FOUND_TEXT, packDoneText, packStartText, parseLinkRequest, parsePackCode, parseStickerCode,
-  SenderLimiter, SENT_TEXT, SILENT_TEXT, type LinkRequest,
+  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, noCreditsText, NOT_FOUND_TEXT,
+  PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText, packShortText, packStartText, parseLinkRequest, parsePackCode,
+  parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
 } from './request.ts';
+import { Billing, createWallet, DailyQuota, phoneFromJid } from './credits.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
@@ -36,6 +37,8 @@ const MAX_PER_SENDER = Number(process.env.MAX_PER_SENDER || 6);
 const MAX_PENDING = Number(process.env.MAX_PENDING || 20);
 /** Pacotes por chat a cada 10 minutos. Cada pacote tem até 30 figurinhas. */
 const MAX_PACKS_PER_SENDER = Number(process.env.MAX_PACKS_PER_SENDER || 3);
+/** Figurinhas com som grátis por número por dia. Depois, 1 crédito da conta do site por figurinha. */
+const FREE_PER_DAY = Math.max(0, Number(process.env.FREE_PER_DAY ?? 3));
 /** Pausa entre as figurinhas de um pacote, para não parecer disparo em massa. */
 const PACK_GAP_MS = 1_500;
 const MAX_AGE_SECONDS = 120;
@@ -60,6 +63,7 @@ const packLimiter = new SenderLimiter(MAX_PACKS_PER_SENDER, 10 * 60_000);
 /** Aviso de limite: no máximo um por número a cada hora. */
 const limitNotice = new SenderLimiter(1, 60 * 60_000);
 const cache = new LruCache<ConvertedSticker>(40);
+const billing = new Billing(new DailyQuota(FREE_PER_DAY), createWallet(DATABASE_URL), (message) => logError(message));
 
 let socket: WASocket;
 let reconnectAttempt = 0;
@@ -149,7 +153,7 @@ async function sendSticker(jid: string, sticker: ConvertedSticker): Promise<{ wi
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Pacote inteiro, uma figurinha por vez. Uma figurinha que falha não derruba as outras. */
-async function deliverPack(jid: string, packId: string): Promise<void> {
+async function deliverPack(jid: string, phone: string | undefined, packId: string): Promise<void> {
   const started = performance.now();
   try {
     const pack = await findPack(packId);
@@ -157,15 +161,27 @@ async function deliverPack(jid: string, packId: string): Promise<void> {
       await say(jid, PACK_NOT_FOUND_TEXT);
       return;
     }
+    const available = await billing.available(jid, phone);
+    if (available.total === 0) {
+      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount));
+      return;
+    }
     await say(jid, packStartText(pack.name, pack.stickers.length));
     let sent = 0;
+    let short = false;
     for (const [index, source] of pack.stickers.entries()) {
       if (stopping) break;
+      const payer = await billing.payer(jid, phone);
+      if (payer.kind === 'none') {
+        short = true;
+        break;
+      }
       await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
       try {
         const sticker = await fromPack(source)();
         if (sticker) {
-          await sendSticker(jid, sticker);
+          const { withSound } = await sendSticker(jid, sticker);
+          if (withSound) await billing.charge(jid, payer);
           sent++;
         }
       } catch (error) {
@@ -173,7 +189,7 @@ async function deliverPack(jid: string, packId: string): Promise<void> {
       }
       if (index < pack.stickers.length - 1) await pause(PACK_GAP_MS);
     }
-    await say(jid, packDoneText(sent, pack.stickers.length));
+    await say(jid, short ? packShortText(sent, pack.stickers.length, SITE_URL) : packDoneText(sent, pack.stickers.length));
     log(`pacote com ${sent}/${pack.stickers.length} figurinhas em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
     logError('Pacote falhou:', errorText(error));
@@ -183,9 +199,15 @@ async function deliverPack(jid: string, packId: string): Promise<void> {
   }
 }
 
-async function deliver(jid: string, prepare: Prepare): Promise<void> {
+async function deliver(jid: string, phone: string | undefined, prepare: Prepare): Promise<void> {
   const started = performance.now();
   try {
+    // Confere antes de converter, para não gastar ffmpeg com quem não tem cota nem crédito.
+    const payer = await billing.payer(jid, phone);
+    if (payer.kind === 'none') {
+      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount));
+      return;
+    }
     await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
     const sticker = await prepare();
     if (!sticker) {
@@ -193,7 +215,9 @@ async function deliver(jid: string, prepare: Prepare): Promise<void> {
       return;
     }
     const { withSound, notice } = await sendSticker(jid, sticker);
-    await say(jid, notice ?? SENT_TEXT);
+    // Só cobra o que chegou com som. A versão muda sai de graça.
+    const usage = withSound ? usageText(await billing.charge(jid, payer)) : undefined;
+    await say(jid, notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT));
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
     logError('Pedido falhou:', errorText(error));
@@ -235,13 +259,14 @@ async function onMessage(message: WAMessage): Promise<void> {
   if (!firstTime(message)) return;
 
   const text = messageText(normalizeMessageContent(message.message));
+  const phone = phoneFromJid(jid, message.key.remoteJidAlt);
   const packId = parsePackCode(text);
   if (packId) {
     if (!packLimiter.take(jid)) {
       if (limitNotice.take(jid)) await say(jid, PACK_LIMIT_TEXT);
       return;
     }
-    const result = queue.add(jid, () => deliverPack(jid, packId));
+    const result = queue.add(jid, () => deliverPack(jid, phone, packId));
     if (result === 'full') await say(jid, BUSY_TEXT);
     else if (result === 'queued') await socket.sendMessage(jid, { react: { text: '⏳', key: message.key } }).catch(() => undefined);
     return;
@@ -259,7 +284,7 @@ async function onMessage(message: WAMessage): Promise<void> {
     if (limitNotice.take(jid)) await say(jid, LIMIT_TEXT);
     return;
   }
-  const result = queue.add(jid, () => deliver(jid, prepare));
+  const result = queue.add(jid, () => deliver(jid, phone, prepare));
   if (result === 'full') await say(jid, BUSY_TEXT);
   else if (result === 'queued' && linkRequest)
     await socket.sendMessage(jid, { react: { text: '⏳', key: message.key } }).catch(() => undefined);

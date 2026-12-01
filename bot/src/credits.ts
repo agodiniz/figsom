@@ -1,0 +1,166 @@
+/**
+ * Quem paga cada figurinha com som: primeiro a cota grátis do dia do número, depois 1 crédito da conta do site
+ * cujo celular é este WhatsApp. O saldo é a soma de credit_ledger (sql/007_credits.sql do site).
+ * A cota fica em memória, como os outros limites: o bot não grava números.
+ */
+import { neon } from '@neondatabase/serverless';
+
+/** Número do WhatsApp em dígitos, a partir do chat. Em chats @lid, o número vem em `alt` (key.remoteJidAlt). */
+export function phoneFromJid(jid: string | null | undefined, alt?: string | null): string | undefined {
+  for (const candidate of [jid, alt]) {
+    if (candidate?.endsWith('@s.whatsapp.net')) {
+      const digits = candidate.split('@')[0]!.split(':')[0]!;
+      if (/^\d{8,15}$/.test(digits)) return digits;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Formas do mesmo celular. O site grava 55DDDNÚMERO com o 9; contas antigas do WhatsApp no Brasil ainda
+ * chegam sem o 9 (55DD8XXXXXXX), e o contrário também acontece.
+ */
+export function phoneCandidates(digits: string): string[] {
+  const out = new Set([digits]);
+  if (digits.startsWith('55')) {
+    if (digits.length === 12) out.add(`${digits.slice(0, 4)}9${digits.slice(4)}`);
+    if (digits.length === 13 && digits[4] === '9') out.add(`${digits.slice(0, 4)}${digits.slice(5)}`);
+  }
+  return [...out];
+}
+
+/** Dia no fuso de Brasília, "2026-12-01". A cota grátis vira à meia-noite daqui. */
+export function dayKey(now: Date, timeZone = 'America/Sao_Paulo'): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** Figurinhas grátis por chat por dia, em memória. */
+export class DailyQuota {
+  private day = '';
+  private readonly used = new Map<string, number>();
+  constructor(private readonly perDay: number) {}
+
+  left(key: string, now = new Date()): number {
+    this.roll(now);
+    return Math.max(0, this.perDay - (this.used.get(key) ?? 0));
+  }
+
+  use(key: string, now = new Date()): void {
+    this.roll(now);
+    this.used.set(key, (this.used.get(key) ?? 0) + 1);
+  }
+
+  get limit(): number {
+    return this.perDay;
+  }
+
+  private roll(now: Date): void {
+    const today = dayKey(now);
+    if (today !== this.day) {
+      this.day = today;
+      this.used.clear();
+    }
+  }
+}
+
+export type Account = { userId: string; balance: number };
+
+export type Wallet = {
+  /** Conta do site com este celular. Se houver mais de uma, a de maior saldo. */
+  find(phone: string): Promise<Account | undefined>;
+  /** Tira 1 crédito se o saldo der. Devolve o saldo depois, ou undefined se não havia crédito. */
+  spend(userId: string): Promise<number | undefined>;
+};
+
+export function createWallet(databaseUrl: string): Wallet {
+  const sql = neon(databaseUrl);
+  return {
+    async find(phone) {
+      const rows = (await sql`
+        SELECT u.id AS "userId", COALESCE(SUM(l.delta), 0)::int AS balance
+        FROM "user" u
+        LEFT JOIN credit_ledger l ON l."userId" = u.id
+        WHERE u.phone = ANY(${phoneCandidates(phone)})
+        GROUP BY u.id, u."createdAt"
+        ORDER BY balance DESC, u."createdAt" ASC
+        LIMIT 1
+      `) as Account[];
+      return rows[0];
+    },
+    async spend(userId) {
+      // O bot atende um pedido por vez (JobQueue), então conferir e lançar na mesma instrução basta.
+      const rows = (await sql`
+        WITH current AS (
+          SELECT COALESCE(SUM(delta), 0)::int AS balance FROM credit_ledger WHERE "userId" = ${userId}
+        ), spent AS (
+          INSERT INTO credit_ledger ("userId", delta, reason)
+          SELECT ${userId}, -1, 'sticker' FROM current WHERE balance >= 1
+          RETURNING id
+        )
+        SELECT (SELECT balance FROM current) - (SELECT count(*) FROM spent)::int AS balance,
+               (SELECT count(*) FROM spent)::int AS spent
+      `) as { balance: number; spent: number }[];
+      const row = rows[0];
+      return row && row.spent > 0 ? row.balance : undefined;
+    },
+  };
+}
+
+/** Como uma figurinha vai ser paga. Decidido antes de converter; cobrado só depois de enviar com som. */
+export type Payer =
+  | { kind: 'free'; left: number }
+  | { kind: 'credit'; account: Account }
+  | { kind: 'none'; hasAccount: boolean };
+
+export class Billing {
+  constructor(
+    private readonly quota: DailyQuota,
+    private readonly wallet: Wallet,
+    private readonly onError: (message: string) => void = () => undefined,
+  ) {}
+
+  /** Quantas figurinhas com som este chat ainda pode receber agora (cota + saldo). */
+  async available(chat: string, phone: string | undefined): Promise<{ total: number; hasAccount: boolean }> {
+    const free = this.quota.left(chat);
+    const account = await this.account(phone);
+    return { total: free + Math.max(0, account?.balance ?? 0), hasAccount: !!account };
+  }
+
+  async payer(chat: string, phone: string | undefined): Promise<Payer> {
+    const left = this.quota.left(chat);
+    if (left > 0) return { kind: 'free', left };
+    const account = await this.account(phone);
+    if (account && account.balance > 0) return { kind: 'credit', account };
+    return { kind: 'none', hasAccount: !!account };
+  }
+
+  /** Cobra a figurinha já entregue com som. Devolve o que sobrou, para avisar a pessoa. */
+  async charge(chat: string, payer: Payer): Promise<{ freeLeft?: number; balance?: number }> {
+    if (payer.kind === 'free') {
+      this.quota.use(chat);
+      return { freeLeft: this.quota.left(chat) };
+    }
+    if (payer.kind === 'credit') {
+      try {
+        const balance = await this.wallet.spend(payer.account.userId);
+        if (balance !== undefined) payer.account.balance = balance;
+        return { balance: balance ?? 0 };
+      } catch (error) {
+        // A figurinha já foi entregue: sem banco, ela sai de graça em vez de travar o atendimento.
+        this.onError(`Não consegui descontar o crédito: ${error instanceof Error ? error.message : String(error)}`);
+        return {};
+      }
+    }
+    return {};
+  }
+
+  private async account(phone: string | undefined): Promise<Account | undefined> {
+    if (!phone) return undefined;
+    try {
+      return await this.wallet.find(phone);
+    } catch (error) {
+      this.onError(`Não consegui ler o saldo: ${error instanceof Error ? error.message : String(error)}`);
+      return undefined;
+    }
+  }
+}

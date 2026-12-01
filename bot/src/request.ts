@@ -146,3 +146,31 @@ export class JobQueue {
     return this.tail;
   }
 }
+
+/** Sem cota grátis nem crédito. Quem ainda não tem conta é mandado ao cadastro com este número. */
+export function noCreditsText(site: string, freePerDay: number, hasAccount: boolean): string {
+  const free =
+    freePerDay > 0
+      ? `Suas ${freePerDay === 1 ? 'figurinha grátis' : `${freePerDay} figurinhas grátis`} com som de hoje acabaram. Amanhã tem mais.`
+      : 'As figurinhas com som usam créditos.';
+  const how = hasAccount
+    ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99): ${site}/creditos`
+    : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99): ${site}/cadastro`;
+  return `${free}\n\n${how}`;
+}
+
+/** Linha que vai depois de "Pronto!", dizendo quanto sobrou. */
+export function usageText(usage: { freeLeft?: number; balance?: number }): string | undefined {
+  if (usage.balance !== undefined) {
+    return usage.balance === 1 ? 'Usou 1 crédito. Resta 1.' : `Usou 1 crédito. Restam ${usage.balance}.`;
+  }
+  if (usage.freeLeft !== undefined) {
+    if (usage.freeLeft === 0) return 'Essa foi a última figurinha grátis de hoje.';
+    return usage.freeLeft === 1 ? 'Hoje ainda tem 1 grátis.' : `Hoje ainda tem ${usage.freeLeft} grátis.`;
+  }
+  return undefined;
+}
+
+export function packShortText(sent: number, total: number, site: string): string {
+  return `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Compre mais em ${site}/creditos e peça o pacote de novo.`;
+}
