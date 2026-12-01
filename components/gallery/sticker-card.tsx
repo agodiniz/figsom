@@ -1,10 +1,13 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Download, Share2, Volume2, VolumeX } from "lucide-react"
+import { Volume2, VolumeX } from "lucide-react"
 import { toast } from "sonner"
 import { Logo } from "@/components/brand/logo"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { DownloadIcon } from "@/components/icons/download"
+import { LinkIcon } from "@/components/icons/link"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { formatClock } from "@/lib/format"
@@ -152,11 +155,9 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
               data-testid="send-sticker"
               aria-label={`Mandar ${title} no WhatsApp`}
               title="Mandar no WhatsApp"
-              className={actionClass}
+              className={`group/send ${actionClass}`}
             >
-              <span className="grid size-9 place-items-center rounded-full bg-[#25D366] text-white transition-transform group-hover:scale-105">
-                <WhatsappIcon className="size-[18px]" />
-              </span>
+              <WhatsappIcon className="size-[22px] text-[#1DAA61] transition-transform duration-200 group-hover/send:scale-110 group-active/send:scale-95" />
             </button>
           </DialogTrigger>
           <DialogContent className="top-auto bottom-0 max-w-full translate-y-0 gap-5 rounded-t-[2rem] rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:top-1/2 sm:bottom-auto sm:max-w-md sm:-translate-y-1/2 sm:rounded-[2rem] sm:p-6">
@@ -184,10 +185,10 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
           </DialogContent>
         </Dialog>
         <a href={downloadHref} download={downloadName} aria-label={`Baixar ${title}`} title="Baixar" className={actionClass}>
-          <Download className="size-5" aria-hidden="true" />
+          <AnimatedIcon icon={DownloadIcon} />
         </a>
         <button type="button" onClick={shareLink} aria-label={`Compartilhar o link de ${title}`} title="Compartilhar link" className={actionClass}>
-          <Share2 className="size-5" aria-hidden="true" />
+          <AnimatedIcon icon={LinkIcon} />
         </button>
       </div>
     </article>
