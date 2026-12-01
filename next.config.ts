@@ -42,6 +42,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // O binário do yt-dlp (baixado no build) vai junto com a rota que busca vídeo por link.
+  outputFileTracingIncludes: {
+    "/api/link-video": ["./bin/yt-dlp"],
+  },
   // Só em `next dev`. DEV_ORIGINS=192.168.0.4 no .env.local libera testar pelo celular na mesma rede.
   allowedDevOrigins: [
     "127.0.0.1",

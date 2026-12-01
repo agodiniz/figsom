@@ -9,6 +9,7 @@
  * como reserva.
  */
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ConversionError, ffmpeg, withTempDir } from './ffmpeg.ts';
@@ -175,9 +176,13 @@ async function fetchClip(c: Candidate, clip: LinkClip, maxBytes: number): Promis
   });
 }
 
+/** YTDLP_PATH, ou o binário que `npm run build` baixa em bin/yt-dlp, ou o do sistema. */
+const BUNDLED_YTDLP = join(import.meta.dirname, '..', 'bin', 'yt-dlp');
+const YTDLP = process.env.YTDLP_PATH || (existsSync(BUNDLED_YTDLP) ? BUNDLED_YTDLP : 'yt-dlp');
+
 function hasYtDlp(): Promise<boolean> {
   return new Promise((resolve) =>
-    execFile(process.env.YTDLP_PATH || 'yt-dlp', ['--version'], { timeout: 10_000 }, (error) => resolve(!error)));
+    execFile(YTDLP, ['--version'], { timeout: 10_000 }, (error) => resolve(!error)));
 }
 
 /** Reserva final: yt-dlp, se estiver instalado. */
@@ -190,7 +195,7 @@ async function viaYtDlp(link: string, maxBytes: number, clip?: LinkClip): Promis
       '-o', join(dir, 'video.%(ext)s'), '--', link,
     ];
     await new Promise<void>((resolve, reject) =>
-      execFile(process.env.YTDLP_PATH || 'yt-dlp', args, { timeout: 180_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 },
+      execFile(YTDLP, args, { timeout: 180_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 },
         (error, _out, stderr) => (error ? reject(new Error(String(stderr || error.message).trim().slice(-300))) : resolve())));
     const file = (await readdir(dir)).find((f) => f.startsWith('video.') && !f.endsWith('.part'));
     if (!file) throw new TooBigError();

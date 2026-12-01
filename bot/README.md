@@ -11,7 +11,8 @@ figurinhas do pacote, uma depois da outra, com 1,5 s entre elas, e avisa no fim 
 Também aceita um **link do TikTok, Instagram ou YouTube**, com início opcional antes do link
 (`0:42 https://youtu.be/…`). Sem tempo, vale o `?t=` do link do YouTube ou o começo do vídeo. O bot baixa com bibliotecas JS
 (`@tobyg74/tiktok-api-dl`, `instagram-url-direct`, `youtubei.js`), que quebram de vez em quando. Se o
-`yt-dlp` estiver instalado, ele entra como reserva. Vídeo maior que 50 MB: baixa só o trecho de 5 s.
+`yt-dlp` estiver instalado, ele entra como reserva. No Linux x64, `npm run build` baixa o yt-dlp em `bin/yt-dlp`
+(versão fixa, hash conferido); no Instagram é ele que funciona hoje. Vídeo maior que 50 MB: baixa só o trecho de 5 s.
 Instagram só funciona com post público.
 
 Se o vídeo não tem som, ou o WhatsApp recusa a versão sonora, o bot manda a figurinha animada sem som e

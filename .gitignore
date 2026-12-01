@@ -48,3 +48,6 @@ yarn-error.log*
 # coletor de figurinhas: mídia baixada fica só na máquina
 /tools/coletor-figurinhas/saida/
 /tools/coletor-figurinhas/node_modules/
+
+# yt-dlp para Linux, baixado no build
+/bin/

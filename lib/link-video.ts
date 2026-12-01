@@ -6,6 +6,7 @@
  * Esses scrapers quebram de vez em quando, então cada plataforma tenta mais de uma fonte.
  */
 import type { VideoPlatform } from "@/lib/whatsapp-bot"
+import { ytDlpVideo } from "@/lib/yt-dlp"
 
 export const LINK_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
@@ -15,7 +16,7 @@ export type LinkCandidate = { url: string; title?: string; headers?: Record<stri
 /** Erro com mensagem pronta para mostrar ao usuário. */
 export class LinkVideoError extends Error {}
 
-type Source = { name: string; resolve: (link: string) => Promise<LinkCandidate[]> }
+type Source = { name: string; timeoutMs?: number; resolve: (link: string) => Promise<LinkCandidate[]> }
 
 /** Só HTTPS: o endereço vem de um scraper e o servidor vai buscá-lo. */
 const httpsOnly = (urls: (string | undefined | null)[]) =>
@@ -52,6 +53,15 @@ const SOURCES: Record<VideoPlatform, Source[]> = {
     },
   ],
   instagram: [
+    {
+      // O Instagram recusa (401) a consulta do instagram-url-direct desde 2026; o yt-dlp ainda passa.
+      name: "yt-dlp",
+      timeoutMs: 42_000,
+      async resolve(link) {
+        const video = await ytDlpVideo(link, 40_000)
+        return httpsOnly([video.url]).map((url) => ({ url, title: video.title, headers: video.headers }))
+      },
+    },
     {
       name: "instagram-url-direct",
       async resolve(link) {
@@ -107,7 +117,7 @@ export async function* findLinkVideos(
   let userError: LinkVideoError | undefined
   for (const source of SOURCES[platform]) {
     try {
-      const candidates = await withTimeout(source.resolve(url), 25_000, source.name)
+      const candidates = await withTimeout(source.resolve(url), source.timeoutMs ?? 25_000, source.name)
       for (const candidate of candidates.slice(0, 3)) yield candidate
     } catch (error) {
       if (error instanceof LinkVideoError) userError ??= error

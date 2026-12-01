@@ -6,7 +6,7 @@
     "dev": "next dev -H 0.0.0.0 -p 43123",
     "predev": "node scripts/copy-ffmpeg.mjs",
     "build": "next build",
-    "prebuild": "node scripts/copy-ffmpeg.mjs",
+    "prebuild": "node scripts/copy-ffmpeg.mjs && node scripts/fetch-yt-dlp.mjs bin/yt-dlp",
     "start": "next start -H 0.0.0.0 -p 43123",
     "lint": "eslint",
     "test": "tsx --test tests/*.test.ts",
