@@ -4,6 +4,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ChevronLeftIcon } from "@/components/icons/chevron-left"
+import { ClapIcon } from "@/components/icons/clap"
 import { PackHeader } from "@/components/packs/pack-header"
 import { PackStickerGrid } from "@/components/packs/pack-sticker-grid"
 import { getCurrentUser } from "@/lib/auth"
@@ -59,8 +60,9 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
           <p className="mx-auto mt-1 max-w-sm text-sm text-[#111B21]/65">
             Na galeria, toque em salvar no pacote de uma figurinha e escolha {pack.name}.
           </p>
-          <Link href="/" className="mt-3 inline-block text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
+          <Link href="/" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
             Ir para a galeria
+            <AnimatedIcon icon={ClapIcon} size={16} />
           </Link>
         </div>
       ) : (

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { CircleCheckIcon } from "@/components/icons/circle-check"
+import { ClapIcon } from "@/components/icons/clap"
 import { CircleAlertIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { Spinner } from "@/components/icons/spinner"
@@ -600,7 +600,7 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
         aria-live="polite"
         className="flex items-center gap-2.5 rounded-2xl bg-[#E6FFDA] p-4 text-[#103928]"
       >
-        <AnimatedIcon icon={CircleCheckIcon} autoplay className="text-[#008069]" />
+        <AnimatedIcon icon={ClapIcon} autoplay className="text-[#008069]" />
         <p className="flex-1 text-sm font-semibold">Publicada. Já está na galeria.</p>
         <SaveToPack
           stickerId={state.id}
@@ -692,7 +692,7 @@ function PublishChip({ state }: { state: PublishState }) {
     >
       {done ? (
         <>
-          <AnimatedIcon icon={CircleCheckIcon} size={16} autoplay />
+          <AnimatedIcon icon={ClapIcon} size={16} autoplay />
           Na galeria
         </>
       ) : (

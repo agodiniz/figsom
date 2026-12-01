@@ -6,8 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { toast } from "sonner"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
-import { CheckIcon } from "@/components/icons/check"
-import { PlusIcon } from "@/components/icons/plus"
+import { BookmarkCheckIcon } from "@/components/icons/bookmark-check"
 import { Spinner } from "@/components/icons/spinner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -164,7 +163,7 @@ export function SaveToPack({ stickerId, title, trigger }: { stickerId: string; t
                 className="h-12 flex-1 rounded-full bg-white px-4"
               />
               <Button type="submit" className="h-12 px-4" disabled={busy !== null} aria-label="Criar pacote com esta figurinha">
-                {busy === "new" ? <Spinner /> : <AnimatedIcon icon={PlusIcon} />}
+                {busy === "new" ? <Spinner /> : <AnimatedIcon icon={BookmarkPlusIcon} />}
                 <span className="hidden sm:inline">Criar</span>
               </Button>
             </form>
@@ -203,7 +202,7 @@ export function SaveToPack({ stickerId, title, trigger }: { stickerId: string; t
                           {busy === pack.id ? (
                             <Spinner size={16} />
                           ) : has ? (
-                            <AnimatedIcon icon={CheckIcon} size={16} autoplay />
+                            <AnimatedIcon icon={BookmarkCheckIcon} size={16} autoplay />
                           ) : null}
                         </span>
                         <span className="min-w-0 flex-1 truncate font-semibold">{pack.name}</span>

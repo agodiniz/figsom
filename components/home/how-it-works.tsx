@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { AnimatedIcon, type IconComponent } from "@/components/icons/animated-icon"
-import { ArrowDownIcon } from "@/components/icons/arrow-down"
+import { ClapIcon } from "@/components/icons/clap"
 import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { ScissorsIcon } from "@/components/icons/custom"
 import { Link2Icon } from "@/components/icons/link-2"
@@ -12,7 +12,7 @@ type Step = {
   text: string
   href: string
   cta: string
-  /** Seta do botão: ">" leva a outra página, "↓" desce até a galeria. */
+  /** Ícone do botão: ">" segue para o editor; o clap leva à galeria. */
   ctaIcon: IconComponent
 }
 
@@ -39,7 +39,7 @@ const STEPS: Step[] = [
     text: "Baixe a figurinha ou receba pelo nosso número e salve nas suas figurinhas.",
     href: "/#galeria-titulo",
     cta: "Ver exemplos",
-    ctaIcon: ArrowDownIcon,
+    ctaIcon: ClapIcon,
   },
 ]
 

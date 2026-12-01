@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { PlusIcon } from "@/components/icons/plus"
+import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { Spinner } from "@/components/icons/spinner"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -45,7 +45,7 @@ export function CreatePackForm() {
         className="h-12 flex-1 rounded-full bg-white px-4"
       />
       <Button type="submit" className="h-12 px-5" disabled={busy}>
-        {busy ? <Spinner /> : <AnimatedIcon icon={PlusIcon} />}
+        {busy ? <Spinner /> : <AnimatedIcon icon={BookmarkPlusIcon} />}
         Criar
       </Button>
     </form>

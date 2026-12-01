@@ -5,19 +5,14 @@ import { usePathname } from "next/navigation"
 import { AccountButton } from "@/components/auth/account-button"
 import { DonationButton } from "@/components/donate/donation-dialog"
 import { Logo, Wordmark } from "@/components/brand/logo"
-import { hasFloatingBar } from "@/components/donate/coffee-widget"
 import { Button } from "@/components/ui/button"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { LayoutGridIcon } from "@/components/icons/layout-grid"
-import { PlusIcon } from "@/components/icons/plus"
-import { useScrolled } from "@/hooks/use-scrolled"
-import { cn } from "@/lib/utils"
+import { AudioLinesIcon } from "@/components/icons/audio-lines"
+import { ClapIcon } from "@/components/icons/clap"
 
 export function SiteHeader() {
   const pathname = usePathname()
   const creating = pathname.startsWith("/criar")
-  // No celular, depois de rolar, "Criar figurinha" desce para a barra de baixo: um só botão de criar por vez.
-  const createBelow = useScrolled() && hasFloatingBar(pathname)
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#111B21]/10 bg-[#FCF5EB]/90 backdrop-blur-md">
@@ -33,15 +28,15 @@ export function SiteHeader() {
             <Button asChild variant="outline" className="h-11 px-4">
               <Link href="/">
                 Galeria
-                <AnimatedIcon icon={LayoutGridIcon} size={16} />
+                <AnimatedIcon icon={ClapIcon} size={16} />
               </Link>
             </Button>
           ) : (
-            <Button asChild className={cn("h-11 px-4 sm:inline-flex sm:px-5", createBelow && "hidden")}>
+            // No celular, criar fica no hero e na barra de baixo; o topo fica só com a marca e o avatar.
+            <Button asChild className="hidden h-11 px-5 sm:inline-flex">
               <Link href="/criar">
-                <span className="sm:hidden">Criar</span>
-                <span className="hidden sm:inline">Criar figurinha</span>
-                <AnimatedIcon icon={PlusIcon} size={16} />
+                Criar figurinha
+                <AnimatedIcon icon={AudioLinesIcon} size={16} />
               </Link>
             </Button>
           )}

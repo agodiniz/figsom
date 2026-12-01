@@ -6,7 +6,7 @@ import Link from "next/link"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ArrowUpIcon } from "@/components/icons/arrow-up"
 import { CoffeeIcon } from "@/components/icons/coffee"
-import { PlusIcon } from "@/components/icons/plus"
+import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { XIcon } from "@/components/icons/x"
 import { DonationDialog } from "@/components/donate/donation-dialog"
 import { useScrolled } from "@/hooks/use-scrolled"
@@ -17,7 +17,7 @@ const BUBBLE_DELAY_MS = 8000
 
 /**
  * Botão redondo fixo no canto, como o widget do Buy Me a Coffee. Depois que a página rola, aparecem ao lado
- * dele o "voltar ao topo" e, no celular, o "Criar figurinha" (no topo, o cabeçalho e o hero já levam ao editor).
+ * dele o "voltar ao topo" (na ponta) e, no celular, o "Criar figurinha" (no topo, o cabeçalho e o hero já levam ao editor).
  * O balão "Curtiu?" aparece uma vez por sessão. Fica fora do editor, que já tem a barra de exportar no rodapé e convida para o café no fim.
  */
 /** Fora do editor e das telas de login, onde a barra cobriria o botão de enviar no celular. */
@@ -76,8 +76,18 @@ export function CoffeeWidget() {
           )}
         >
           Criar figurinha
-          <AnimatedIcon icon={PlusIcon} />
+          <AnimatedIcon icon={AudioLinesIcon} />
         </Link>
+        <DonationDialog>
+          <button
+            type="button"
+            aria-label="Pague um café"
+            onClick={dismiss}
+            className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-[#103928] text-white ring-2 ring-white/25 shadow-[0_12px_28px_-10px_rgba(16,57,40,0.8)] transition-transform hover:scale-105"
+          >
+            <AnimatedIcon icon={CoffeeIcon} size={24} />
+          </button>
+        </DonationDialog>
         <button
           type="button"
           data-testid="back-to-top"
@@ -96,16 +106,6 @@ export function CoffeeWidget() {
         >
           <AnimatedIcon icon={ArrowUpIcon} size={22} />
         </button>
-        <DonationDialog>
-          <button
-            type="button"
-            aria-label="Pague um café"
-            onClick={dismiss}
-            className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-[#103928] text-white ring-2 ring-white/25 shadow-[0_12px_28px_-10px_rgba(16,57,40,0.8)] transition-transform hover:scale-105"
-          >
-            <AnimatedIcon icon={CoffeeIcon} size={24} />
-          </button>
-        </DonationDialog>
       </div>
     </div>
   )

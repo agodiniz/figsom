@@ -1,47 +1,28 @@
 "use client";
 
-import type { Variants } from "motion/react";
 import { motion, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
-export interface BoxIconHandle {
+export interface AudioLinesIconHandle {
   startAnimation: () => void;
   stopAnimation: () => void;
 }
 
-interface BoxIconProps extends HTMLAttributes<HTMLDivElement> {
+interface AudioLinesIconProps extends HTMLAttributes<HTMLDivElement> {
   size?: number;
 }
 
-const PATH_VARIANTS: Variants = {
-  normal: {
-    opacity: 1,
-    pathLength: 1,
-    transition: {
-      duration: 0.3,
-      opacity: { duration: 0.1 },
-    },
-  },
-  animate: {
-    opacity: [0, 1],
-    pathLength: [0, 1],
-    transition: {
-      duration: 0.4,
-      opacity: { duration: 0.1 },
-    },
-  },
-};
-
-const BoxIcon = forwardRef<BoxIconHandle, BoxIconProps>(
+const AudioLinesIcon = forwardRef<AudioLinesIconHandle, AudioLinesIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
 
     useImperativeHandle(ref, () => {
       isControlledRef.current = true;
+
       return {
         startAnimation: () => controls.start("animate"),
         stopAnimation: () => controls.start("normal"),
@@ -88,30 +69,70 @@ const BoxIcon = forwardRef<BoxIconHandle, BoxIconProps>(
           width={size}
           xmlns="http://www.w3.org/2000/svg"
         >
+          <path d="M2 10v3" />
           <motion.path
             animate={controls}
-            d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
-            initial="normal"
-            variants={PATH_VARIANTS}
+            d="M6 6v11"
+            variants={{
+              normal: { d: "M6 6v11" },
+              animate: {
+                d: ["M6 6v11", "M6 10v3", "M6 6v11"],
+                transition: {
+                  duration: 1.5,
+                  repeat: Number.POSITIVE_INFINITY,
+                },
+              },
+            }}
           />
           <motion.path
             animate={controls}
-            d="m3.3 7 8.7 5 8.7-5"
-            initial="normal"
-            variants={PATH_VARIANTS}
+            d="M10 3v18"
+            variants={{
+              normal: { d: "M10 3v18" },
+              animate: {
+                d: ["M10 3v18", "M10 9v5", "M10 3v18"],
+                transition: {
+                  duration: 1,
+                  repeat: Number.POSITIVE_INFINITY,
+                },
+              },
+            }}
           />
           <motion.path
             animate={controls}
-            d="M12 22V12"
-            initial="normal"
-            variants={PATH_VARIANTS}
+            d="M14 8v7"
+            variants={{
+              normal: { d: "M14 8v7" },
+              animate: {
+                d: ["M14 8v7", "M14 6v11", "M14 8v7"],
+                transition: {
+                  duration: 0.8,
+                  repeat: Number.POSITIVE_INFINITY,
+                },
+              },
+            }}
           />
+          <motion.path
+            animate={controls}
+            d="M18 5v13"
+            variants={{
+              normal: { d: "M18 5v13" },
+              animate: {
+                d: ["M18 5v13", "M18 7v9", "M18 5v13"],
+                transition: {
+                  duration: 1.5,
+                  repeat: Number.POSITIVE_INFINITY,
+                },
+              },
+            }}
+          />
+          <path d="M22 10v3" />
         </svg>
       </div>
     );
   }
 );
 
-BoxIcon.displayName = "BoxIcon";
+AudioLinesIcon.displayName = "AudioLinesIcon";
 
-export { BoxIcon };
+export { AudioLinesIcon };

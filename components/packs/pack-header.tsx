@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { DeleteIcon } from "@/components/icons/delete"
+import { BookmarkXIcon } from "@/components/icons/bookmark-x"
 import { Spinner } from "@/components/icons/spinner"
 import { SquarePenIcon } from "@/components/icons/square-pen"
 import { toast } from "sonner"
@@ -119,7 +119,7 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
           <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
             <DialogTrigger asChild>
               <Button variant="destructive" className="h-12 flex-1 px-4 sm:flex-none" aria-label="Apagar o pacote">
-                <AnimatedIcon icon={DeleteIcon} size={16} />
+                <AnimatedIcon icon={BookmarkXIcon} size={16} />
                 <span className="sm:sr-only">Apagar</span>
               </Button>
             </DialogTrigger>

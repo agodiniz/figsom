@@ -2,8 +2,8 @@ import { Suspense } from "react"
 import Link from "next/link"
 import { GroupChat, GroupChatWithStickers } from "@/components/home/group-chat"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { ArrowDownIcon } from "@/components/icons/arrow-down"
-import { PlusIcon } from "@/components/icons/plus"
+import { AudioLinesIcon } from "@/components/icons/audio-lines"
+import { ClapIcon } from "@/components/icons/clap"
 import { Button } from "@/components/ui/button"
 
 export function Hero() {
@@ -26,13 +26,13 @@ export function Hero() {
           <Button asChild className="h-12 w-full px-6 text-base sm:w-auto">
             <Link href="/criar">
               Criar figurinha
-              <AnimatedIcon icon={PlusIcon} />
+              <AnimatedIcon icon={AudioLinesIcon} />
             </Link>
           </Button>
           <Button asChild variant="outline" className="h-12 w-full px-6 text-base sm:w-auto">
             <Link href="#galeria-titulo">
               Ver a galeria
-              <AnimatedIcon icon={ArrowDownIcon} />
+              <AnimatedIcon icon={ClapIcon} />
             </Link>
           </Button>
         </div>

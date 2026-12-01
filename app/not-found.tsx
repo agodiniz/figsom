@@ -1,4 +1,6 @@
 import Link from "next/link"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { ClapIcon } from "@/components/icons/clap"
 import { Button } from "@/components/ui/button"
 
 export default function NotFound() {
@@ -9,7 +11,10 @@ export default function NotFound() {
         Volta para a galeria ou cria uma figurinha nova.
       </p>
       <Button asChild className="mt-6 h-11">
-        <Link href="/">Ir para a galeria</Link>
+        <Link href="/">
+          Ir para a galeria
+          <AnimatedIcon icon={ClapIcon} size={16} />
+        </Link>
       </Button>
     </div>
   )

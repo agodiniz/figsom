@@ -1,5 +1,5 @@
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { BoxIcon } from "@/components/icons/box"
+import { BookmarkIcon } from "@/components/icons/bookmark"
 import { mediaPath } from "@/lib/media-url"
 
 /** Capa do pacote: mosaico 2×2 com as últimas figurinhas, ou um ícone quando está vazio. */
@@ -7,7 +7,7 @@ export function PackCover({ covers }: { covers: string[] }) {
   if (covers.length === 0) {
     return (
       <div className="grid aspect-square place-items-center bg-[#E6FFDA] text-[#008069]">
-        <AnimatedIcon icon={BoxIcon} size={40} />
+        <AnimatedIcon icon={BookmarkIcon} size={40} />
       </div>
     )
   }

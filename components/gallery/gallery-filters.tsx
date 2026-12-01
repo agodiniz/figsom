@@ -40,52 +40,56 @@ export function GalleryFilters({ search, category }: { search: string; category:
   }
 
   return (
-    <div className="mb-5 grid gap-3" data-pending={pending ? "" : undefined}>
+    // `contents`: a busca vira filha direta da seção da galeria e o sticky vale até o fim do grid.
+    <div className="contents" data-pending={pending ? "" : undefined}>
+      {/* Ao chegar na busca rolando, ela gruda logo abaixo do cabeçalho e não some. */}
       <form
         role="search"
         onSubmit={(event) => {
           event.preventDefault()
           go(text, category)
         }}
-        className="relative"
+        className="sticky top-16 z-20 -mx-4 bg-[#FCF5EB]/90 px-4 py-2 backdrop-blur-md"
       >
-        <label htmlFor="busca" className="sr-only">
-          Buscar figurinha pelo nome
-        </label>
-        <AnimatedIcon
-          icon={SearchIcon}
-          size={16}
-          trigger="form"
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[#111B21]/45"
-        />
-        <input
-          id="busca"
-          data-testid="gallery-search"
-          type="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          maxLength={MAX_SEARCH_LENGTH}
-          placeholder="Buscar pelo nome"
-          value={text}
-          onChange={(event) => onType(event.target.value)}
-          className="h-12 w-full rounded-full border border-[#111B21]/15 bg-white pr-11 pl-10 text-base outline-none focus-visible:border-[#008069] focus-visible:ring-3 focus-visible:ring-[#008069]/20 [&::-webkit-search-cancel-button]:hidden"
-        />
-        {text ? (
-          <button
-            type="button"
-            aria-label="Limpar busca"
-            onClick={() => {
-              setText("")
-              go("", category)
-            }}
-            className="absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-full text-[#111B21]/60 hover:bg-black/5"
-          >
-            <AnimatedIcon icon={XIcon} size={16} />
-          </button>
-        ) : null}
+        <div className="relative">
+          <label htmlFor="busca" className="sr-only">
+            Buscar figurinha pelo nome
+          </label>
+          <AnimatedIcon
+            icon={SearchIcon}
+            size={16}
+            trigger="form"
+            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[#111B21]/45"
+          />
+          <input
+            id="busca"
+            data-testid="gallery-search"
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            maxLength={MAX_SEARCH_LENGTH}
+            placeholder="Buscar pelo nome"
+            value={text}
+            onChange={(event) => onType(event.target.value)}
+            className="h-12 w-full rounded-full border border-[#111B21]/15 bg-white pr-11 pl-10 text-base outline-none focus-visible:border-[#008069] focus-visible:ring-3 focus-visible:ring-[#008069]/20 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {text ? (
+            <button
+              type="button"
+              aria-label="Limpar busca"
+              onClick={() => {
+                setText("")
+                go("", category)
+              }}
+              className="absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-full text-[#111B21]/60 hover:bg-black/5"
+            >
+              <AnimatedIcon icon={XIcon} size={16} />
+            </button>
+          ) : null}
+        </div>
       </form>
       <div
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+        className="-mx-4 mt-1 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
         role="group"
         aria-label="Categorias"
         data-testid="gallery-categories"
@@ -109,7 +113,7 @@ export function GalleryFilters({ search, category }: { search: string; category:
           )
         })}
       </div>
-      {pending ? <p className="text-xs text-[#111B21]/55" aria-live="polite">Buscando…</p> : null}
+      {pending ? <p className="-mt-3 mb-5 text-xs text-[#111B21]/55" aria-live="polite">Buscando…</p> : null}
     </div>
   )
 }
