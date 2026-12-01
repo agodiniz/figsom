@@ -378,7 +378,8 @@ async function connect(): Promise<void> {
       console.log('\nNo celular do número do Figurinhas com áudio: WhatsApp › Aparelhos conectados › Conectar um aparelho\n');
       QRCode.toString(qr, { type: 'terminal', small: true })
         .then((art) => console.log(art))
-        .catch(() => console.log(qr));
+        .catch(() => {})
+        .finally(() => console.log(`Texto do QR (se o desenho acima sair quebrado, gere o QR com este texto):\n${qr}\n`));
     }
     if (connection === 'open') {
       reconnectAttempt = 0;
