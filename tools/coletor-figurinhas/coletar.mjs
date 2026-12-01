@@ -1,5 +1,5 @@
 /**
- * Abre https://lovecell.com.br/com-som no Firefox, rola até o fim e visita
+ * Abre https://lovecell.com.br/com-som no Camoufox, rola até o fim e visita
  * cada página /figurinhas/<id>. Guarda o WebP animado e o áudio em saida/.
  *
  * O áudio da página vem de /api/sticker-audio?id=<id>&h=<hash>. O parâmetro h
@@ -7,11 +7,11 @@
  * lê id e h do HTML e, se h não aparecer, busca só com o id.
  *
  * Uso:
- *   node coletar.mjs [--limite N] [--pausa ms] [--headless] [--conectar ws://...]
+ *   node coletar.mjs [--limite N] [--pausa ms]
  */
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { firefox } from "playwright"
+import { Camoufox } from "camoufox"
 import {
   LIST_URL,
   SITE,
@@ -31,8 +31,6 @@ const argv = process.argv
 const dir = saidaDir(argv)
 const limite = limiteDe(argv)
 const pausa = pausaDe(argv)
-const headless = temFlag(argv, "--headless")
-const conectar = process.env.COLETOR_CONNECT || opcional(argv, "--conectar")
 
 function opcional(args, nome) {
   const i = args.indexOf(nome)
@@ -43,15 +41,13 @@ function opcional(args, nome) {
 const manifest = carregarManifest(dir)
 const porId = new Map(manifest.itens.map((item) => [String(item.id), item]))
 
-const browser = conectar
-  ? await firefox.connect(conectar)
-  : await firefox.launch({
-      headless,
-      firefoxUserPrefs: {
-        // O iframe do Turnstile só recebe clique com COOP desligado.
-        "browser.tabs.remote.useCrossOriginOpenerPolicy": false,
-      },
-    })
+const browser = await Camoufox({
+  headless: false,
+  disable_coop: true,
+  geoip: true,
+  humanize: true,
+  os: "macos",
+})
 
 const context = await browser.newContext({
   locale: "pt-BR",
@@ -116,8 +112,7 @@ try {
 } finally {
   await page.close().catch(() => undefined)
   await context.close().catch(() => undefined)
-  // browser.close() num Firefox conectado derruba o servidor remoto.
-  if (!conectar) await browser.close().catch(() => undefined)
+  await browser.close().catch(() => undefined)
 }
 
 function salvar() {
@@ -274,8 +269,6 @@ async function baixarUm(page, dir, id) {
 }
 
 async function baixarPelaRede(page, url, combina) {
-  // O corpo é lido pelo Playwright, não pelo JS da página. Neste Firefox,
-  // ler um Uint8Array dentro de page.evaluate atravessa um Xray e é recusado.
   const visto = new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       page.off("response", onResponse)
@@ -341,7 +334,7 @@ async function passarDesafio(page) {
     if (!desafio && !bloqueioDuro) return
     if (bloqueioDuro && !/momento|moment/i.test(title)) {
       throw new Error(
-        "A Cloudflare bloqueou este navegador antes do desafio. No Firefox comum, na máquina do dono, a lista abre. Aqui use um Firefox que chegue no Turnstile e conecte com --conectar.",
+        "A Cloudflare bloqueou este navegador antes do desafio.",
       )
     }
     for (const frame of page.frames()) {

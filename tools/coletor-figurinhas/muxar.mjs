@@ -11,6 +11,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
+import libwebp from "libwebp-static"
 import {
   MAX_SECONDS,
   WHATSAPP_SECONDS,
@@ -24,7 +25,10 @@ import {
   saidaDir,
 } from "./lib.mjs"
 
+const ANIM_DUMP = libwebp.anim_dump
+
 const FILTRO = [
+  "crop=512:420:0:0",
   "scale=512:512:force_original_aspect_ratio=decrease:flags=lanczos:force_divisible_by=2",
   "pad=512:512:(ow-iw)/2:(oh-ih)/2:color=black",
   "setsar=1",
@@ -73,7 +77,7 @@ export async function muxarItem(dir, item) {
 
   const trabalho = mkdtempSync(join(tmpdir(), `figsom-${item.id}-`))
   try {
-    await executar("anim_dump", ["-folder", trabalho, webpPath])
+    await executar(ANIM_DUMP, ["-folder", trabalho, webpPath])
     const quadros = info.frames.map((frame, index) => ({
       path: join(trabalho, `dump_${String(index).padStart(4, "0")}.png`),
       durationMs: frame.durationMs > 0 ? frame.durationMs : 100,

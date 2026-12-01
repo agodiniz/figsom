@@ -11,7 +11,10 @@
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
+    "camoufox": "^0.5.9",
+    "libwebp-static": "^1.0.5",
     "pg": "^8.23.1",
-    "playwright": "1.62.0"
+    "playwright": "1.62.0",
+    "playwright-core": "^1.62.1"
   }
 }

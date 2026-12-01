@@ -3,6 +3,8 @@
  * Sobe stickers/<id>.mp4, a versão de 5 s e a capa JPEG no Vercel Blob,
  * e grava a linha em stickers com sourceHash e sourceUrl únicos.
  *
+ * Se o sourceUrl já existir, substitui os arquivos e atualiza o registro.
+ *
  * Uso:
  *   node publicar.mjs --dry-run [--limite N] [--categoria outros]
  */
@@ -32,14 +34,14 @@ const categoria = categoriaDe(argv)
 const manifest = carregarManifest(dir)
 
 const prontos = manifest.itens.filter(
-  (item) => item.video && item.thumbnail && item.sourceUrl && item.sourceHash && !item.publicadoEm && !item.erro,
+  (item) => item.video && item.thumbnail && item.sourceUrl && item.sourceHash && !item.erro,
 )
 const lote = limite == null ? prontos : prontos.slice(0, limite)
 
 console.log(
   dryRun
     ? `Dry-run: ${lote.length} figurinhas, categoria ${categoria}. Nada será enviado.`
-    : `Publicando ${lote.length} figurinhas na categoria ${categoria}.`,
+    : `Publicando/atualizando ${lote.length} figurinhas na categoria ${categoria}.`,
 )
 
 if (!dryRun && (!process.env.DATABASE_URL || !process.env.BLOB_READ_WRITE_TOKEN)) {
@@ -55,40 +57,28 @@ try {
     const video = readFileSync(join(dir, item.video))
     const thumb = readFileSync(join(dir, item.thumbnail))
     const whatsapp = item.whatsapp ? readFileSync(join(dir, item.whatsapp)) : null
-    const linha = {
-      id: item.id,
-      title: item.title,
-      sourceUrl: item.sourceUrl,
-      sourceHash: item.sourceHash,
-      duration: item.duration,
-      categoria,
-      videoBytes: video.length,
-      thumbBytes: thumb.length,
-      whatsappBytes: whatsapp ? whatsapp.length : null,
-      frames: item.frames,
-      hasAudio: item.hasAudio,
-    }
+
+    const existente = db ? await buscarPorSourceUrl(db, item.sourceUrl) : null
+
     if (dryRun) {
-      const ja = db ? await jaPublicado(db, item.sourceUrl) : null
       console.log(
-        `[dry-run] ${item.id} "${item.title ?? ""}" ${item.duration}s ${item.width}x${item.height} áudio=${item.hasAudio ? "sim" : "não"} quadros=${item.frames} ${ja ? "já está no banco" : "entraria"}`,
+        `[dry-run] ${item.id} "${item.title ?? ""}" ${item.duration}s ${item.width}x${item.height} áudio=${item.hasAudio ? "sim" : "não"} ${existente ? "substituiria" : "entraria"}`,
       )
       feitos += 1
       continue
     }
-    if (await jaPublicado(db, item.sourceUrl)) {
-      console.log(`pula ${item.id}: sourceUrl já existe`)
-      item.publicadoEm = item.publicadoEm || new Date().toISOString()
-      continue
-    }
-    const id = randomUUID()
+
     const token = process.env.BLOB_READ_WRITE_TOKEN
+    const id = existente?.id || randomUUID()
+
     const videoBlob = await put(`stickers/${id}.mp4`, video, {
       access: "public",
       token,
       contentType: "video/mp4",
       addRandomSuffix: false,
+      allowOverwrite: true,
     })
+
     let whatsappUrl = videoBlob.url
     if (whatsapp) {
       const waBlob = await put(`stickers/${id}-wa.mp4`, whatsapp, {
@@ -96,39 +86,68 @@ try {
         token,
         contentType: "video/mp4",
         addRandomSuffix: false,
+        allowOverwrite: true,
       })
       whatsappUrl = waBlob.url
     }
+
     const thumbBlob = await put(`stickers/${id}.jpg`, thumb, {
       access: "public",
       token,
       contentType: "image/jpeg",
       addRandomSuffix: false,
+      allowOverwrite: true,
     })
-    await db.query(
-      `INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "sourceHash", "sourceUrl")
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [
-        id,
-        item.title,
-        thumbBlob.url,
-        videoBlob.url,
-        whatsappUrl,
-        item.duration,
-        categoria,
-        item.sourceHash,
-        item.sourceUrl,
-      ],
-    )
+
+    if (existente) {
+      await db.query(
+        `UPDATE stickers SET
+           title = $2,
+           "thumbnailUrl" = $3,
+           "videoUrl" = $4,
+           "whatsappUrl" = $5,
+           duration = $6,
+           category = $7,
+           "sourceHash" = $8
+         WHERE id = $1`,
+        [
+          id,
+          item.title,
+          thumbBlob.url,
+          videoBlob.url,
+          whatsappUrl,
+          item.duration,
+          categoria,
+          item.sourceHash,
+        ],
+      )
+      console.log(`atualizada ${item.id} (id=${id})`)
+    } else {
+      await db.query(
+        `INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "sourceHash", "sourceUrl")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          id,
+          item.title,
+          thumbBlob.url,
+          videoBlob.url,
+          whatsappUrl,
+          item.duration,
+          categoria,
+          item.sourceHash,
+          item.sourceUrl,
+        ],
+      )
+      console.log(`publicada ${item.id} como ${id}`)
+    }
+
     item.publicadoEm = new Date().toISOString()
     item.galleryId = id
     item.videoUrl = videoBlob.url
     gravarManifest(dir, manifest)
     feitos += 1
-    console.log(`publicada ${item.id} como ${id}`)
-    console.log(JSON.stringify({ ...linha, galleryId: id, videoUrl: videoBlob.url }))
   }
-  console.log(dryRun ? `Dry-run de ${feitos} figurinhas.` : `Publicadas ${feitos}.`)
+  console.log(dryRun ? `Dry-run de ${feitos} figurinhas.` : `Processadas ${feitos}.`)
 } catch (error) {
   console.error(redact(error instanceof Error ? error.message : error))
   process.exitCode = 1
@@ -151,8 +170,8 @@ async function abrirDb(dryRun) {
   }
 }
 
-async function jaPublicado(db, sourceUrl) {
-  if (!db) return false
+async function buscarPorSourceUrl(db, sourceUrl) {
+  if (!db) return null
   const found = await db.query(`SELECT id FROM stickers WHERE "sourceUrl" = $1 LIMIT 1`, [sourceUrl])
-  return found.rowCount > 0
+  return found.rows[0] || null
 }
