@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { abacateApiKey, checkPixCharge, createPixCharge, isDevKey } from "@/lib/abacatepay"
 import { creditFailure } from "@/lib/credit-api"
 import { findCreditPackage, pixDescription } from "@/lib/credit-packages"
-import { attachPix, creditBalance, createOrder, expireOrder, failOrder, getOrder, markPaid } from "@/lib/credits"
+import { attachPix, cancelOrder, creditBalance, createOrder, expireOrder, failOrder, getOrder, markPaid } from "@/lib/credits"
 import { json, readJson, requireUser } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
 import { clientKey, rateLimit } from "@/lib/rate-limit"
@@ -73,5 +73,30 @@ export async function GET(request: Request) {
     return json({ order: { id: order.id, status, credits: order.credits }, balance: await creditBalance(user.id) })
   } catch (error) {
     return creditFailure(error, "check pix")
+  }
+}
+
+/**
+ * DELETE ?pedido=<id>: a pessoa fechou o Pix. Confere antes se já foi pago (pagou e fechou rápido);
+ * se não, tira o pedido de pendente. Devolve o status final.
+ */
+export async function DELETE(request: Request) {
+  const user = await requireUser(request)
+  if (user instanceof NextResponse) return user
+  const orderId = new URL(request.url).searchParams.get("pedido")
+  if (!isUuid(orderId)) return json({ error: "Pedido inválido." }, 400)
+
+  try {
+    const order = await getOrder(user.id, orderId)
+    if (!order) return json({ error: "Pedido não encontrado." }, 404)
+    if (order.status === "PENDING" && order.pixId) {
+      const remote = await checkPixCharge(order.pixId).catch(() => null)
+      if (remote?.status === "PAID") await markPaid(order.pixId, order.amountCents)
+    }
+    await cancelOrder(user.id, order.id)
+    const status = (await getOrder(user.id, order.id))?.status ?? order.status
+    return json({ order: { id: order.id, status, credits: order.credits }, balance: await creditBalance(user.id) })
+  } catch (error) {
+    return creditFailure(error, "cancel pix")
   }
 }

@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { ChevronLeftIcon } from "@/components/icons/chevron-left"
 import { ClapIcon } from "@/components/icons/clap"
 import { PackHeader } from "@/components/packs/pack-header"
@@ -55,13 +56,20 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
         botReady={Boolean(botNumber())}
       />
       {pack.stickers.length === 0 ? (
-        <div className="mt-8 rounded-[2rem] bg-white p-8 text-center ring-1 ring-[#111B21]/8">
-          <p className="text-lg font-semibold">Pacote vazio.</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-[#111B21]/65">
-            Na galeria, toque em salvar no pacote de uma figurinha e escolha {pack.name}.
+        <div className="mt-8 grid justify-items-center gap-2 rounded-[2rem] bg-white p-8 text-center ring-1 ring-[#111B21]/8">
+          <span className="grid size-14 place-items-center rounded-full bg-[#E6FFDA] text-[#008069]">
+            <AnimatedIcon icon={BookmarkPlusIcon} size={26} autoplay />
+          </span>
+          <p className="mt-1 text-lg font-semibold">Pacote vazio</p>
+          <p className="max-w-sm text-sm text-[#111B21]/65">
+            Na galeria, toque em salvar no pacote de uma figurinha e escolha {pack.name}. Depois é só receber
+            todas de uma vez no WhatsApp.
           </p>
-          <Link href="/" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
-            Ir para a galeria
+          <Link
+            href="/#galeria-titulo"
+            className="mt-3 inline-flex h-11 items-center gap-1.5 rounded-full bg-[#25D366] px-5 text-sm font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
+          >
+            Escolher figurinhas na galeria
             <AnimatedIcon icon={ClapIcon} size={16} />
           </Link>
         </div>

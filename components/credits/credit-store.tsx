@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { notifyCreditsChanged } from "@/components/credits/credit-badge"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { CheckIcon } from "@/components/icons/check"
+import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { CircleCheckIcon } from "@/components/icons/circle-check"
+import { CalendarXIcon, InfinityIcon, ZapIcon } from "@/components/icons/custom"
 import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -25,72 +27,114 @@ type Checkout =
 
 const POLL_MS = 4000
 
-/** Lista de pacotes. Tocar num pacote abre o Pix, que espera o pagamento e confirma sozinho. */
+/**
+ * Opções de créditos. Tocar numa opção abre o Pix, que espera o pagamento e confirma sozinho.
+ * Fechar o Pix sem pagar cancela o pedido aqui (a AbacatePay não cancela cobrança Pix).
+ */
 export function CreditStore() {
+  const router = useRouter()
   const [selected, setSelected] = useState<CreditPackage | null>(null)
+  const pendingOrder = useRef<string | null>(null)
+
+  function close() {
+    setSelected(null)
+    const orderId = pendingOrder.current
+    pendingOrder.current = null
+    if (orderId) void cancel(orderId)
+  }
+
+  async function cancel(orderId: string) {
+    try {
+      const response = await fetch(`/api/creditos/pix?pedido=${orderId}`, { method: "DELETE", keepalive: true })
+      const data = (await response.json().catch(() => null)) as { order?: { status: OrderStatus; credits: number } } | null
+      if (data?.order?.status === "PAID") {
+        toast.success(`Pagamento confirmado: ${data.order.credits} créditos na sua carteira.`)
+        notifyCreditsChanged()
+        router.refresh()
+      } else if (response.ok) {
+        toast("Pix cancelado. Nada foi cobrado.")
+      }
+    } catch {
+      // Sem rede: o Pix vence sozinho em 30 minutos.
+    }
+  }
 
   return (
     <>
-      <ul className="grid gap-3" aria-label="Pacotes de créditos">
-        {CREDIT_PACKAGES.map((pack) => (
-          <li key={pack.id} className={cn(pack.featured && "pt-3")}>
-            <PackageButton pack={pack} onSelect={() => setSelected(pack)} />
+      <ul className="grid gap-3" aria-label="Opções de créditos">
+        {CREDIT_PACKAGES.map((option) => (
+          <li key={option.id} className={cn(option.featured && "pt-3")}>
+            <CreditOption option={option} onSelect={() => setSelected(option)} />
           </li>
         ))}
       </ul>
-      <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent>{selected ? <PixCheckout key={selected.id} pack={selected} /> : null}</DialogContent>
+      <Dialog open={selected !== null} onOpenChange={(open) => !open && close()}>
+        <DialogContent>
+          {selected ? (
+            <PixCheckout
+              key={selected.id}
+              option={selected}
+              onPending={(orderId) => (pendingOrder.current = orderId)}
+              onDone={close}
+            />
+          ) : null}
+        </DialogContent>
       </Dialog>
     </>
   )
 }
 
-function PackageButton({ pack, onSelect }: { pack: CreditPackage; onSelect: () => void }) {
-  const discount = discountPercent(pack)
+function CreditOption({ option, onSelect }: { option: CreditPackage; onSelect: () => void }) {
+  const discount = discountPercent(option)
+  const price = formatBRL(option.amountCents / 100)
   return (
     <button
       type="button"
       onClick={onSelect}
-      aria-label={`${pack.credits} figurinhas por ${formatBRL(pack.amountCents / 100)}`}
+      aria-label={`${option.credits} créditos por ${price}`}
       className={cn(
-        "relative flex w-full items-center gap-3 rounded-[1.5rem] bg-white p-4 text-left outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-[#25D366] sm:gap-4 sm:p-5",
-        pack.featured
+        "group relative flex w-full items-center gap-3 rounded-[1.5rem] bg-white p-4 text-left outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-[#25D366] sm:gap-4 sm:p-5",
+        option.featured
           ? "shadow-[0_14px_40px_-24px_rgba(0,128,105,0.9)] ring-2 ring-[#25D366]"
           : "shadow-[0_10px_30px_-22px_rgba(17,27,33,0.6)] ring-1 ring-[#111B21]/8",
       )}
     >
-      {pack.featured ? (
-        <span className="absolute -top-3 right-5 rounded-full bg-[#25D366] px-3 py-1 text-xs font-bold tracking-wide text-[#103928] uppercase">
+      {option.featured ? (
+        <span className="absolute -top-3 left-5 rounded-full bg-[#25D366] px-3 py-1 text-xs font-bold tracking-wide text-[#103928] uppercase">
           Mais escolhido
         </span>
       ) : null}
-      <span
-        className={cn(
-          "grid size-12 shrink-0 place-items-center rounded-full",
-          pack.featured ? "bg-[#25D366] text-[#103928]" : "bg-[#E6FFDA] text-[#008069]",
-        )}
-        aria-hidden="true"
-      >
-        <AnimatedIcon icon={AudioLinesIcon} size={24} />
-      </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-lg font-bold">{pack.credits} figurinhas</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-[#111B21]/65">
-          {formatBRL(pricePerCredit(pack))} cada
+        <span className="block text-lg font-bold">{option.credits} créditos</span>
+        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-[#111B21]/65">
+          {formatBRL(pricePerCredit(option))} por figurinha
           {discount > 0 ? (
-            <span className="rounded-full bg-[#E6FFDA] px-2 py-0.5 text-xs font-bold text-[#008069]">-{discount}%</span>
+            <span className="rounded-full bg-[#E6FFDA] px-2 py-0.5 text-xs font-bold text-[#008069]">
+              economize {discount}%
+            </span>
           ) : null}
         </span>
       </span>
       <span className="shrink-0 text-right">
-        <span className="block text-xl font-bold text-[#008069] sm:text-2xl">{formatBRL(pack.amountCents / 100)}</span>
+        <span className="block text-xl font-bold text-[#103928] sm:text-2xl">{price}</span>
         <span className="text-xs font-semibold text-[#111B21]/55">no Pix</span>
+      </span>
+      <span className="-mr-1 shrink-0 text-[#111B21]/35 transition-colors group-hover:text-[#008069]" aria-hidden="true">
+        <AnimatedIcon icon={ChevronRightIcon} size={20} />
       </span>
     </button>
   )
 }
 
-function PixCheckout({ pack }: { pack: CreditPackage }) {
+function PixCheckout({
+  option,
+  onPending,
+  onDone,
+}: {
+  option: CreditPackage
+  onPending: (orderId: string | null) => void
+  onDone: () => void
+}) {
   const router = useRouter()
   const [checkout, setCheckout] = useState<Checkout>({ phase: "creating" })
   const [copied, setCopied] = useState(false)
@@ -103,7 +147,7 @@ function PixCheckout({ pack }: { pack: CreditPackage }) {
       const response = await fetch("/api/creditos/pix", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pacote: pack.id }),
+        body: JSON.stringify({ pacote: option.id }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok || !data.pix) {
@@ -120,7 +164,7 @@ function PixCheckout({ pack }: { pack: CreditPackage }) {
     } catch {
       setCheckout({ phase: "error", message: "Sem conexão. Confere a internet e tenta de novo." })
     }
-  }, [pack.id])
+  }, [option.id])
 
   useEffect(() => {
     if (started.current) return
@@ -129,6 +173,9 @@ function PixCheckout({ pack }: { pack: CreditPackage }) {
   }, [create])
 
   const orderId = checkout.phase === "waiting" ? checkout.orderId : null
+
+  // Só o Pix à espera de pagamento é cancelado ao fechar; pago, vencido ou com erro não tem o que cancelar.
+  useEffect(() => onPending(orderId), [orderId, onPending])
 
   useEffect(() => {
     if (!orderId) return
@@ -144,6 +191,7 @@ function PixCheckout({ pack }: { pack: CreditPackage }) {
         if (stopped) return
         if (data.order.status === "PAID") {
           setCheckout({ phase: "paid", balance: data.balance })
+          notifyCreditsChanged()
           router.refresh()
         } else if (data.order.status !== "PENDING") {
           setCheckout({ phase: "expired" })
@@ -175,7 +223,7 @@ function PixCheckout({ pack }: { pack: CreditPackage }) {
     }
   }
 
-  const price = formatBRL(pack.amountCents / 100)
+  const price = formatBRL(option.amountCents / 100)
 
   if (checkout.phase === "paid") {
     return (
@@ -185,10 +233,13 @@ function PixCheckout({ pack }: { pack: CreditPackage }) {
         </span>
         <DialogTitle className="text-xl font-bold">Pagamento confirmado!</DialogTitle>
         <DialogDescription>
-          {pack.credits} figurinhas entraram na sua conta.
-          {checkout.balance !== null ? ` Agora você tem ${checkout.balance}.` : null}
+          {option.credits} créditos entraram na sua carteira.
+          {checkout.balance !== null ? ` Saldo agora: ${checkout.balance} créditos.` : null}
         </DialogDescription>
         <p className="text-sm text-[#111B21]/65">Peça pelo bot no WhatsApp: cada figurinha com som usa 1 crédito.</p>
+        <Button type="button" className="mt-1 h-11 w-full" onClick={onDone}>
+          Pronto
+        </Button>
       </div>
     )
   }
@@ -197,7 +248,7 @@ function PixCheckout({ pack }: { pack: CreditPackage }) {
     <>
       <DialogHeader>
         <DialogTitle className="text-center text-xl font-bold">
-          {pack.credits} figurinhas por {price}
+          {option.credits} créditos por {price}
         </DialogTitle>
         <DialogDescription className="text-center">
           Pague com Pix. Os créditos entram assim que o banco confirmar.
@@ -258,7 +309,7 @@ function PixCheckout({ pack }: { pack: CreditPackage }) {
           </p>
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
             Abra o app do banco, escolha Pix copia e cola e cole o código. Vale até {formatTime(checkout.expiresAt)}.
-            Pode deixar esta tela aberta: ela confirma sozinha.
+            Deixe esta tela aberta: ela confirma sozinha. Fechar cancela este Pix.
           </p>
         </div>
       ) : null}
@@ -272,22 +323,36 @@ function formatTime(iso: string) {
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
 }
 
+const PERKS = [
+  { icon: ZapIcon, title: "Pix cai na hora", text: "Os créditos entram em segundos." },
+  { icon: CalendarXIcon, title: "Sem assinatura", text: "Paga uma vez, sem cobrança todo mês." },
+  { icon: InfinityIcon, title: "Nunca expiram", text: "Use quando quiser." },
+]
+
 /** Os três avisos de baixo, iguais em toda compra. */
-export function CreditPerks() {
-  const perks = [
-    { title: "Pix cai na hora", text: "Os créditos entram em segundos." },
-    { title: "Sem assinatura", text: "Paga uma vez, sem cobrança todo mês." },
-    { title: "Nunca expiram", text: "Use quando quiser." },
-  ]
+export function CreditPerks({ tone = "light" }: { tone?: "light" | "dark" }) {
+  const dark = tone === "dark"
   return (
     <ul className="grid grid-cols-3 gap-2 text-center">
-      {perks.map((perk) => (
-        <li key={perk.title} className="grid justify-items-center gap-1 rounded-2xl bg-white/60 p-3 ring-1 ring-[#111B21]/6">
-          <span className="text-[#008069]" aria-hidden="true">
-            <AnimatedIcon icon={CircleCheckIcon} size={20} />
+      {PERKS.map((perk) => (
+        <li
+          key={perk.title}
+          className={cn(
+            "grid content-start justify-items-center gap-1.5 rounded-2xl p-3",
+            dark ? "bg-white/8 ring-1 ring-white/10" : "bg-white/60 ring-1 ring-[#111B21]/6",
+          )}
+        >
+          <span
+            className={cn(
+              "grid size-9 place-items-center rounded-full",
+              dark ? "bg-[#25D366] text-[#103928]" : "bg-[#E6FFDA] text-[#008069]",
+            )}
+            aria-hidden="true"
+          >
+            <AnimatedIcon icon={perk.icon} size={18} />
           </span>
-          <span className="text-sm font-semibold">{perk.title}</span>
-          <span className="hidden text-xs text-[#111B21]/60 sm:block">{perk.text}</span>
+          <span className="text-sm leading-tight font-semibold">{perk.title}</span>
+          <span className={cn("hidden text-xs sm:block", dark ? "text-white/65" : "text-[#111B21]/60")}>{perk.text}</span>
         </li>
       ))}
     </ul>

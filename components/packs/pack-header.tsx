@@ -73,7 +73,14 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
         <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{name}</h1>
         <p className="mt-1 text-[#111B21]/65">
           {count === 1 ? "1 figurinha" : `${count} figurinhas`} de {MAX_STICKERS_PER_PACK}
+          {count >= MAX_STICKERS_PER_PACK ? " · pacote cheio" : null}
         </p>
+        <span className="mt-2 block h-1.5 max-w-xs overflow-hidden rounded-full bg-[#111B21]/8" aria-hidden="true">
+          <span
+            className="block h-full rounded-full bg-[#25D366]"
+            style={{ width: `${Math.min(100, Math.round((count / MAX_STICKERS_PER_PACK) * 100))}%` }}
+          />
+        </span>
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

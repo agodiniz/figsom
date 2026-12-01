@@ -14,13 +14,14 @@ export function hasFloatingBar(pathname: string) {
 }
 
 /**
- * Barra fixa no rodapé que aparece depois que a página rola: no celular, "Criar figurinha" de borda a borda
- * (no topo, o cabeçalho e o hero já levam ao editor) e, em qualquer tela, o "voltar ao topo" na ponta.
+ * Barra fixa no rodapé que aparece depois que a página rola: só na home e no celular, "Criar figurinha" de
+ * borda a borda (no topo, o hero já leva ao editor) e, em qualquer tela, o "voltar ao topo" na ponta.
  */
 export function FloatingActions() {
   const pathname = usePathname()
   const scrolled = useScrolled()
   if (!hasFloatingBar(pathname)) return null
+  const isHome = pathname === "/"
 
   return (
     <div
@@ -28,18 +29,20 @@ export function FloatingActions() {
       className="pointer-events-none fixed inset-x-0 z-30 flex items-center justify-end gap-3 px-4 sm:px-6"
       style={{ bottom: "calc(max(1rem, env(safe-area-inset-bottom)) + var(--cookie-offset, 0px))" }}
     >
-      <Link
-        href="/criar"
-        data-testid="mobile-create"
-        inert={!scrolled}
-        className={cn(
-          "inline-flex h-14 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#25D366] text-base font-semibold text-[#111B21] shadow-[0_12px_28px_-10px_rgba(16,57,40,0.6)] sm:hidden",
-          reveal(scrolled),
-        )}
-      >
-        Criar figurinha
-        <AnimatedIcon icon={AudioLinesIcon} />
-      </Link>
+      {isHome ? (
+        <Link
+          href="/criar"
+          data-testid="mobile-create"
+          inert={!scrolled}
+          className={cn(
+            "inline-flex h-14 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#25D366] text-base font-semibold text-[#111B21] shadow-[0_12px_28px_-10px_rgba(16,57,40,0.6)] sm:hidden",
+            reveal(scrolled),
+          )}
+        >
+          Criar figurinha
+          <AnimatedIcon icon={AudioLinesIcon} />
+        </Link>
+      ) : null}
       <button
         type="button"
         data-testid="back-to-top"

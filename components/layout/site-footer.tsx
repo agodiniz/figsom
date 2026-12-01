@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { Logo } from "@/components/brand/logo"
 import { CookiePreferencesButton } from "@/components/consent/cookie-consent"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { DollarSignIcon } from "@/components/icons/custom"
 import { Button } from "@/components/ui/button"
 
 export function SiteFooter() {
@@ -23,7 +25,10 @@ export function SiteFooter() {
             asChild
             className="h-12 w-full bg-[#25D366] px-5 text-[#111B21] hover:bg-[#1ebe5d] sm:h-11 sm:w-auto sm:self-start"
           >
-            <Link href="/creditos">Comprar figurinhas com som</Link>
+            <Link href="/creditos">
+              <AnimatedIcon icon={DollarSignIcon} size={18} />
+              Comprar créditos
+            </Link>
           </Button>
         </div>
         <nav className="flex flex-col gap-2 border-t border-white/15 pt-5 sm:flex-row sm:flex-wrap sm:gap-x-6">

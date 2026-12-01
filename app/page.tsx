@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import { GallerySection, type GallerySearchParams } from "@/components/gallery/gallery-section"
 import { GallerySkeleton } from "@/components/gallery/gallery-state"
 import { Hero } from "@/components/home/hero"
+import { CreditsSection } from "@/components/home/credits-section"
 import { HowItWorks } from "@/components/home/how-it-works"
 
 export default function Home({ searchParams }: { searchParams: GallerySearchParams }) {
@@ -18,6 +19,7 @@ export default function Home({ searchParams }: { searchParams: GallerySearchPara
         </Suspense>
       </section>
       <HowItWorks />
+      <CreditsSection />
     </div>
   )
 }

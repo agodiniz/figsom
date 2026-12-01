@@ -35,7 +35,7 @@ export function CreatePackForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex w-full gap-2 sm:max-w-md">
+    <form onSubmit={onSubmit} className="flex w-full gap-2">
       <Input
         name="name"
         required

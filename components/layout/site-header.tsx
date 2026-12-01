@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { AccountButton } from "@/components/auth/account-button"
+import { CreditBadge } from "@/components/credits/credit-badge"
 import { Logo, Wordmark } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
@@ -21,6 +22,7 @@ export function SiteHeader() {
           <Wordmark className="truncate text-base sm:text-lg" />
         </Link>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <CreditBadge />
           <AccountButton />
           {creating ? (
             <Button asChild variant="outline" className="h-11 px-4">

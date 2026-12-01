@@ -149,3 +149,71 @@ export const InfoIcon = createAnimatedIcon("InfoIcon", (controls) => (
     </motion.g>
   </>
 ))
+
+/** Cifrão que se redesenha: marca tudo que é crédito. */
+export const DollarSignIcon = createAnimatedIcon("DollarSignIcon", (controls) => (
+  <>
+    <path d="M12 2v20" />
+    <motion.path
+      animate={controls}
+      variants={{
+        normal: { pathLength: 1, opacity: 1 },
+        animate: { pathLength: [0, 1], opacity: [0, 1], transition: { duration: 0.5, ease: "easeInOut" } },
+      }}
+      d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
+    />
+  </>
+))
+
+/** Carteira com a aba que abre. */
+export const WalletIcon = createAnimatedIcon("WalletIcon", (controls) => (
+  <>
+    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4" />
+    <motion.path
+      animate={controls}
+      variants={{
+        normal: { x: 0 },
+        animate: { x: [0, 2, 0], transition: { duration: 0.45, ease: "easeInOut" } },
+      }}
+      d="M21 12h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+    />
+  </>
+))
+
+/** Raio que pisca: o Pix cai na hora. */
+export const ZapIcon = createAnimatedIcon("ZapIcon", (controls) => (
+  <motion.path
+    animate={controls}
+    variants={{
+      normal: { opacity: 1, scale: 1 },
+      animate: { opacity: [1, 0.3, 1, 0.3, 1], scale: [1, 1.08, 1], transition: { duration: 0.6 } },
+    }}
+    style={origin(12, 12)}
+    d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"
+  />
+))
+
+/** Infinito que se redesenha: créditos que não vencem. */
+export const InfinityIcon = createAnimatedIcon("InfinityIcon", (controls) => (
+  <motion.path
+    animate={controls}
+    variants={{
+      normal: { pathLength: 1 },
+      animate: { pathLength: [0, 1], transition: { duration: 0.7, ease: "easeInOut" } },
+    }}
+    d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8"
+  />
+))
+
+/** Calendário com o X: nada de cobrança todo mês. */
+export const CalendarXIcon = createAnimatedIcon("CalendarXIcon", (controls) => (
+  <>
+    <path d="M8 2v4" />
+    <path d="M16 2v4" />
+    <rect width="18" height="18" x="3" y="4" rx="2" />
+    <path d="M3 10h18" />
+    <motion.path animate={controls} variants={stroke(0)} d="m14 14-4 4" />
+    <motion.path animate={controls} variants={stroke(0.12)} d="m10 14 4 4" />
+  </>
+))

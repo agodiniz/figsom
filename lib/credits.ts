@@ -53,6 +53,19 @@ export async function expireOrder(orderId: string) {
   await db()`UPDATE credit_orders SET status = 'EXPIRED' WHERE id = ${orderId} AND status = 'PENDING'`
 }
 
+/**
+ * A pessoa fechou o Pix sem pagar. A AbacatePay não cancela cobrança Pix, então o pedido só sai de pendente
+ * aqui. Se o banco ainda pagar esse código, markPaid aceita EXPIRED e os créditos entram do mesmo jeito.
+ */
+export async function cancelOrder(userId: string, orderId: string) {
+  const rows = await db()`
+    UPDATE credit_orders SET status = 'EXPIRED'
+    WHERE id = ${orderId} AND "userId" = ${userId} AND status = 'PENDING'
+    RETURNING id
+  `
+  return rows.length > 0
+}
+
 export async function getOrder(userId: string, orderId: string): Promise<CreditOrder | null> {
   const rows = await db()`
     SELECT id, "userId", "packageId", credits, "amountCents", status, "pixId"
