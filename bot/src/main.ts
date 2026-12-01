@@ -11,8 +11,8 @@
  */
 import { mkdir } from 'node:fs/promises';
 import makeWASocket, {
-  Browsers, DEFAULT_CONNECTION_CONFIG, DisconnectReason, fetchLatestWaWebVersion, normalizeMessageContent,
-  useMultiFileAuthState,
+  Browsers, DEFAULT_CONNECTION_CONFIG, DisconnectReason, fetchLatestWaWebVersion, getBinaryNodeChild, isJidBroadcast,
+  isJidGroup, isJidNewsletter, normalizeMessageContent, useMultiFileAuthState,
   type WAMessage, type WASocket, type proto,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
@@ -199,6 +199,35 @@ async function onMessage(message: WAMessage): Promise<void> {
     await socket.sendMessage(jid, { react: { text: '⏳', key: message.key } }).catch(() => undefined);
 }
 
+/**
+ * Ao conectar, o WhatsApp entrega o que ficou pendente em lotes, e só manda o próximo lote quando
+ * o aparelho pede. O Baileys pede um lote de 100 e para: num número com muita conversa, a fila não
+ * acaba e as mensagens novas ficam presas atrás dela. Aqui o bot continua pedindo até a fila zerar.
+ */
+function catchUpOffline(current: WASocket): void {
+  let timer: NodeJS.Timeout | undefined;
+  let requests = 0;
+  const stop = () => {
+    clearInterval(timer);
+    timer = undefined;
+  };
+  current.ws.on('CB:ib,,offline_preview', () => {
+    stop();
+    requests = 0;
+    timer = setInterval(() => {
+      if (socket !== current || ++requests > 200) return stop();
+      current
+        .sendNode({ tag: 'ib', attrs: {}, content: [{ tag: 'offline_batch', attrs: { count: '100' } }] })
+        .catch(stop);
+    }, 2_000);
+  });
+  current.ws.on('CB:ib,,offline', (node: Parameters<typeof getBinaryNodeChild>[0]) => {
+    stop();
+    const count = getBinaryNodeChild(node, 'offline')?.attrs.count;
+    log(`Pendências em dia${count ? ` (${count} mensagens e avisos)` : ''}. Pronto para pedidos.`);
+  });
+}
+
 async function connect(): Promise<void> {
   await mkdir(AUTH_DIR, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
@@ -213,8 +242,11 @@ async function connect(): Promise<void> {
     logger,
     markOnlineOnConnect: false,
     syncFullHistory: false,
+    // Grupos, status e canais nem são decifrados: o bot só atende conversa individual.
+    shouldIgnoreJid: (jid) => !!(isJidGroup(jid) || isJidBroadcast(jid) || isJidNewsletter(jid)),
   });
   socket = current;
+  catchUpOffline(current);
   current.ev.on('creds.update', () => {
     saveCreds().catch((error) => logError('Não consegui salvar a sessão:', errorText(error)));
   });
@@ -255,7 +287,8 @@ async function connect(): Promise<void> {
   current.ev.on('messages.upsert', ({ messages, type }) => {
     for (const message of messages) {
       if (DEBUG) logArrival(type, message);
-      if (type !== 'notify') continue;
+      // "append" é o que ficou pendente enquanto o bot estava fora; o limite de idade descarta o antigo.
+      if (type !== 'notify' && type !== 'append') continue;
       onMessage(message).catch((error) => logError('Erro ao ler mensagem:', errorText(error)));
     }
   });
