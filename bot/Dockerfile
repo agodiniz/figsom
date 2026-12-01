@@ -9,9 +9,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src ./src
+COPY --chmod=755 entrypoint.sh ./
 
 ENV NODE_ENV=production
 ENV AUTH_DIR=/data/sessao
 VOLUME ["/data"]
-USER node
-CMD ["node", "--import", "tsx", "src/main.ts"]
+# Começa como root só para acertar a pasta da sessão; o entrypoint troca para o usuário node.
+CMD ["./entrypoint.sh"]
