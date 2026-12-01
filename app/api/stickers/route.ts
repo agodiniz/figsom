@@ -28,6 +28,7 @@ export async function GET(request: Request) {
   const gallery = await listStickers({
     search: normalizeSearch(params.get("q")),
     category: isCategory(category) ? category : null,
+    cursor: params.get("cursor"),
   })
   return NextResponse.json(gallery)
 }

@@ -6,12 +6,13 @@ import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { isPublicBlobUrl } from "@/lib/media-url"
 import { isJpeg, isMp4 } from "@/lib/mp4"
+import { parseRange } from "@/lib/http-range"
 
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024
 
 export async function GET(request: Request) {
   await io()
-  const limit = rateLimit(clientKey(request, "media"), 300, 60 * 1000)
+  const limit = rateLimit(clientKey(request, "media"), 900, 60 * 1000)
   if (!limit.ok) {
     return new NextResponse("Muitos pedidos.", {
       status: 429,
@@ -65,13 +66,39 @@ export async function GET(request: Request) {
       : isWhatsapp && row.whatsappUrl !== row.videoUrl
         ? `figurinha-com-audio-${row.id}-whatsapp.mp4`
         : `figurinha-com-audio-${row.id}.mp4`
+    const headers: Record<string, string> = {
+      "Content-Type": isVideo ? "video/mp4" : "image/jpeg",
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
+      "Cache-Control": "public, max-age=86400",
+      "Accept-Ranges": "bytes",
+      "X-Content-Type-Options": "nosniff",
+    }
+
+    // O Safari do iPhone só toca vídeo se o servidor responder pedaços (206). Sem isso o <video>
+    // dá erro assim que começa a carregar.
+    const range = request.headers.get("range")
+    if (range) {
+      const slice = parseRange(range, bytes.byteLength)
+      if (!slice) {
+        return new NextResponse(null, {
+          status: 416,
+          headers: { "Content-Range": `bytes */${bytes.byteLength}`, "Accept-Ranges": "bytes" },
+        })
+      }
+      const [start, end] = slice
+      return new NextResponse(Buffer.from(bytes.subarray(start, end + 1)), {
+        status: 206,
+        headers: {
+          ...headers,
+          "Cache-Control": "private, max-age=86400",
+          "Content-Range": `bytes ${start}-${end}/${bytes.byteLength}`,
+          "Content-Length": String(end - start + 1),
+        },
+      })
+    }
+
     return new NextResponse(Buffer.from(bytes), {
-      headers: {
-        "Content-Type": isVideo ? "video/mp4" : "image/jpeg",
-        "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
-        "Cache-Control": "public, max-age=86400",
-        "X-Content-Type-Options": "nosniff",
-      },
+      headers: { ...headers, "Content-Length": String(bytes.byteLength) },
     })
   } catch (error) {
     unstable_rethrow(error)

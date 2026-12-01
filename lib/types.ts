@@ -12,10 +12,14 @@ export type Sticker = {
 export type GalleryFilters = {
   search: string | null
   category: string | null
+  /** Cursor opaco devolvido em `nextCursor` da página anterior. */
+  cursor?: string | null
 }
 
 export type GalleryResult = {
   stickers: Sticker[]
   databaseConfigured: boolean
   error: string | null
+  /** Cursor para a próxima página; null quando acabou. */
+  nextCursor: string | null
 }

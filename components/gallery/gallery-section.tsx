@@ -63,7 +63,13 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
           action
         />
       ) : (
-        <GalleryGrid stickers={result.stickers} />
+        <GalleryGrid
+          key={`${search ?? ""}|${category ?? ""}|${result.stickers[0]?.id ?? ""}`}
+          stickers={result.stickers}
+          nextCursor={result.nextCursor}
+          search={search}
+          category={category}
+        />
       )}
     </>
   )

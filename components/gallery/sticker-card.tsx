@@ -26,6 +26,7 @@ export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAct
   const videoRef = useRef<HTMLVideoElement>(null)
   const [sound, setSound] = useState(false)
   const [broken, setBroken] = useState(false)
+  const [posterBroken, setPosterBroken] = useState(false)
   const source = mediaPath(sticker.videoUrl)
   const poster = mediaPath(sticker.thumbnailUrl)
   const title = sticker.title || "Figurinha"
@@ -109,10 +110,14 @@ export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAct
       className="group overflow-hidden rounded-[1.5rem] bg-white shadow-[0_10px_30px_-22px_rgba(17,27,33,0.6)] ring-1 ring-[#111B21]/8"
     >
       <div className="relative aspect-square overflow-hidden bg-[#111B21]">
-        {broken ? (
+        {broken && posterBroken ? (
           <div className="grid h-full place-items-center bg-[#E6FFDA]">
             <Logo className="size-14" />
           </div>
+        ) : broken ? (
+          // O vídeo não abriu neste aparelho: fica a capa, que já estava na tela.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={poster} alt="" className="h-full w-full object-cover" onError={() => setPosterBroken(true)} />
         ) : (
           <video
             ref={videoRef}

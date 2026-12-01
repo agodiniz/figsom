@@ -304,3 +304,24 @@ test("email field completes common providers after the @", async () => {
   assert.deepEqual(emailSuggestions("maria@empresa.com"), [])
   assert.deepEqual(emailSuggestions("@gmail"), [])
 })
+
+test("parseRange lê intervalos de bytes para o Safari tocar vídeo", async () => {
+  const { parseRange } = await import("../lib/http-range")
+  assert.deepEqual(parseRange("bytes=0-1", 100), [0, 1])
+  assert.deepEqual(parseRange("bytes=10-", 100), [10, 99])
+  assert.deepEqual(parseRange("bytes=-10", 100), [90, 99])
+  assert.deepEqual(parseRange("bytes=50-500", 100), [50, 99])
+  assert.equal(parseRange("bytes=100-", 100), null)
+  assert.equal(parseRange("bytes=5-2", 100), null)
+  assert.equal(parseRange("bytes=0-1,5-6", 100), null)
+  assert.equal(parseRange("items=0-1", 100), null)
+})
+
+test("cursor da galeria volta igual e recusa lixo", async () => {
+  const { encodeCursor, decodeCursor } = await import("../lib/stickers")
+  const cursor = encodeCursor("2026-12-01 10:52:35.123456+00", "abc")
+  assert.deepEqual(decodeCursor(cursor), { at: "2026-12-01 10:52:35.123456+00", id: "abc" })
+  assert.equal(decodeCursor("lixo"), null)
+  assert.equal(decodeCursor(null), null)
+  assert.equal(decodeCursor(Buffer.from(JSON.stringify(["ontem", "x"])).toString("base64url")), null)
+})
