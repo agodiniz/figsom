@@ -324,13 +324,31 @@ function catchUpOffline(current: WASocket): void {
   });
 }
 
+function parseWaVersion(value: string | undefined): [number, number, number] | undefined {
+  const parts = value?.trim().split('.').map(Number);
+  return parts?.length === 3 && parts.every((n) => Number.isInteger(n) && n >= 0)
+    ? (parts as [number, number, number])
+    : undefined;
+}
+
 async function connect(): Promise<void> {
   await mkdir(AUTH_DIR, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   // A versão fixa do Baileys envelhece e o WhatsApp recusa a vinculação ("verifique sua conexão").
-  const latest = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
-  const version = latest?.version ?? DEFAULT_CONNECTION_CONFIG.version;
-  log(`WhatsApp Web ${version.join('.')}${latest && !latest.error ? '' : ' (versão padrão do Baileys)'}`);
+  // WA_VERSION fixa a versão quando o servidor não consegue buscá-la (ex.: 2.3000.1056722174).
+  const pinned = parseWaVersion(process.env.WA_VERSION);
+  const latest = pinned
+    ? undefined
+    : await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(10_000) }).catch((error: unknown) => ({
+        version: undefined,
+        error,
+      }));
+  const version = pinned ?? (latest && !latest.error ? latest.version : undefined) ?? DEFAULT_CONNECTION_CONFIG.version;
+  if (latest?.error) {
+    const reason = latest.error instanceof Error ? latest.error.message : JSON.stringify(latest.error);
+    logError(`Não deu para buscar a versão do WhatsApp Web (${reason}). Defina WA_VERSION se a conexão cair com 405.`);
+  }
+  log(`WhatsApp Web ${version.join('.')}${pinned ? ' (WA_VERSION)' : latest?.error ? ' (versão padrão do Baileys)' : ''}`);
   const current = makeWASocket({
     auth: state,
     version,
