@@ -15,7 +15,6 @@ import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { needsSeparateWhatsappFile, WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
-import { SaveToPack } from "@/components/packs/save-to-pack"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { CoffeeNudge } from "@/components/donate/coffee-nudge"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
@@ -599,15 +598,6 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
       >
         <CircleCheck className="size-5 shrink-0 text-[#008069]" aria-hidden="true" />
         <p className="flex-1 text-sm font-semibold">Publicada. Já está na galeria.</p>
-        <SaveToPack
-          stickerId={state.id}
-          title="Sua figurinha"
-          trigger={
-            <button type="button" className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
-              Salvar no pacote
-            </button>
-          }
-        />
         <Link href={`/#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
           Ver
         </Link>
