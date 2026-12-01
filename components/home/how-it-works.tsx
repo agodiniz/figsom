@@ -5,6 +5,7 @@ import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { ScissorsIcon } from "@/components/icons/custom"
 import { Link2Icon } from "@/components/icons/link-2"
 import { SendIcon } from "@/components/icons/send"
+import { freeStickersLabel } from "@/lib/free-quota"
 
 type Step = {
   icon: IconComponent
@@ -20,7 +21,7 @@ const STEPS: Step[] = [
   {
     icon: Link2Icon,
     title: ["Escolha o vídeo", "ou cole um link"],
-    text: "Vale vídeo do celular ou link do TikTok, Instagram e YouTube. O original não fica salvo.",
+    text: "Vale vídeo do celular ou link do TikTok, Instagram e YouTube. O original não fica salvo. Também dá para mandar o link direto para o nosso número.",
     href: "/criar",
     cta: "Começar agora",
     ctaIcon: ChevronRightIcon,
@@ -28,15 +29,15 @@ const STEPS: Step[] = [
   {
     icon: ScissorsIcon,
     title: ["Corte o melhor", "pedaço"],
-    text: "Ajuste o enquadramento quadrado e escolha até 8 segundos. Tudo roda no seu aparelho.",
+    text: "Ajuste o enquadramento quadrado e escolha o trecho. No WhatsApp, a figurinha toca até 5 segundos. O corte roda no seu aparelho.",
     href: "/criar",
     cta: "Abrir o editor",
     ctaIcon: ChevronRightIcon,
   },
   {
     icon: SendIcon,
-    title: ["Mande no WhatsApp", "com o som original"],
-    text: "Baixe a figurinha ou receba pelo nosso número e salve nas suas figurinhas.",
+    title: ["Receba no WhatsApp", "com o som original"],
+    text: `Nosso número te manda a figurinha pronta para salvar. São ${freeStickersLabel()} por dia; depois, 1 crédito cada.`,
     href: "/#galeria-titulo",
     cta: "Ver exemplos",
     ctaIcon: ClapIcon,

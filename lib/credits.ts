@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db"
 import type { CreditPackage } from "@/lib/credit-packages"
+import { FREE_PER_DAY } from "@/lib/free-quota"
 
 /**
  * Pedidos de créditos e saldo. Creditar e estornar são idempotentes: o pedido só muda de estado uma vez
@@ -114,8 +115,6 @@ export async function creditBalance(userId: string) {
   return Number(rows[0]?.balance ?? 0)
 }
 
-/** Figurinhas com som grátis por dia em cada WhatsApp. Precisa ser o mesmo FREE_PER_DAY do bot. */
-export const FREE_PER_DAY = Math.max(0, Number(process.env.FREE_PER_DAY ?? 3))
 
 /**
  * Grátis de hoje (fuso de Brasília) já usadas pelo WhatsApp da conta. O bot só registra as grátis

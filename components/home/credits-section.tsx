@@ -5,6 +5,7 @@ import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { CREDIT_PACKAGES, pricePerCredit } from "@/lib/credit-packages"
 import { formatBRL } from "@/lib/format"
+import { freeStickersLabel } from "@/lib/free-quota"
 
 /** Apresenta os créditos na home: o que são, quanto custam e o que vem grátis. */
 export function CreditsSection() {
@@ -25,7 +26,7 @@ export function CreditsSection() {
             direto no seu WhatsApp
           </h2>
           <p className="mt-4 max-w-lg leading-relaxed text-white/75">
-            Pelo nosso número no WhatsApp, as primeiras figurinhas do dia são por nossa conta; depois, cada figurinha com som usa 1 crédito. Compre no Pix, sem assinatura.
+            Todo dia, cada WhatsApp recebe {freeStickersLabel()} com som pelo nosso número. Depois, cada figurinha usa 1 crédito da sua conta. Compre no Pix, sem assinatura.
           </p>
           <Link
             href="/creditos"

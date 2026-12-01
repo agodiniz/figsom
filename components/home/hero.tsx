@@ -5,6 +5,7 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { ClapIcon } from "@/components/icons/clap"
 import { Button } from "@/components/ui/button"
+import { freeStickersLabel } from "@/lib/free-quota"
 
 export function Hero() {
   return (
@@ -12,7 +13,7 @@ export function Hero() {
       <div>
         <p className="inline-flex items-center gap-2 rounded-full bg-[#E6FFDA] px-3 py-1 text-sm font-semibold text-[#103928]">
           <span className="size-2 rounded-full bg-[#25D366]" aria-hidden="true" />
-          Sem conta, direto do celular
+          {freeStickersLabel()} por dia no WhatsApp
         </p>
         <h1 className="mt-5 max-w-2xl text-[2.6rem] leading-[1.05] font-bold tracking-tight text-balance text-[#111B21] sm:text-6xl">
           Seu vídeo vira
@@ -20,7 +21,7 @@ export function Hero() {
           <span className="text-[#008069]">figurinha com áudio</span>
         </h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-[#111B21]/75">
-          Sobe um Reels, um TikTok ou um meme, corta em até 8 segundos e manda no WhatsApp com o som original.
+          Cole o link de um TikTok, Reels ou YouTube, ou envie um vídeo do celular. Escolha o trecho e a figurinha chega com o som original no seu WhatsApp.
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button asChild className="h-12 w-full px-6 text-base sm:w-auto">

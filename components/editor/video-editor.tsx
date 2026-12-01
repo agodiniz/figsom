@@ -487,7 +487,7 @@ function Editor() {
         />
         {needsSeparateWhatsappFile(end - start) ? (
           <p data-testid="whatsapp-hint" className="rounded-2xl bg-[#E6FFDA] px-3 py-2 text-sm leading-relaxed text-[#111B21]">
-            No WhatsApp, figurinha com som guarda no máximo 5 segundos. A versão para baixar corta nos primeiros
+            No WhatsApp, figurinha com som toca no máximo 5 segundos. A que chega pelo nosso número usa os primeiros
             5s, vídeo e som juntos. Na galeria, o trecho inteiro continua.
           </p>
         ) : null}
@@ -540,8 +540,8 @@ function Editor() {
           ) : null}
         </fieldset>
         <p className="text-sm leading-relaxed text-[#111B21]/70">
-          O corte acontece neste aparelho. O vídeo original não vai para o servidor. A galeria toca o trecho
-          inteiro, até 8 segundos. Baixar para WhatsApp entrega no máximo 5 segundos.
+          O corte acontece neste aparelho e o vídeo original não fica salvo. Ao exportar, a figurinha entra na galeria
+          pública, com o trecho inteiro (até 8 segundos). No WhatsApp, ela chega com no máximo 5 segundos.
         </p>
         <div className="hidden lg:block">
           <Button

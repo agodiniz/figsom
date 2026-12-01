@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     default: BRAND_NAME,
     template: "%s",
   },
-  description: "Seu vídeo vira figurinha com áudio para mandar no WhatsApp.",
+  description: "Vídeo do celular ou link do TikTok, Instagram e YouTube vira figurinha com som, entregue no seu WhatsApp.",
   applicationName: BRAND_NAME,
   openGraph: { siteName: BRAND_NAME, locale: "pt_BR", type: "website" },
 }
