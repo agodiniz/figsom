@@ -4,6 +4,7 @@
  * O site abre wa.me/<número>?text=… FIG-<id>. Quando a mensagem chega, o bot busca a
  * figurinha publicada, converte para WebP animado + Ogg/Opus e responde com a figurinha
  * com som. Também aceita um link de TikTok, Instagram ou YouTube, com início opcional.
+ * Qualquer outra mensagem fica sem resposta, para o bot poder rodar num número de uso pessoal.
  * Não grava números de telefone nem conteúdo de conversas.
  *
  * Cliente não oficial (Baileys). O número pode ser bloqueado pelo WhatsApp.
@@ -19,7 +20,7 @@ import QRCode from 'qrcode';
 import { convertSticker, MAX_SECONDS, type ConvertedSticker } from './convert.ts';
 import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
-  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, HELP_TEXT, JobQueue, LIMIT_TEXT, LruCache, NOT_FOUND_TEXT,
+  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, NOT_FOUND_TEXT,
   parseLinkRequest, parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT, type LinkRequest,
 } from './request.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
@@ -48,7 +49,8 @@ if (!DATABASE_URL) {
 const findSticker = createStickerLookup(DATABASE_URL);
 const queue = new JobQueue(MAX_PENDING);
 const stickerLimiter = new SenderLimiter(MAX_PER_SENDER, 10 * 60_000);
-const helpLimiter = new SenderLimiter(1, 60 * 60_000);
+/** Aviso de limite: no máximo um por número a cada hora. */
+const limitNotice = new SenderLimiter(1, 60 * 60_000);
 const cache = new LruCache<ConvertedSticker>(40);
 
 let socket: WASocket;
@@ -185,12 +187,10 @@ async function onMessage(message: WAMessage): Promise<void> {
     return;
   }
   const prepare = id ? fromSite(id) : linkRequest ? fromLink(linkRequest) : undefined;
-  if (!prepare) {
-    if (helpLimiter.take(jid)) await say(jid, HELP_TEXT(SITE_URL));
-    return;
-  }
+  // Sem código FIG- nem link de vídeo: conversa comum, o bot fica quieto.
+  if (!prepare) return;
   if (!stickerLimiter.take(jid)) {
-    if (helpLimiter.take(`limite|${jid}`)) await say(jid, LIMIT_TEXT);
+    if (limitNotice.take(jid)) await say(jid, LIMIT_TEXT);
     return;
   }
   const result = queue.add(jid, () => deliver(jid, prepare));

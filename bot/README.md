@@ -65,6 +65,8 @@ conecte uma vez localmente e copie a pasta `sessao` para o volume.
 ## Regras
 
 - Só conversas individuais. Grupos, status e canais são ignorados.
+- Só responde a pedidos: mensagem com código `FIG-<id>` ou link de TikTok, Instagram ou YouTube. Conversa comum fica
+  sem resposta, então o bot não incomoda contatos se rodar num número de uso pessoal.
 - Só responde a quem escreveu primeiro. Mensagens com mais de 2 minutos (ao reconectar) são ignoradas.
 - Até `MAX_PER_SENDER` figurinhas por chat a cada 10 minutos (padrão 6), uma por vez por chat, e no máximo
   `MAX_PENDING` pedidos na fila (padrão 20).
