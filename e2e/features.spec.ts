@@ -66,15 +66,14 @@ test("link de vídeo abre no mesmo editor de corte e enquadramento", async ({ pa
   await page.goto("/criar")
   await page.getByRole("button", { name: "Só o essencial" }).click()
 
-  // Texto digitado antes da hidratação não chega ao estado do React, e repetir o mesmo valor não dispara
-  // onChange. Limpa e digita de novo até o botão reagir.
+  // Link de outro site: Enter avisa que não é vídeo aceito. Texto digitado antes da hidratação não chega
+  // ao estado do React, e repetir o mesmo valor não dispara onChange; por isso limpa e tenta de novo.
   await expect(async () => {
     await page.getByTestId("link-input").fill("")
     await page.getByTestId("link-input").fill("https://exemplo.com/video.mp4")
-    await expect(page.getByTestId("link-submit")).toBeEnabled({ timeout: 1_000 })
+    await page.getByTestId("link-input").press("Enter")
+    await expect(page.getByText("Esse não parece um link de vídeo")).toBeVisible({ timeout: 1_000 })
   }).toPass()
-  await page.getByTestId("link-submit").click()
-  await expect(page.getByText("Cole um link de vídeo do TikTok, Instagram ou YouTube.")).toBeVisible()
 
   await page.getByTestId("link-input").fill("youtube.com/shorts/dQw4w9WgXcQ")
   await expect(page.getByText("Link do YouTube ✓")).toBeVisible()
@@ -84,8 +83,8 @@ test("link de vídeo abre no mesmo editor de corte e enquadramento", async ({ pa
   await expect(page.getByTestId("category-picker")).toBeVisible()
 })
 
-test("botão Colar lê a área de transferência", async ({ page, context, browserName }) => {
-  test.skip(browserName !== "chromium", "só o Chromium deixa o teste liberar a área de transferência")
+test("botão Colar lê a área de transferência", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "só o Chromium deixa o teste liberar a área de transferência")
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   const video = readFileSync(SAMPLE)
   await page.route("**/api/link-video", (route) => route.fulfill({ body: video, contentType: "video/mp4" }))
@@ -93,5 +92,25 @@ test("botão Colar lê a área de transferência", async ({ page, context, brows
   await page.getByRole("button", { name: "Só o essencial" }).click()
   await page.evaluate(() => navigator.clipboard.writeText("https://vm.tiktok.com/ZMabc123/"))
   await page.getByTestId("link-paste").click()
+  await expect(page.getByTestId("crop-stage")).toBeVisible()
+})
+
+test("colar o link no campo já busca o vídeo; no Android o botão abre o teclado", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-chromium", "Android é o caso do teclado")
+  const video = readFileSync(SAMPLE)
+  await page.route("**/api/link-video", (route) => route.fulfill({ body: video, contentType: "video/mp4" }))
+  await page.goto("/criar")
+  await page.getByRole("button", { name: "Só o essencial" }).click()
+  const input = page.getByTestId("link-input")
+  await expect(async () => {
+    await page.getByTestId("link-paste").click()
+    await expect(input).toBeFocused({ timeout: 1_000 })
+  }).toPass()
+  await expect(page.getByText("Toque no link copiado que aparece no teclado")).toBeVisible()
+  await input.evaluate((node) => {
+    const data = new DataTransfer()
+    data.setData("text", "https://www.instagram.com/reel/abc123/")
+    node.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+  })
   await expect(page.getByTestId("crop-stage")).toBeVisible()
 })

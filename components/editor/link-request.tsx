@@ -1,33 +1,39 @@
 "use client"
 
-import { ClipboardPaste } from "lucide-react"
-import { useId, useRef, useState } from "react"
+import { ArrowRight, ClipboardPaste, LoaderCircle } from "lucide-react"
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { parseVideoLink, VIDEO_PLATFORM_NAME } from "@/lib/whatsapp-bot"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+
+const PLATFORMS = ["TikTok", "Instagram", "YouTube"] as const
 
 /**
- * Link de TikTok, Instagram ou YouTube. O servidor busca o vídeo (/api/link-video) e o editor
- * recebe o arquivo como se fosse um upload, com o mesmo corte e enquadramento.
+ * Entrada principal do editor: link de TikTok, Instagram ou YouTube. O servidor busca o vídeo
+ * (/api/link-video) e o editor recebe o arquivo como se fosse um upload.
+ *
+ * Colar é o gesto que mais trava. Por isso: colar um link válido já começa a busca, Ctrl+V em
+ * qualquer lugar da página funciona e, no Android, o botão Colar só abre o teclado no campo
+ * (o teclado mostra o link copiado; ler a área de transferência lá abre um pedido de permissão).
  */
 export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<void> | void; busy: boolean }) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [link, setLink] = useState("")
-  const [loading, setLoading] = useState<string | null>(null)
+  const [loading, setLoading] = useState<{ text: string; percent: number | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [keyboardHint, setKeyboardHint] = useState(false)
   const parsed = parseVideoLink(link)
   const disabled = busy || loading !== null
 
   async function load(raw: string) {
     const target = parseVideoLink(raw)
     if (!target) {
-      setError("Cole um link de vídeo do TikTok, Instagram ou YouTube.")
+      setError("Esse não parece um link de vídeo do TikTok, Instagram ou YouTube.")
       return
     }
     const name = VIDEO_PLATFORM_NAME[target.platform]
     setError(null)
-    setLoading(`Buscando o vídeo do ${name}…`)
+    setKeyboardHint(false)
+    setLoading({ text: `Buscando o vídeo do ${name}…`, percent: null })
     try {
       const response = await fetch("/api/link-video", {
         method: "POST",
@@ -40,7 +46,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
         return
       }
       const blob = await readWithProgress(response, (percent) =>
-        setLoading(`Baixando o vídeo do ${name}… ${percent}%`),
+        setLoading({ text: `Baixando o vídeo do ${name}…`, percent }),
       )
       setLoading(null)
       await onFile(new File([blob], `${target.platform}.mp4`, { type: "video/mp4" }))
@@ -52,21 +58,56 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
     }
   }
 
-  async function paste() {
+  /** Texto colado: se for link de vídeo, já busca. */
+  function takePasted(text: string) {
+    const value = text.trim()
+    if (!value) return false
+    setLink(value)
+    if (!parseVideoLink(value)) {
+      setError("Esse não parece um link de vídeo do TikTok, Instagram ou YouTube.")
+      return true
+    }
+    void load(value)
+    return true
+  }
+
+  async function onPasteButton() {
     setError(null)
+    if (/Android/i.test(navigator.userAgent) || !navigator.clipboard?.readText) {
+      openKeyboard()
+      return
+    }
     try {
-      const text = (await navigator.clipboard.readText()).trim()
-      if (!text) {
-        setError("A área de transferência está vazia. Copie o link do vídeo primeiro.")
-        return
+      const text = await navigator.clipboard.readText()
+      if (!takePasted(text)) {
+        setError("Nada copiado ainda. Copie o link do vídeo no app e volte aqui.")
       }
-      setLink(text)
-      await load(text)
     } catch {
-      setError("Não consegui ler a área de transferência. Toque no campo e cole o link.")
-      inputRef.current?.focus()
+      openKeyboard()
     }
   }
+
+  function openKeyboard() {
+    setKeyboardHint(true)
+    inputRef.current?.focus()
+  }
+
+  // Ctrl+V / Cmd+V em qualquer lugar da página, fora de outros campos.
+  const onDocumentPaste = useEffectEvent((event: ClipboardEvent) => {
+    if (disabled) return
+    const target = event.target as HTMLElement | null
+    if (target?.closest("input, textarea, [contenteditable='true']")) return
+    const text = event.clipboardData?.getData("text") ?? ""
+    if (parseVideoLink(text)) {
+      event.preventDefault()
+      takePasted(text)
+    }
+  })
+  useEffect(() => {
+    const listener = (event: ClipboardEvent) => onDocumentPaste(event)
+    document.addEventListener("paste", listener)
+    return () => document.removeEventListener("paste", listener)
+  }, [])
 
   return (
     <form
@@ -76,72 +117,114 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
       }}
       noValidate
       data-testid="link-request"
-      className="mt-4 grid gap-3 rounded-[1.75rem] border border-[#111B21]/10 bg-white px-6 py-6"
+      className="grid gap-4 rounded-[1.75rem] bg-white p-5 shadow-[0_24px_48px_-36px_rgba(17,27,33,0.5)] ring-1 ring-[#111B21]/8 sm:p-6"
     >
       <div>
-        <h2 className="text-lg font-semibold">Ou use um link</h2>
-        <p className="mt-1 text-sm text-[#111B21]/70">
-          Copie o link do vídeo no TikTok, Instagram ou YouTube e toque em <strong>Colar link</strong>. Depois é só
-          escolher o trecho e enquadrar.
-        </p>
+        <h2 className="text-xl font-bold tracking-tight">Cole o link do vídeo</h2>
+        <ol className="mt-2 grid gap-1 text-sm text-[#111B21]/70">
+          <li>
+            <span className="font-semibold text-[#111B21]">1.</span> No app, toque em <strong>Compartilhar</strong> ›{" "}
+            <strong>Copiar link</strong>
+          </li>
+          <li>
+            <span className="font-semibold text-[#111B21]">2.</span> Volte aqui e cole no campo abaixo
+          </li>
+        </ol>
       </div>
-      <button
-        type="button"
-        data-testid="link-paste"
-        onClick={() => void paste()}
-        disabled={disabled}
-        className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-semibold leading-tight text-[#111B21] disabled:opacity-60"
+
+      <label htmlFor={inputId} className="sr-only">
+        Link do vídeo
+      </label>
+      <div
+        className={`flex h-14 items-center gap-1 rounded-full border-2 bg-white pr-1.5 pl-5 transition-colors focus-within:border-[#25D366] ${
+          error ? "border-[#E5484D]/60" : parsed ? "border-[#25D366]" : "border-[#111B21]/15"
+        }`}
       >
-        {loading ?? (
-          <>
-            Colar link
-            <ClipboardPaste className="ml-1.5 size-4 shrink-0" aria-hidden="true" />
-          </>
-        )}
-      </button>
-      <div className="grid gap-1.5">
-        <Label htmlFor={inputId} className="text-[#111B21]/70">
-          Ou cole aqui
-        </Label>
-        <div className="flex gap-2">
-          <Input
-            ref={inputRef}
-            id={inputId}
-            data-testid="link-input"
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            placeholder="https://www.tiktok.com/@…/video/…"
-            value={link}
-            disabled={disabled}
-            onChange={(event) => {
-              setLink(event.target.value)
-              setError(null)
-            }}
-            className="h-11 bg-white"
-          />
+        <input
+          ref={inputRef}
+          id={inputId}
+          data-testid="link-input"
+          type="url"
+          inputMode="url"
+          enterKeyHint="go"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder="Toque aqui e cole o link"
+          value={link}
+          disabled={disabled}
+          onPaste={(event) => {
+            if (takePasted(event.clipboardData.getData("text"))) event.preventDefault()
+          }}
+          onChange={(event) => {
+            setLink(event.target.value)
+            setError(null)
+          }}
+          onBlur={() => setKeyboardHint(false)}
+          className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#111B21]/45 disabled:opacity-60"
+        />
+        {parsed && !loading ? (
           <button
             type="submit"
             data-testid="link-submit"
-            disabled={disabled || !link.trim()}
-            className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-[#111B21] bg-white px-4 text-sm font-semibold text-[#111B21] disabled:opacity-50"
+            disabled={disabled}
+            aria-label="Buscar o vídeo"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-[#25D366] text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
           >
-            Buscar
+            <ArrowRight className="size-5" aria-hidden="true" />
           </button>
-        </div>
-        {parsed && !loading ? (
-          <span className="text-xs text-[#008069]">Link do {VIDEO_PLATFORM_NAME[parsed.platform]} ✓</span>
-        ) : null}
+        ) : loading ? (
+          <span className="grid size-11 shrink-0 place-items-center text-[#008069]">
+            <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+          </span>
+        ) : (
+          <button
+            type="button"
+            data-testid="link-paste"
+            onClick={() => void onPasteButton()}
+            disabled={disabled}
+            className="inline-flex h-11 shrink-0 touch-manipulation items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d] disabled:opacity-60"
+          >
+            <ClipboardPaste className="size-4" aria-hidden="true" />
+            Colar
+          </button>
+        )}
       </div>
-      {error ? (
+
+      {loading ? (
+        <div className="grid gap-2" aria-live="polite">
+          <p className="text-sm font-semibold text-[#103928]">
+            {loading.text}
+            {loading.percent !== null ? ` ${loading.percent}%` : ""}
+          </p>
+          <div className="h-1.5 overflow-hidden rounded-full bg-[#111B21]/8">
+            <div
+              className={`h-full rounded-full bg-[#25D366] transition-[width] duration-300 ${loading.percent === null ? "animate-pulse" : ""}`}
+              style={{ width: `${Math.max(8, loading.percent ?? 30)}%` }}
+            />
+          </div>
+        </div>
+      ) : error ? (
         <p role="alert" className="text-sm font-medium text-[#9b1c1c]">
           {error}
         </p>
-      ) : (
-        <p className="text-xs text-[#111B21]/60">
-          Só vídeos públicos. Use apenas vídeos que você tenha direito de usar.
+      ) : keyboardHint ? (
+        <p className="text-sm font-medium text-[#103928]" aria-live="polite">
+          Toque no link copiado que aparece no teclado, ou segure no campo e escolha <strong>Colar</strong>.
         </p>
+      ) : parsed ? (
+        <p className="text-sm font-medium text-[#008069]">Link do {VIDEO_PLATFORM_NAME[parsed.platform]} ✓</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#111B21]/60">
+          Funciona com
+          {PLATFORMS.map((name) => (
+            <span key={name} className="rounded-full bg-[#F0EBE3] px-2.5 py-1 font-semibold text-[#111B21]/80">
+              {name}
+            </span>
+          ))}
+        </div>
       )}
+      <p className="text-xs text-[#111B21]/50">Só vídeos públicos. Use apenas vídeos que você tenha direito de usar.</p>
     </form>
   )
 }

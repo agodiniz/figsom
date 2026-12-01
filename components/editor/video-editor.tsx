@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { CircleAlert, CircleCheck, Download, LoaderCircle, RotateCcw } from "lucide-react"
+import { CircleAlert, CircleCheck, Download, LoaderCircle, RotateCcw, Upload } from "lucide-react"
 import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
 import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
@@ -12,6 +12,7 @@ import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { needsSeparateWhatsappFile, WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
+import { SaveToPack } from "@/components/packs/save-to-pack"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { CoffeeNudge } from "@/components/donate/coffee-nudge"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
@@ -334,7 +335,17 @@ function Editor() {
           if (file) void accept(file)
         }}
       >
-        <label className="relative block min-h-56 cursor-pointer rounded-[1.75rem] border-2 border-dashed border-[#008069]/40 bg-white px-6 py-10 text-center">
+        <LinkRequest onFile={accept} busy={reading} />
+        <div className="my-5 flex items-center gap-3 text-sm text-[#111B21]/50" aria-hidden="true">
+          <span className="h-px flex-1 bg-[#111B21]/10" />
+          ou
+          <span className="h-px flex-1 bg-[#111B21]/10" />
+        </div>
+        <label
+          className={`relative flex min-h-16 cursor-pointer items-center gap-3 rounded-[1.75rem] border-2 border-dashed px-5 py-4 transition-colors ${
+            over ? "border-[#25D366] bg-[#E6FFDA]" : "border-[#111B21]/15 bg-white/60 hover:border-[#008069]/40"
+          }`}
+        >
           <input
             ref={inputRef}
             data-testid="video-input"
@@ -346,14 +357,14 @@ function Editor() {
               if (file) void accept(file)
             }}
           />
-          <span className="pointer-events-none block text-lg font-semibold">
-            {reading ? "Lendo o vídeo…" : over ? "Pode soltar" : "Arraste o vídeo aqui"}
+          <span className="pointer-events-none grid size-11 shrink-0 place-items-center rounded-full bg-[#F0EBE3] text-[#103928]">
+            {reading ? <LoaderCircle className="size-5 animate-spin" /> : <Upload className="size-5" />}
           </span>
-          <span className="pointer-events-none mt-2 block text-sm text-[#111B21]/70">
-            ou toque para escolher. MP4, MOV ou WebM · até 100 MB.
-          </span>
-          <span className="pointer-events-none mt-4 block text-sm text-[#111B21]/60">
-            No iPhone, pega o vídeo em Fotos. MOV e HEVC a gente converte na hora.
+          <span className="pointer-events-none min-w-0">
+            <span className="block font-semibold">
+              {reading ? "Lendo o vídeo…" : over ? "Pode soltar" : "Enviar um vídeo do celular"}
+            </span>
+            <span className="block text-sm text-[#111B21]/60">MP4, MOV ou WebM, até 100 MB. Também dá para arrastar.</span>
           </span>
         </label>
         {error ? (
@@ -361,7 +372,6 @@ function Editor() {
             {error}
           </p>
         ) : null}
-        <LinkRequest onFile={accept} busy={reading} />
       </section>
     )
   }
@@ -586,6 +596,15 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
       >
         <CircleCheck className="size-5 shrink-0 text-[#008069]" aria-hidden="true" />
         <p className="flex-1 text-sm font-semibold">Publicada. Já está na galeria.</p>
+        <SaveToPack
+          stickerId={state.id}
+          title="Sua figurinha"
+          trigger={
+            <button type="button" className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
+              Salvar no pacote
+            </button>
+          }
+        />
         <Link href={`/#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
           Ver
         </Link>

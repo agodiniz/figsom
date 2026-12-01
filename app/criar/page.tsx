@@ -11,7 +11,7 @@ export default function CriarPage() {
     <div className="py-6">
       <h1 className="text-3xl font-semibold tracking-tight">Criar figurinha</h1>
       <p className="mt-2 max-w-xl text-[#111B21]/75">
-        Escolhe o trecho, enquadra o quadrado e exporta. Tudo acontece neste aparelho.
+        Cole o link de um vídeo do TikTok, Instagram ou YouTube, escolha o trecho e mande no WhatsApp.
       </p>
       <VideoEditor />
     </div>
