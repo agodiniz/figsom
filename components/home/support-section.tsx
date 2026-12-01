@@ -15,10 +15,10 @@ export function SupportSection() {
     <section className="mt-20 ml-[calc(50%-50vw)] w-screen bg-[#E6FFDA]" aria-labelledby="apoie-titulo">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:py-20 lg:grid-cols-[1.2fr_1fr] lg:items-center">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#103928]">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#103928]">
             <AnimatedIcon icon={CoffeeIcon} size={16} />
             Pague um café
-          </p>
+          </div>
           <h2 id="apoie-titulo" className="mt-5 text-4xl leading-[1.05] font-bold tracking-tight text-[#111B21] sm:text-5xl">
             Grátis pra você,
             <br />

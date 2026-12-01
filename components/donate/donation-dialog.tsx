@@ -299,10 +299,10 @@ function PixPreview({
       <p className="text-center text-xs leading-relaxed text-muted-foreground">
         Abra o app do banco, escolha Pix copia e cola e cole o código.
       </p>
-      <p className="flex items-center justify-center gap-1.5 text-center text-sm font-medium text-[#008069]">
+      <div className="flex items-center justify-center gap-1.5 text-center text-sm font-medium text-[#008069]">
         <AnimatedIcon icon={HeartIcon} size={16} autoplay />
         Valeu demais pelo apoio!
-      </p>
+      </div>
     </div>
   )
 }
