@@ -11,6 +11,7 @@
  * Cliente não oficial (Baileys). O número pode ser bloqueado pelo WhatsApp.
  */
 import { mkdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import makeWASocket, {
   Browsers, DisconnectReason, fetchLatestWaWebVersion, getBinaryNodeChild, isJidBroadcast,
   isJidGroup, isJidNewsletter, normalizeMessageContent, useMultiFileAuthState,
@@ -436,4 +437,11 @@ if (problems.length) {
   console.error('O bot não pode começar:\n- ' + problems.join('\n- '));
   process.exit(1);
 }
+// Web Service do Render exige uma porta aberta. A rota também serve para um monitor externo manter o serviço acordado.
+if (process.env.PORT) {
+  createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+  }).listen(Number(process.env.PORT), () => log(`Health check na porta ${process.env.PORT}.`));
+}
+
 await connect();
