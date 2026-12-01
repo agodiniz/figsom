@@ -30,10 +30,10 @@ test("export plan uses capture on iOS, HEVC and large frames", () => {
   assert.equal(sniffCodecBytes(new TextEncoder().encode("xxavc1yy")), "avc")
 })
 
-test("selections longer than 5s need a separate WhatsApp file", () => {
-  assert.equal(needsSeparateWhatsappFile(5), false)
-  assert.equal(needsSeparateWhatsappFile(5.01), true)
-  assert.equal(whatsappClipSeconds(8), 5)
+test("selections past 4.9s need a separate WhatsApp file", () => {
+  assert.equal(needsSeparateWhatsappFile(4.9), false)
+  assert.equal(needsSeparateWhatsappFile(5), true)
+  assert.equal(whatsappClipSeconds(8), 4.9)
   assert.equal(whatsappClipSeconds(3.2), 3.2)
 })
 

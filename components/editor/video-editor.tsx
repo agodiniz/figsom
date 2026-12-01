@@ -16,7 +16,7 @@ import { computeCrop } from "@/lib/crop"
 import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
 import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export-sticker"
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
-import { needsSeparateWhatsappFile, WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
+import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { SaveToPack } from "@/components/packs/save-to-pack"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
@@ -61,7 +61,7 @@ function Editor() {
   const [reading, setReading] = useState(false)
   const [over, setOver] = useState(false)
   const [start, setStart] = useState(0)
-  const [end, setEnd] = useState(WHATSAPP_STICKER_SECONDS)
+  const [end, setEnd] = useState(WHATSAPP_CLIP_SECONDS)
   const [current, setCurrent] = useState(0)
   const [zoom, setZoom] = useState(1)
   const [center, setCenter] = useState({ x: 0, y: 0 })
@@ -133,7 +133,7 @@ function Editor() {
         return next
       })
       setStart(0)
-      setEnd(Math.min(WHATSAPP_STICKER_SECONDS, next.duration))
+      setEnd(Math.min(WHATSAPP_CLIP_SECONDS, next.duration))
       setZoom(1)
       setCenter({ x: next.width / 2, y: next.height / 2 })
       setMuted(false)
@@ -224,7 +224,7 @@ function Editor() {
         setStatus("Cortando os primeiros 5 segundos para o WhatsApp…")
         setProgress(0.92)
         try {
-          whatsapp = await clipEncoded(full, WHATSAPP_STICKER_SECONDS)
+          whatsapp = await clipEncoded(full, WHATSAPP_CLIP_SECONDS)
         } catch (clipError) {
           console.error(clipError)
           whatsapp = null
