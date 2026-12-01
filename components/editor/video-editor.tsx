@@ -72,7 +72,7 @@ function Editor() {
   const categoryRef = useRef<HTMLFieldSetElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const doneRef = useRef<HTMLElement>(null)
-  const publishArgs = useRef<[Blob, Blob | null, Blob] | null>(null)
+  const publishArgs = useRef<[Blob, Blob | null] | null>(null)
   const [status, setStatus] = useState("")
   const [progress, setProgress] = useState(0)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
@@ -247,9 +247,8 @@ function Editor() {
         })
         return
       }
-      const thumb = await thumbnailFromBlob(full)
-      publishArgs.current = [full, whatsapp === full ? null : whatsapp, thumb]
-      void publishSticker(full, whatsapp === full ? null : whatsapp, thumb)
+      publishArgs.current = [full, whatsapp === full ? null : whatsapp]
+      void publishSticker(full, whatsapp === full ? null : whatsapp)
     } catch (exportError) {
       console.error(exportError)
       setPhase("edit")
@@ -261,7 +260,19 @@ function Editor() {
     }
   }
 
-  async function publishSticker(video: Blob, whatsapp: Blob | null, thumb: Blob) {
+  async function publishSticker(video: Blob, whatsapp: Blob | null) {
+    setPublish({ status: "publishing", progress: 0 })
+    let thumb: Blob
+    try {
+      thumb = await thumbnailFromBlob(video)
+    } catch (thumbError) {
+      console.error(thumbError)
+      setPublish({
+        status: "failed",
+        message: "Não consegui gerar a capa da figurinha. Toca em tentar de novo ou baixa o arquivo.",
+      })
+      return
+    }
     if (thumb.size > MAX_PUBLISH_THUMB_BYTES) {
       setPublish({
         status: "failed",
@@ -703,6 +714,10 @@ function PublishChip({ state }: { state: PublishState }) {
   )
 }
 
+/** Sem resposta nesse tempo, a publicação vira erro com "Tentar de novo" em vez de girar para sempre. */
+const UPLOAD_TIMEOUT_MS = 120_000
+const THUMB_TIMEOUT_MS = 10_000
+
 /** fetch não informa o andamento do envio; o XHR sim. */
 function uploadWithProgress(
   url: string,
@@ -726,6 +741,8 @@ function uploadWithProgress(
       resolve({ ok: request.status >= 200 && request.status < 300, status: request.status, data })
     }
     request.onerror = () => reject(new Error("network"))
+    request.ontimeout = () => reject(new Error("timeout"))
+    request.timeout = UPLOAD_TIMEOUT_MS
     request.send(body)
   })
 }
@@ -745,29 +762,59 @@ function parkVideo(video: HTMLVideoElement) {
   }
 }
 
+/**
+ * Capa da figurinha a partir do MP4 exportado. O Safari do iPhone às vezes não carrega um vídeo fora da
+ * tela até alguém dar play, então damos um play mudo e desistimos depois de THUMB_TIMEOUT_MS.
+ */
 async function thumbnailFromBlob(blob: Blob) {
   const url = URL.createObjectURL(blob)
   const video = document.createElement("video")
   video.muted = true
+  video.defaultMuted = true
   video.playsInline = true
+  video.setAttribute("playsinline", "")
+  video.setAttribute("muted", "")
   video.preload = "auto"
-  video.style.cssText = "position:fixed;width:8px;height:8px;left:-9999px"
+  video.style.cssText = "position:fixed;width:8px;height:8px;left:0;top:0;opacity:0;pointer-events:none"
   document.body.appendChild(video)
   video.src = url
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("thumb timeout")), THUMB_TIMEOUT_MS)
+  })
   try {
-    await new Promise<void>((resolve, reject) => {
-      video.onloadeddata = () => resolve()
-      video.onerror = () => reject(new Error("thumb"))
-    })
-    video.currentTime = Math.min(0.15, (video.duration || 0.2) / 2)
-    await new Promise<void>((resolve) => {
-      video.onseeked = () => resolve()
-    })
-    return await captureThumbnail(video, { x: 0, y: 0, size: Math.min(video.videoWidth, video.videoHeight) || 512 })
+    return await Promise.race([timeout, grabFrame(video)])
   } finally {
+    clearTimeout(timer)
+    video.pause()
     video.remove()
     URL.revokeObjectURL(url)
   }
+}
+
+async function grabFrame(video: HTMLVideoElement) {
+  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+    await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve()
+      video.onerror = () => reject(new Error("thumb"))
+      video.load()
+      void video.play().then(
+        () => video.pause(),
+        () => undefined,
+      )
+    })
+  }
+  video.pause()
+  const target = Math.min(0.15, (video.duration || 0.2) / 2)
+  if (Math.abs(video.currentTime - target) > 0.01) {
+    await new Promise<void>((resolve) => {
+      video.onseeked = () => resolve()
+      // Alguns navegadores não disparam seeked; o quadro atual serve de capa.
+      setTimeout(resolve, 1500)
+      video.currentTime = target
+    })
+  }
+  return captureThumbnail(video, { x: 0, y: 0, size: Math.min(video.videoWidth, video.videoHeight) || 512 })
 }
 
 function loadWarmup() {
