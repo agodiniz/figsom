@@ -10,8 +10,21 @@ function hint(balance: number | null) {
   return `Dá para ${balance} figurinhas com som pelo WhatsApp.`
 }
 
-/** Saldo de créditos. Com `buy`, leva para a compra; na própria página de compra, fica só o saldo. */
-export function CreditWallet({ balance, buy = false, className }: { balance: number | null; buy?: boolean; className?: string }) {
+/**
+ * Saldo de créditos. Com `buy`, leva para a compra; na própria página de compra, fica só o saldo.
+ * `statement` mostra o link do extrato (fora da própria página do extrato).
+ */
+export function CreditWallet({
+  balance,
+  buy = false,
+  statement = true,
+  className,
+}: {
+  balance: number | null
+  buy?: boolean
+  statement?: boolean
+  className?: string
+}) {
   const empty = balance !== null && balance <= 0
   return (
     <section
@@ -48,6 +61,14 @@ export function CreditWallet({ balance, buy = false, className }: { balance: num
       </div>
 
       <p className="mt-3 text-sm leading-relaxed text-white/70">{hint(balance)}</p>
+      {statement ? (
+        <Link
+          href="/creditos/extrato"
+          className="mt-3 inline-flex h-10 items-center rounded-full text-sm font-semibold text-[#25D366] underline-offset-4 outline-none hover:underline focus-visible:underline"
+        >
+          Ver extrato
+        </Link>
+      ) : null}
     </section>
   )
 }

@@ -25,7 +25,7 @@ import {
   PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText, packShortText, packStartText, parseLinkRequest, parsePackCode,
   parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
 } from './request.ts';
-import { Billing, createWallet, DailyQuota, phoneFromJid } from './credits.ts';
+import { Billing, createWallet, DailyQuota, phoneFromJid, type ChargeDetail } from './credits.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
@@ -181,7 +181,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
         const sticker = await fromPack(source)();
         if (sticker) {
           const { withSound } = await sendSticker(jid, sticker);
-          if (withSound) await billing.charge(jid, payer);
+          if (withSound) await billing.charge(jid, payer, { stickerId: source.id, note: `Pacote ${pack.name}` });
           sent++;
         }
       } catch (error) {
@@ -199,7 +199,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
   }
 }
 
-async function deliver(jid: string, phone: string | undefined, prepare: Prepare): Promise<void> {
+async function deliver(jid: string, phone: string | undefined, prepare: Prepare, detail: ChargeDetail): Promise<void> {
   const started = performance.now();
   try {
     // Confere antes de converter, para não gastar ffmpeg com quem não tem cota nem crédito.
@@ -216,7 +216,7 @@ async function deliver(jid: string, phone: string | undefined, prepare: Prepare)
     }
     const { withSound, notice } = await sendSticker(jid, sticker);
     // Só cobra o que chegou com som. A versão muda sai de graça.
-    const usage = withSound ? usageText(await billing.charge(jid, payer)) : undefined;
+    const usage = withSound ? usageText(await billing.charge(jid, payer, detail)) : undefined;
     await say(jid, notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT));
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
@@ -284,7 +284,12 @@ async function onMessage(message: WAMessage): Promise<void> {
     if (limitNotice.take(jid)) await say(jid, LIMIT_TEXT);
     return;
   }
-  const result = queue.add(jid, () => deliver(jid, phone, prepare));
+  const detail: ChargeDetail = id
+    ? { stickerId: id }
+    : linkRequest
+      ? { note: `Link do ${PLATFORM_NAME[linkRequest.link.platform]}` }
+      : {};
+  const result = queue.add(jid, () => deliver(jid, phone, prepare, detail));
   if (result === 'full') await say(jid, BUSY_TEXT);
   else if (result === 'queued' && linkRequest)
     await socket.sendMessage(jid, { react: { text: '⏳', key: message.key } }).catch(() => undefined);

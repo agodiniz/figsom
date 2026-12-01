@@ -28,17 +28,20 @@ test('free quota turns over at midnight in Brasília, not UTC', () => {
   assert.equal(quota.left('a', new Date('2026-12-02T04:00:00Z')), 2);
 });
 
-function fakeWallet(balances: Record<string, number>): Wallet & { spent: string[] } {
+function fakeWallet(balances: Record<string, number>): Wallet & { spent: string[]; details: unknown[] } {
   const spent: string[] = [];
+  const details: unknown[] = [];
   return {
     spent,
+    details,
     async find(phone) {
       const userId = Object.keys(balances).find((id) => id === phone);
       return userId ? { userId, balance: balances[userId]! } : undefined;
     },
-    async spend(userId) {
+    async spend(userId, detail) {
       if ((balances[userId] ?? 0) < 1) return undefined;
       spent.push(userId);
+      details.push(detail);
       return --balances[userId]!;
     },
   };
@@ -56,8 +59,9 @@ test('billing uses the free quota first, then one credit per sticker, then stops
 
   const second = await billing.payer(chat, phone);
   assert.equal(second.kind, 'credit');
-  assert.deepEqual(await billing.charge(chat, second), { balance: 0 });
+  assert.deepEqual(await billing.charge(chat, second, { stickerId: 'abc' }), { balance: 0 });
   assert.deepEqual(wallet.spent, ['5511912345678']);
+  assert.deepEqual(wallet.details, [{ stickerId: 'abc' }]);
 
   assert.deepEqual(await billing.payer(chat, phone), { kind: 'none', hasAccount: true });
   assert.deepEqual(await billing.payer('other', undefined), { kind: 'free', left: 1 });

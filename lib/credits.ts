@@ -113,3 +113,45 @@ export async function creditBalance(userId: string) {
   const rows = await db()`SELECT COALESCE(SUM(delta), 0)::int AS balance FROM credit_ledger WHERE "userId" = ${userId}`
   return Number(rows[0]?.balance ?? 0)
 }
+
+export type StatementEntry = {
+  id: string
+  delta: number
+  reason: "purchase" | "refund" | "sticker" | "bonus"
+  createdAt: string
+  /** Compra e estorno: valor pago no Pix, em centavos. */
+  amountCents: number | null
+  /** Gasto: figurinha da galeria entregue pelo bot, quando o bot sabe qual foi. */
+  stickerId: string | null
+  stickerTitle: string | null
+  thumbnailUrl: string | null
+  /** Gasto: de onde veio o pedido ("Pacote Zoeira", "Link do TikTok"). */
+  note: string | null
+}
+
+export const STATEMENT_PAGE_SIZE = 100
+
+/** Últimos lançamentos de crédito do usuário, do mais novo para o mais antigo. */
+export async function creditStatement(userId: string, limit = STATEMENT_PAGE_SIZE): Promise<StatementEntry[]> {
+  const rows = await db()`
+    SELECT l.id::text AS id, l.delta, l.reason, l."createdAt", o."amountCents", l."stickerId",
+           s.title AS "stickerTitle", s."thumbnailUrl", l.note
+    FROM credit_ledger l
+    LEFT JOIN credit_orders o ON o.id = l."orderId"
+    LEFT JOIN stickers s ON s.id = l."stickerId"
+    WHERE l."userId" = ${userId}
+    ORDER BY l."createdAt" DESC, l.id DESC
+    LIMIT ${limit}
+  `
+  return rows.map((row) => ({
+    id: String(row.id),
+    delta: Number(row.delta),
+    reason: row.reason as StatementEntry["reason"],
+    createdAt: new Date(row.createdAt as string).toISOString(),
+    amountCents: row.amountCents === null ? null : Number(row.amountCents),
+    stickerId: (row.stickerId as string | null) ?? null,
+    stickerTitle: (row.stickerTitle as string | null) ?? null,
+    thumbnailUrl: (row.thumbnailUrl as string | null) ?? null,
+    note: (row.note as string | null) ?? null,
+  }))
+}

@@ -65,11 +65,14 @@ export class DailyQuota {
 
 export type Account = { userId: string; balance: number };
 
+/** O que entra no extrato do site junto com o gasto: a figurinha da galeria e de onde veio o pedido. */
+export type ChargeDetail = { stickerId?: string; note?: string };
+
 export type Wallet = {
   /** Conta do site com este celular. Se houver mais de uma, a de maior saldo. */
   find(phone: string): Promise<Account | undefined>;
   /** Tira 1 crédito se o saldo der. Devolve o saldo depois, ou undefined se não havia crédito. */
-  spend(userId: string): Promise<number | undefined>;
+  spend(userId: string, detail?: ChargeDetail): Promise<number | undefined>;
 };
 
 export function createWallet(databaseUrl: string): Wallet {
@@ -87,14 +90,17 @@ export function createWallet(databaseUrl: string): Wallet {
       `) as Account[];
       return rows[0];
     },
-    async spend(userId) {
+    async spend(userId, detail = {}) {
+      const stickerId = detail.stickerId ?? null;
+      const note = detail.note?.slice(0, 120) ?? null;
       // O bot atende um pedido por vez (JobQueue), então conferir e lançar na mesma instrução basta.
       const rows = (await sql`
         WITH current AS (
           SELECT COALESCE(SUM(delta), 0)::int AS balance FROM credit_ledger WHERE "userId" = ${userId}
         ), spent AS (
-          INSERT INTO credit_ledger ("userId", delta, reason)
-          SELECT ${userId}, -1, 'sticker' FROM current WHERE balance >= 1
+          INSERT INTO credit_ledger ("userId", delta, reason, "stickerId", note)
+          SELECT ${userId}, -1, 'sticker', (SELECT id FROM stickers WHERE id = ${stickerId}), ${note}
+          FROM current WHERE balance >= 1
           RETURNING id
         )
         SELECT (SELECT balance FROM current) - (SELECT count(*) FROM spent)::int AS balance,
@@ -135,14 +141,14 @@ export class Billing {
   }
 
   /** Cobra a figurinha já entregue com som. Devolve o que sobrou, para avisar a pessoa. */
-  async charge(chat: string, payer: Payer): Promise<{ freeLeft?: number; balance?: number }> {
+  async charge(chat: string, payer: Payer, detail?: ChargeDetail): Promise<{ freeLeft?: number; balance?: number }> {
     if (payer.kind === 'free') {
       this.quota.use(chat);
       return { freeLeft: this.quota.left(chat) };
     }
     if (payer.kind === 'credit') {
       try {
-        const balance = await this.wallet.spend(payer.account.userId);
+        const balance = await this.wallet.spend(payer.account.userId, detail);
         if (balance !== undefined) payer.account.balance = balance;
         return { balance: balance ?? 0 };
       } catch (error) {

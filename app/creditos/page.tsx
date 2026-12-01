@@ -60,7 +60,7 @@ async function Store() {
 
       <CreditPerks />
       <p className="text-center text-xs leading-relaxed text-[#111B21]/55">
-        Pagamento por Pix, processado pela AbacatePay. Baixar figurinhas pelo site continua grátis.
+        Pagamento por Pix, processado pela AbacatePay. Créditos não expiram.
       </p>
     </div>
   )

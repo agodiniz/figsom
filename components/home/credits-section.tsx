@@ -25,8 +25,7 @@ export function CreditsSection() {
             direto no seu WhatsApp
           </h2>
           <p className="mt-4 max-w-lg leading-relaxed text-white/75">
-            Baixar pelo site é grátis. Pelo nosso número no WhatsApp, as primeiras figurinhas do dia são por nossa
-            conta; depois, cada figurinha com som usa 1 crédito. Compre no Pix, sem assinatura.
+            Pelo nosso número no WhatsApp, as primeiras figurinhas do dia são por nossa conta; depois, cada figurinha com som usa 1 crédito. Compre no Pix, sem assinatura.
           </p>
           <Link
             href="/creditos"
