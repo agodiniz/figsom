@@ -19,10 +19,10 @@ export function CreditWallet({ balance, buy = false, className }: { balance: num
       className={cn("rounded-[1.75rem] bg-[#103928] p-5 text-white sm:p-6", className)}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm font-medium text-white/75">
+        <div className="flex items-center gap-2 text-sm font-medium text-white/75">
           <AnimatedIcon icon={WalletIcon} size={18} />
           Sua carteira
-        </p>
+        </div>
         {buy ? (
           <Link
             href="/creditos"

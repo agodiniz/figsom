@@ -1,7 +1,7 @@
 import { del, put } from "@vercel/blob"
 import { NextResponse } from "next/server"
 import { io, revalidatePath } from "next/cache"
-import { blobToken, getSql } from "@/lib/db"
+import { blobAuth, blobConfigured, getSql } from "@/lib/db"
 import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
 import { isCategory, normalizeSearch } from "@/lib/categories"
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     )
   }
 
-  if (!blobToken() || !getSql()) {
+  if (!blobConfigured() || !getSql()) {
     return NextResponse.json(
       {
         error: "Publicação ainda não está configurada. Você pode baixar a figurinha mesmo assim.",
@@ -135,9 +135,9 @@ export async function POST(request: Request) {
     )
   }
   const id = crypto.randomUUID()
-  const token = blobToken()
+  const auth = blobAuth()
   const sql = getSql()
-  if (!token || !sql) {
+  if (!blobConfigured() || !sql) {
     return NextResponse.json(
       {
         error: "Publicação ainda não está configurada. Você pode baixar a figurinha mesmo assim.",
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
     const videoBlob = await put(`stickers/${id}.mp4`, Buffer.from(videoBytes), {
       access: "public",
       contentType: "video/mp4",
-      token,
+      ...auth,
       addRandomSuffix: false,
       allowOverwrite: true,
     })
@@ -163,7 +163,7 @@ export async function POST(request: Request) {
       const whatsappBlob = await put(`stickers/${id}-wa.mp4`, Buffer.from(whatsappBytes), {
         access: "public",
         contentType: "video/mp4",
-        token,
+        ...auth,
         addRandomSuffix: false,
         allowOverwrite: true,
       })
@@ -174,7 +174,7 @@ export async function POST(request: Request) {
     const thumbBlob = await put(`stickers/${id}.jpg`, Buffer.from(thumbBytes), {
       access: "public",
       contentType: "image/jpeg",
-      token,
+      ...auth,
       addRandomSuffix: false,
       allowOverwrite: true,
     })
@@ -202,7 +202,7 @@ export async function POST(request: Request) {
     const urls = [videoUrl, whatsappUrl !== videoUrl ? whatsappUrl : null, thumbnailUrl].filter(
       (url): url is string => Boolean(url),
     )
-    await Promise.all(urls.map((url) => del(url, { token }).catch(() => undefined)))
+    await Promise.all(urls.map((url) => del(url, auth).catch(() => undefined)))
     return NextResponse.json(
       { error: "Não deu para publicar agora. Seu arquivo continua disponível para baixar." },
       { status: 502 },
