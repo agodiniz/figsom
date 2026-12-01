@@ -61,10 +61,10 @@ export async function GET(request: Request) {
     if (!isVideo && !isJpeg(bytes)) return new NextResponse("Imagem inválida.", { status: 415 })
 
     const filename = !isVideo
-      ? `figsom-${row.id}.jpg`
+      ? `figurinha-com-audio-${row.id}.jpg`
       : isWhatsapp && row.whatsappUrl !== row.videoUrl
-        ? `figsom-${row.id}-whatsapp.mp4`
-        : `figsom-${row.id}.mp4`
+        ? `figurinha-com-audio-${row.id}-whatsapp.mp4`
+        : `figurinha-com-audio-${row.id}.mp4`
     return new NextResponse(Buffer.from(bytes), {
       headers: {
         "Content-Type": isVideo ? "video/mp4" : "image/jpeg",

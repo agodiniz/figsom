@@ -172,7 +172,7 @@ function friendly(logs: string[] = []) {
   if (text.includes("hevc") || text.includes("hvc1") || text.includes("decoder") || text.includes("invalid data")) {
     return "Não consegui ler esse vídeo. Se ele veio de um iPhone em HEVC, deixa a prévia tocar e tenta exportar de novo."
   }
-  return "Não consegui exportar neste aparelho. O FigSom converte o vídeo aqui mesmo; Chrome no Android e Safari atualizado funcionam melhor."
+  return "Não consegui exportar neste aparelho. O Figurinhas com áudio converte o vídeo aqui mesmo; Chrome no Android e Safari atualizado funcionam melhor."
 }
 
 function enqueue<T>(task: () => Promise<T>) {

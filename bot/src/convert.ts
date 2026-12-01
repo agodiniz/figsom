@@ -1,5 +1,5 @@
 /**
- * Vídeo (MP4 do FigSom ou baixado de um link) → WebP animado 512×512 + Ogg/Opus, até 5 s.
+ * Vídeo (MP4 do Figurinhas com áudio ou baixado de um link) → WebP animado 512×512 + Ogg/Opus, até 5 s.
  *
  * Parâmetros de codificação baseados em src/convert.ts de
  * https://github.com/coelhobugado/whatsapp-figurinhas-com-som (MIT, ver bot/NOTICE.md).

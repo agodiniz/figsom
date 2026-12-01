@@ -1,5 +1,5 @@
 /**
- * Bot de WhatsApp do FigSom.
+ * Bot de WhatsApp do Figurinhas com áudio.
  *
  * O site abre wa.me/<número>?text=… FIG-<id>. Quando a mensagem chega, o bot busca a
  * figurinha publicada, converte para WebP animado + Ogg/Opus e responde com a figurinha
@@ -34,7 +34,7 @@ const MAX_PENDING = Number(process.env.MAX_PENDING || 20);
 const MAX_AGE_SECONDS = 120;
 /** Vídeo de link maior que isso: baixa só o trecho da figurinha. */
 const MAX_LINK_BYTES = 50 * 1024 * 1024;
-const STICKER_META = { packName: 'FigSom', publisher: new URL(SITE_URL).host };
+const STICKER_META = { packName: 'Figurinhas com áudio', publisher: new URL(SITE_URL).host };
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'silent' });
 const log = (...parts: unknown[]) => console.log(`[${new Date().toISOString()}]`, ...parts);
@@ -220,7 +220,7 @@ async function connect(): Promise<void> {
   });
   current.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (qr) {
-      console.log('\nNo celular do número do FigSom: WhatsApp › Aparelhos conectados › Conectar um aparelho\n');
+      console.log('\nNo celular do número do Figurinhas com áudio: WhatsApp › Aparelhos conectados › Conectar um aparelho\n');
       QRCode.toString(qr, { type: 'terminal', small: true })
         .then((art) => console.log(art))
         .catch(() => console.log(qr));

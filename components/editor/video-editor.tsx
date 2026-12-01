@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Download, RotateCcw } from "lucide-react"
 import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
 import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
@@ -11,6 +12,7 @@ import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { needsSeparateWhatsappFile, WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
 import { whatsappFile } from "@/lib/whatsapp-share"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
+import { CoffeeNudge } from "@/components/donate/coffee-nudge"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
 import { CropStage } from "@/components/editor/crop-stage"
 import { LinkRequest } from "@/components/editor/link-request"
@@ -317,7 +319,7 @@ function Editor() {
           if (file) void accept(file)
         }}
       >
-        <label className="relative block min-h-56 cursor-pointer rounded-[1.75rem] border-2 border-dashed border-[#128C7E]/40 bg-white px-6 py-10 text-center">
+        <label className="relative block min-h-56 cursor-pointer rounded-[1.75rem] border-2 border-dashed border-[#008069]/40 bg-white px-6 py-10 text-center">
           <input
             ref={inputRef}
             data-testid="video-input"
@@ -375,19 +377,21 @@ function Editor() {
             <a
               data-testid="download-sticker"
               href={whatsappUrl}
-              download="figsom-whatsapp.mp4"
-              className="inline-flex h-12 items-center justify-center rounded-xl border border-[#25D366] bg-white px-4 text-sm font-semibold text-[#111B21]"
+              download="figurinha-com-audio-whatsapp.mp4"
+              className="inline-flex h-12 items-center justify-center rounded-full border border-[#111B21] bg-white px-4 text-sm font-semibold text-[#111B21]"
             >
               Baixar para WhatsApp
+              <Download className="ml-1.5 size-4" aria-hidden="true" />
             </a>
           ) : (
             <a
               data-testid="download-sticker"
               href={resultUrl}
-              download="figsom.mp4"
-              className="inline-flex h-12 items-center justify-center rounded-xl bg-[#25D366] px-4 text-sm font-semibold text-[#111B21]"
+              download="figurinha-com-audio.mp4"
+              className="inline-flex h-12 items-center justify-center rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#111B21]"
             >
               Baixar versão completa
+              <Download className="ml-1.5 size-4" aria-hidden="true" />
             </a>
           )}
           {whatsappUrl && whatsappUrl !== resultUrl ? (
@@ -406,7 +410,9 @@ function Editor() {
           )}
           <Button type="button" variant="outline" className="h-12 bg-white" onClick={reset}>
             Fazer outra
+            <RotateCcw aria-hidden="true" />
           </Button>
+          <CoffeeNudge />
         </div>
       </section>
     )
@@ -467,7 +473,7 @@ function Editor() {
           }}
         />
         {needsSeparateWhatsappFile(end - start) ? (
-          <p data-testid="whatsapp-hint" className="rounded-2xl bg-[#FFD93D]/50 px-3 py-2 text-sm leading-relaxed text-[#111B21]">
+          <p data-testid="whatsapp-hint" className="rounded-2xl bg-[#E6FFDA] px-3 py-2 text-sm leading-relaxed text-[#111B21]">
             No WhatsApp, figurinha com som guarda no máximo 5 segundos. A versão para baixar corta nos primeiros
             5s, vídeo e som juntos. Na galeria, o trecho inteiro continua.
           </p>
@@ -524,8 +530,8 @@ function Editor() {
                   }}
                   className={`min-h-10 touch-manipulation rounded-full border px-3.5 text-sm font-medium transition-colors ${
                     selected
-                      ? "border-[#128C7E] bg-[#128C7E] text-white"
-                      : "border-[#111B21]/15 bg-white text-[#111B21] hover:border-[#128C7E]/50"
+                      ? "border-[#25D366]/50 bg-[#E6FFDA] text-[#103928]"
+                      : "border-[#111B21]/15 bg-white text-[#111B21] hover:border-[#008069]/50"
                   }`}
                 >
                   {option.label}
@@ -571,7 +577,7 @@ function Editor() {
         </Button>
       </div>
       <div
-        className="fixed inset-x-0 z-30 border-t border-black/5 bg-[#FAFAFA]/95 p-3 backdrop-blur lg:hidden"
+        className="fixed inset-x-0 z-30 border-t border-black/5 bg-[#FCF5EB]/95 p-3 backdrop-blur lg:hidden"
         style={{ bottom: "var(--cookie-offset, 0px)", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       >
         <Button

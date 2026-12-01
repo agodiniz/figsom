@@ -1,0 +1,73 @@
+import Link from "next/link"
+import { ChevronRight, Link2, Scissors, Send } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
+
+type Step = {
+  icon: LucideIcon
+  title: [string, string]
+  text: string
+  href: string
+  cta: string
+}
+
+const STEPS: Step[] = [
+  {
+    icon: Link2,
+    title: ["Escolha o vídeo", "ou cole um link"],
+    text: "Vale vídeo do celular ou link do TikTok, Instagram e YouTube. O original não fica salvo.",
+    href: "/criar",
+    cta: "Começar agora",
+  },
+  {
+    icon: Scissors,
+    title: ["Corte o melhor", "pedaço"],
+    text: "Ajuste o enquadramento quadrado e escolha até 8 segundos. Tudo roda no seu aparelho.",
+    href: "/criar",
+    cta: "Abrir o editor",
+  },
+  {
+    icon: Send,
+    title: ["Mande no WhatsApp", "com o som original"],
+    text: "Baixe a figurinha ou receba pelo nosso número e salve nas suas figurinhas.",
+    href: "/#galeria-titulo",
+    cta: "Ver exemplos",
+  },
+]
+
+export function HowItWorks() {
+  return (
+    <section className="mt-16" aria-labelledby="como-funciona">
+      <h2 id="como-funciona" className="text-3xl font-bold tracking-tight sm:text-4xl">
+        Como funciona
+      </h2>
+      <ol className="mt-8 grid gap-4 md:grid-cols-3">
+        {STEPS.map((step, index) => {
+          const Icon = step.icon
+          return (
+            <li key={step.cta} className="flex flex-col rounded-[2rem] bg-white p-6 ring-1 ring-[#111B21]/5">
+              <div className="flex items-center justify-between">
+                <span className="grid size-12 place-items-center rounded-full bg-[#E6FFDA] text-[#103928]">
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <span className="text-sm font-semibold text-[#111B21]/40">0{index + 1}</span>
+              </div>
+              <h3 className="mt-6 text-2xl leading-tight font-bold tracking-tight">
+                {step.title[0]}
+                <br />
+                {step.title[1]}
+              </h3>
+              <p className="mt-3 flex-1 leading-relaxed text-[#111B21]/70">{step.text}</p>
+              <Link
+                href={step.href}
+                className="mt-6 inline-flex h-11 items-center gap-1.5 self-start rounded-full border border-[#111B21] px-5 text-sm font-semibold transition-colors hover:bg-[#111B21]/5"
+              >
+                {step.cta}
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Link>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}

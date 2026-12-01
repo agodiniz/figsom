@@ -61,7 +61,7 @@ export function GalleryFilters({ search, category }: { search: string; category:
           placeholder="Buscar pelo nome"
           value={text}
           onChange={(event) => onType(event.target.value)}
-          className="h-12 w-full rounded-xl border border-[#111B21]/15 bg-white pr-11 pl-10 text-base outline-none focus-visible:border-[#128C7E] focus-visible:ring-3 focus-visible:ring-[#128C7E]/20 [&::-webkit-search-cancel-button]:hidden"
+          className="h-12 w-full rounded-full border border-[#111B21]/15 bg-white pr-11 pl-10 text-base outline-none focus-visible:border-[#008069] focus-visible:ring-3 focus-visible:ring-[#008069]/20 [&::-webkit-search-cancel-button]:hidden"
         />
         {text ? (
           <button
@@ -93,8 +93,8 @@ export function GalleryFilters({ search, category }: { search: string; category:
               onClick={() => go(text, option.slug)}
               className={`min-h-10 shrink-0 touch-manipulation rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
                 selected
-                  ? "border-[#128C7E] bg-[#128C7E] text-white"
-                  : "border-[#111B21]/15 bg-white text-[#111B21] hover:border-[#128C7E]/50"
+                  ? "border-[#25D366]/50 bg-[#E6FFDA] text-[#103928]"
+                  : "border-[#111B21]/15 bg-white text-[#111B21] hover:border-[#008069]/50"
               }`}
             >
               {option.label}

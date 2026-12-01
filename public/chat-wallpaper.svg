@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" fill="none" stroke="#d9d2c5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- nota musical -->
+  <path d="M28 44V22l16-4v20"/><circle cx="24" cy="44" r="4"/><circle cx="40" cy="38" r="4"/>
+  <!-- coração -->
+  <path d="M106 28c-3-6-13-5-13 3 0 7 13 14 13 14s13-7 13-14c0-8-10-9-13-3z"/>
+  <!-- carinha -->
+  <circle cx="190" cy="32" r="13"/><path d="M184 36c3 4 9 4 12 0"/><path d="M185 28h.01M195 28h.01"/>
+  <!-- estrela -->
+  <path d="M46 86l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z"/>
+  <!-- alto-falante -->
+  <path d="M106 100h6l8-7v22l-8-7h-6z"/><path d="M125 98c3 3 3 9 0 12"/><path d="M129 94c6 5 6 15 0 20"/>
+  <!-- equalizador -->
+  <path d="M184 100v10M190 94v22M196 98v14M202 102v6"/>
+  <!-- café -->
+  <path d="M18 170h22v12a8 8 0 0 1-8 8h-6a8 8 0 0 1-8-8z"/><path d="M40 174h3a4 4 0 0 1 0 8h-3"/><path d="M24 162c0-3 3-3 3-6M32 162c0-3 3-3 3-6"/>
+  <!-- balão -->
+  <path d="M94 160h28a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6h-16l-8 7v-7h-4a6 6 0 0 1-6-6v-12a6 6 0 0 1 6-6z"/>
+  <!-- brilho -->
+  <path d="M188 156c1 7 3 9 10 10-7 1-9 3-10 10-1-7-3-9-10-10 7-1 9-3 10-10z"/>
+  <!-- play -->
+  <path d="M206 206l14 8-14 8z"/>
+  <!-- câmera -->
+  <rect x="136" y="210" width="26" height="18" rx="4"/><circle cx="149" cy="219" r="5"/>
+  <!-- risada -->
+  <path d="M60 214c4-6 12-6 16 0M56 222h24"/>
+  <!-- pontinhos -->
+  <circle cx="72" cy="62" r="2"/><circle cx="150" cy="58" r="2"/><circle cx="226" cy="80" r="2"/><circle cx="80" cy="140" r="2"/><circle cx="150" cy="140" r="2"/><circle cx="226" cy="146" r="2"/><circle cx="108" cy="226" r="2"/><circle cx="14" cy="120" r="2"/>
+</svg>

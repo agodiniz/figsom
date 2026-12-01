@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Check, Coffee } from "lucide-react"
+import { useEffect, useState, type ReactNode } from "react"
+import { Check, Coffee, Heart } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,10 +13,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { COFFEE_COUNTS, COFFEE_PRICE, type CoffeeCount } from "@/lib/donation"
 import { formatBRL } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-type Choice = "5" | "10" | "custom" | "open"
+type Choice = CoffeeCount | "custom" | "open"
 
 type PixResponse = {
   enabled?: boolean
@@ -26,37 +27,41 @@ type PixResponse = {
   amount?: number | null
 }
 
-export function DonationButton({ appearance = "header" }: { appearance?: "header" | "quiet" }) {
-  const [open, setOpen] = useState(false)
+export function DonationButton({ appearance = "header" }: { appearance?: "header" | "footer" }) {
+  return (
+    <DonationDialog>
+      <Button
+        type="button"
+        aria-label="Pague um café"
+        variant={appearance === "header" ? "outline" : "default"}
+        className={cn(
+          "h-11",
+          appearance === "header" && "hidden border-[#25D366]/40 bg-[#E6FFDA] text-[#103928] hover:bg-[#d4f8c4] sm:inline-flex",
+          appearance === "footer" && "h-12 w-full bg-[#25D366] sm:h-11 sm:w-auto sm:self-start px-5 text-[#111B21] hover:bg-[#1ebe5d]",
+        )}
+      >
+        <Coffee />
+        <span>Pague um café</span>
+      </Button>
+    </DonationDialog>
+  )
+}
 
+/** Abre o Pix a partir de qualquer gatilho. `coffees` deixa a quantidade de cafés já escolhida. */
+export function DonationDialog({ children, coffees = 1 }: { children: ReactNode; coffees?: CoffeeCount }) {
+  const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          aria-label="Pague um café"
-          variant={appearance === "header" ? "outline" : "ghost"}
-          className={cn(
-            "h-11",
-            appearance === "header" &&
-              "border-[#e6c42a] bg-[#FFD93D] text-[#111B21] hover:bg-[#f2cb22]",
-          )}
-        >
-          <Coffee />
-          <span className={appearance === "header" ? "hidden sm:inline" : undefined}>
-            Pague um café
-          </span>
-        </Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
-        <DonationForm active={open} />
+        <DonationForm active={open} initial={coffees} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function DonationForm({ active }: { active: boolean }) {
-  const [choice, setChoice] = useState<Choice>("5")
+function DonationForm({ active, initial }: { active: boolean; initial: CoffeeCount }) {
+  const [choice, setChoice] = useState<Choice>(initial)
   const [custom, setCustom] = useState("")
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -111,19 +116,34 @@ function DonationForm({ active }: { active: boolean }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-lg">Pague um café</DialogTitle>
-        <DialogDescription>
-          Se o FigSom te ajudou, manda um café. O Pix cai direto, sem maquininha no meio.
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#E6FFDA] text-[#103928]" aria-hidden="true">
+          <Coffee className="size-7" />
+        </span>
+        <DialogTitle className="text-center text-xl font-bold">Pague um café</DialogTitle>
+        <DialogDescription className="text-center">
+          O site é grátis, sem anúncio e sem conta. O café ajuda a pagar o servidor do bot e o espaço da galeria.
         </DialogDescription>
       </DialogHeader>
 
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Valor do café">
-        <ChoiceButton current={choice} value="5" onSelect={setChoice}>
-          R$ 5
-        </ChoiceButton>
-        <ChoiceButton current={choice} value="10" onSelect={setChoice}>
-          R$ 10
-        </ChoiceButton>
+      <div className="flex items-center justify-center gap-2 rounded-3xl bg-[#FCF5EB] p-3" role="group" aria-label="Quantos cafés">
+        <span className="text-3xl" aria-hidden="true">☕</span>
+        <span className="text-lg font-semibold text-[#111B21]/40" aria-hidden="true">×</span>
+        {COFFEE_COUNTS.map((count) => (
+          <CoffeeChip key={count} count={count} selected={choice === count} onSelect={setChoice} />
+        ))}
+      </div>
+      <p className="-mt-1 text-center text-sm text-[#111B21]/70">
+        {typeof choice === "number" ? (
+          <>
+            {choice} {choice === 1 ? "café" : "cafés"} de {formatBRL(COFFEE_PRICE)} ={" "}
+            <strong className="text-[#111B21]">{formatBRL(choice * COFFEE_PRICE)}</strong>
+          </>
+        ) : (
+          "Escolha 1, 3 ou 5 cafés, ou outro valor abaixo."
+        )}
+      </p>
+
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Outro valor">
         <ChoiceButton current={choice} value="custom" onSelect={setChoice}>
           Outro valor
         </ChoiceButton>
@@ -158,6 +178,33 @@ function DonationForm({ active }: { active: boolean }) {
   )
 }
 
+function CoffeeChip({
+  count,
+  selected,
+  onSelect,
+}: {
+  count: CoffeeCount
+  selected: boolean
+  onSelect: (value: Choice) => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={`${count} ${count === 1 ? "café" : "cafés"}`}
+      onClick={() => onSelect(count)}
+      className={cn(
+        "grid size-12 place-items-center rounded-full border-2 text-lg font-bold transition-colors",
+        selected
+          ? "border-[#103928] bg-[#103928] text-white"
+          : "border-[#111B21]/15 bg-white text-[#103928] hover:border-[#103928]/50",
+      )}
+    >
+      {count}
+    </button>
+  )
+}
+
 function ChoiceButton({
   current,
   value,
@@ -176,9 +223,9 @@ function ChoiceButton({
       aria-pressed={selected}
       onClick={() => onSelect(value)}
       className={cn(
-        "h-11 rounded-xl border text-sm font-semibold transition-colors",
+        "h-11 rounded-full border text-sm font-semibold transition-colors",
         selected
-          ? "border-[#128C7E] bg-[#25D366] text-[#111B21]"
+          ? "border-[#008069] bg-[#25D366] text-[#111B21]"
           : "border-black/10 bg-white text-[#111B21] hover:bg-[#f4f6f5]",
       )}
     >
@@ -242,20 +289,23 @@ function PixPreview({
           onFocus={(event) => event.currentTarget.select()}
         />
       </label>
-      <Button type="button" onClick={onCopy} className="h-11 bg-[#25D366] text-[#111B21] hover:bg-[#1ebe5d]">
+      <Button type="button" onClick={onCopy} className="h-11">
         {copied ? <Check /> : null}
         {copied ? "Copiado" : "Copiar código"}
       </Button>
       <p className="text-center text-xs leading-relaxed text-muted-foreground">
         Abra o app do banco, escolha Pix copia e cola e cole o código.
       </p>
+      <p className="flex items-center justify-center gap-1.5 text-center text-sm font-medium text-[#008069]">
+        <Heart className="size-4" aria-hidden="true" />
+        Valeu demais pelo apoio!
+      </p>
     </div>
   )
 }
 
 function amountFor(choice: Choice, custom: string): number | null | undefined {
-  if (choice === "5") return 5
-  if (choice === "10") return 10
+  if (typeof choice === "number") return choice * COFFEE_PRICE
   if (choice === "open") return null
   const normalized = custom.trim().replace(",", ".")
   if (!normalized) return undefined

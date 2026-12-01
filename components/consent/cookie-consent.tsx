@@ -10,12 +10,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { openCookiePreferences, readConsent, writeConsent, type ConsentChoice } from "@/lib/consent"
+import { cn } from "@/lib/utils"
 
-export function CookiePreferencesButton() {
+export function CookiePreferencesButton({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      className="text-left text-sm font-medium text-[#128C7E] underline-offset-4 hover:underline"
+      className={cn("text-left text-sm font-medium text-[#008069] underline-offset-4 hover:underline", className)}
       onClick={() => openCookiePreferences()}
     >
       Preferências de cookies
@@ -94,7 +95,7 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
               <p className="text-sm font-semibold">Cookies neste aparelho</p>
               <p className="mt-1 text-sm leading-relaxed text-[#111B21]/75">
                 Os cookies essenciais ficam sempre ligados para lembrar esta escolha. Cookies de medição só
-                entram se você aceitar. Hoje o FigSom não envia análise para lugar nenhum.
+                entram se você aceitar. Hoje o Figurinhas com áudio não envia análise para lugar nenhum.
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -125,14 +126,14 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
-            <label className="flex items-start justify-between gap-3 rounded-2xl border border-black/10 bg-[#FAFAFA] px-3 py-3">
+            <label className="flex items-start justify-between gap-3 rounded-2xl border border-black/10 bg-[#FCF5EB] px-3 py-3">
               <span>
                 <span className="block text-sm font-semibold">Essenciais</span>
                 <span className="mt-1 block text-sm text-[#111B21]/70">
                   Lembram se você já respondeu. Sempre ativos.
                 </span>
               </span>
-              <input type="checkbox" checked disabled className="mt-1 size-5 accent-[#128C7E]" />
+              <input type="checkbox" checked disabled className="mt-1 size-5 accent-[#008069]" />
             </label>
             <label className="flex items-start justify-between gap-3 rounded-2xl border border-black/10 px-3 py-3">
               <span>

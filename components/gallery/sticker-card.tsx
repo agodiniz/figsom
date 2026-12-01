@@ -1,56 +1,112 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Download, Pause, Play, Volume2 } from "lucide-react"
+import { Download, Share2, Volume2, VolumeX } from "lucide-react"
+import { toast } from "sonner"
 import { Logo } from "@/components/brand/logo"
-import { categoryLabel } from "@/lib/categories"
-import { formatSeconds } from "@/lib/format"
-import { mediaPath } from "@/lib/media-url"
+import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { formatClock } from "@/lib/format"
+import { mediaPath } from "@/lib/media-url"
+import { galleryStickerUrl } from "@/lib/whatsapp-share"
 import type { Sticker } from "@/lib/types"
 
+/**
+ * Card da galeria: a figurinha toca sem som quando aparece na tela; tocar nela liga o som (e cala as
+ * outras). Embaixo, uma barra de ícones: mandar no WhatsApp, baixar e compartilhar o link.
+ */
 export function StickerCard({ sticker }: { sticker: Sticker }) {
+  const cardRef = useRef<HTMLElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
-  const [playing, setPlaying] = useState(false)
+  const [sound, setSound] = useState(false)
   const [broken, setBroken] = useState(false)
   const source = mediaPath(sticker.videoUrl)
   const poster = mediaPath(sticker.thumbnailUrl)
+  const title = sticker.title || "Figurinha"
+  const downloadHref = mediaPath(sticker.whatsappUrl, true)
+  const downloadName = `figurinha-com-audio-${sticker.id}-whatsapp.mp4`
+
+  // Prévia sem som enquanto o card está visível; fora da tela, pausa e cala.
+  useEffect(() => {
+    const node = cardRef.current
+    const video = videoRef.current
+    if (!node || !video || typeof IntersectionObserver === "undefined") return
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (!calm) void video.play().catch(() => undefined)
+          return
+        }
+        video.pause()
+        video.muted = true
+        setSound(false)
+      },
+      { threshold: 0.6 },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const onOther = (event: Event) => {
-      const id = (event as CustomEvent<string>).detail
-      if (id !== sticker.id) {
-        videoRef.current?.pause()
-        setPlaying(false)
-      }
+      if ((event as CustomEvent<string>).detail === sticker.id || !videoRef.current) return
+      videoRef.current.muted = true
+      setSound(false)
     }
     window.addEventListener("figsom:play", onOther)
     return () => window.removeEventListener("figsom:play", onOther)
   }, [sticker.id])
 
-  async function toggle() {
+  async function toggleSound() {
     const video = videoRef.current
     if (!video) return
-    if (video.paused) {
-      window.dispatchEvent(new CustomEvent("figsom:play", { detail: sticker.id }))
-      try {
-        await video.play()
-        setPlaying(true)
-      } catch {
-        setPlaying(false)
-      }
+    if (sound) {
+      video.muted = true
+      setSound(false)
       return
     }
-    video.pause()
-    setPlaying(false)
+    window.dispatchEvent(new CustomEvent("figsom:play", { detail: sticker.id }))
+    video.muted = false
+    video.currentTime = 0
+    try {
+      await video.play()
+      setSound(true)
+    } catch {
+      video.muted = true
+      setSound(false)
+    }
+  }
+
+  async function shareLink() {
+    const url = galleryStickerUrl(sticker.id)
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text: "Olha essa figurinha com áudio", url })
+        return
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success("Link copiado.")
+    } catch {
+      toast.error("Não deu para copiar o link.")
+    }
   }
 
   return (
-    <article id={`figurinha-${sticker.id}`}>
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#111B21] shadow-[0_14px_36px_-24px_rgba(17,27,33,0.8)] ring-1 ring-black/5 transition duration-200 hover:-translate-y-0.5">
+    <article
+      ref={cardRef}
+      id={`figurinha-${sticker.id}`}
+      className="group overflow-hidden rounded-[1.5rem] bg-white shadow-[0_10px_30px_-22px_rgba(17,27,33,0.6)] ring-1 ring-[#111B21]/8"
+    >
+      <div className="relative aspect-square overflow-hidden bg-[#111B21]">
         {broken ? (
-          <div className="grid h-full place-items-center bg-[#128C7E]">
-            <Logo className="size-12" />
+          <div className="grid h-full place-items-center bg-[#E6FFDA]">
+            <Logo className="size-14" />
           </div>
         ) : (
           <video
@@ -58,68 +114,86 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
             src={source}
             poster={poster}
             playsInline
-            muted={false}
+            muted
             loop
             preload="none"
             className="h-full w-full object-cover"
-            onPause={() => setPlaying(false)}
-            onPlay={() => setPlaying(true)}
             onError={() => setBroken(true)}
           />
         )}
-        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#FFD93D] px-2 py-1 text-[11px] font-semibold text-[#111B21] shadow-sm">
-          <Volume2 className="size-3.5" aria-hidden="true" />
-          Som
-        </span>
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/75 via-black/25 to-transparent p-2 pt-10">
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={playing ? "Pausar figurinha" : "Tocar figurinha"}
-            aria-pressed={playing}
-            className="grid size-11 place-items-center rounded-full bg-white text-[#111B21] shadow-sm"
+
+        <button
+          type="button"
+          onClick={toggleSound}
+          disabled={broken}
+          aria-label={sound ? `Tirar o som de ${title}` : `Ouvir ${title}`}
+          aria-pressed={sound}
+          className="absolute inset-0 flex flex-col justify-between p-2.5 text-left outline-none focus-visible:ring-4 focus-visible:ring-[#25D366] focus-visible:ring-inset"
+        >
+          <span
+            className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold tabular-nums backdrop-blur-md transition-colors ${
+              sound ? "bg-[#25D366] text-[#111B21]" : "bg-black/45 text-white"
+            }`}
           >
-            {playing ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
-          </button>
-          <a
-            href={mediaPath(sticker.whatsappUrl, true)}
-            download={`figsom-${sticker.id}-whatsapp.mp4`}
-            aria-label="Baixar para WhatsApp"
-            title="Baixar para WhatsApp"
-            className="grid size-11 place-items-center rounded-full bg-white/95 text-[#111B21] shadow-sm"
-          >
-            <Download className="size-4" />
-          </a>
-        </div>
-      </div>
-      <div className="mt-2 flex items-baseline justify-between gap-2 px-0.5">
-        <p className="truncate text-sm font-medium">{sticker.title || "Figurinha"}</p>
-        <p className="shrink-0 text-xs text-[#111B21]/55">{formatSeconds(sticker.duration)}</p>
-      </div>
-      {categoryLabel(sticker.category) ? (
-        <p className="mt-1 px-0.5">
-          <span className="inline-flex rounded-full bg-[#128C7E]/10 px-2 py-0.5 text-[11px] font-medium text-[#0b6b60]">
-            {categoryLabel(sticker.category)}
+            {sound ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+            {formatClock(sticker.duration)}
           </span>
-        </p>
-      ) : null}
-      <div className="mt-3">
-        <WhatsappSendButton
-          remoteUrl={mediaPath(sticker.whatsappUrl)}
-          downloadHref={mediaPath(sticker.whatsappUrl, true)}
-          stickerId={sticker.id}
-        />
+          <span className="-mx-2.5 -mb-2.5 truncate bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 pb-2.5 text-[13px] font-semibold text-white">
+            {title}
+          </span>
+        </button>
       </div>
-      <a
-        href={mediaPath(sticker.whatsappUrl, true)}
-        download={`figsom-${sticker.id}-whatsapp.mp4`}
-        className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#128C7E]"
-      >
-        Baixar para WhatsApp
-      </a>
-      {sticker.duration > 5 ? (
-        <p className="mt-0.5 text-[11px] leading-snug text-[#111B21]/55">Arquivo com os 5 segundos iniciais.</p>
-      ) : null}
+
+      <div className="grid grid-cols-3 border-t border-[#111B21]/8">
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              data-testid="send-sticker"
+              aria-label={`Mandar ${title} no WhatsApp`}
+              title="Mandar no WhatsApp"
+              className={actionClass}
+            >
+              <span className="grid size-9 place-items-center rounded-full bg-[#25D366] text-white transition-transform group-hover:scale-105">
+                <WhatsappIcon className="size-[18px]" />
+              </span>
+            </button>
+          </DialogTrigger>
+          <DialogContent className="top-auto bottom-0 max-w-full translate-y-0 gap-5 rounded-t-[2rem] rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:top-1/2 sm:bottom-auto sm:max-w-md sm:-translate-y-1/2 sm:rounded-[2rem] sm:p-6">
+            <span className="mx-auto -mt-1 block h-1 w-10 rounded-full bg-[#111B21]/15 sm:hidden" aria-hidden="true" />
+            <DialogHeader className="flex-row items-center gap-3 pr-8 text-left">
+              {/* Capa já servida pela galeria; não vale passar pelo otimizador de imagens. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={poster} alt="" className="size-14 shrink-0 rounded-2xl bg-[#111B21] object-cover" />
+              <div className="min-w-0">
+                <DialogTitle className="truncate text-lg font-bold">{title}</DialogTitle>
+                <DialogDescription>Como você quer mandar no WhatsApp?</DialogDescription>
+              </div>
+            </DialogHeader>
+            <WhatsappSendButton
+              variant="sheet"
+              remoteUrl={mediaPath(sticker.whatsappUrl)}
+              downloadHref={downloadHref}
+              downloadName={downloadName}
+              stickerId={sticker.id}
+            />
+            {sticker.duration > 5 ? (
+              <p className="-mt-2 text-center text-xs text-[#111B21]/55">
+                No WhatsApp vão os 5 segundos iniciais, vídeo e som juntos.
+              </p>
+            ) : null}
+          </DialogContent>
+        </Dialog>
+        <a href={downloadHref} download={downloadName} aria-label={`Baixar ${title}`} title="Baixar" className={actionClass}>
+          <Download className="size-5" aria-hidden="true" />
+        </a>
+        <button type="button" onClick={shareLink} aria-label={`Compartilhar o link de ${title}`} title="Compartilhar link" className={actionClass}>
+          <Share2 className="size-5" aria-hidden="true" />
+        </button>
+      </div>
     </article>
   )
 }
+
+const actionClass =
+  "grid h-12 touch-manipulation place-items-center text-[#111B21]/75 outline-none transition-colors hover:bg-[#111B21]/5 hover:text-[#111B21] focus-visible:bg-[#111B21]/5"

@@ -1,39 +1,51 @@
 import type { Metadata, Viewport } from "next"
-import { Geist } from "next/font/google"
+import { Figtree } from "next/font/google"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
+import { CoffeeWidget } from "@/components/donate/coffee-widget"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
 import { Toaster } from "@/components/ui/sonner"
+import { BRAND_NAME } from "@/lib/brand"
 import "./globals.css"
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
 })
 
+const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:43123"
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "FigSom",
+    default: BRAND_NAME,
     template: "%s",
   },
-  description: "Seu vídeo vira figurinha com som.",
-  applicationName: "FigSom",
+  description: "Seu vídeo vira figurinha com áudio para mandar no WhatsApp.",
+  applicationName: BRAND_NAME,
+  openGraph: { siteName: BRAND_NAME, locale: "pt_BR", type: "website" },
 }
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FAFAFA",
+  themeColor: "#FCF5EB",
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-[#FAFAFA] text-[#111B21]">
-        <SiteHeader />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4">{children}</main>
+    <html lang="pt-BR" className={`${figtree.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
+        {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
+        <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
+          <SiteHeader />
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4">{children}</main>
+        </div>
         <SiteFooter />
+        <CoffeeWidget />
         <CookieConsentLoader />
         <Toaster position="top-center" />
       </body>

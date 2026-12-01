@@ -170,7 +170,7 @@ export function TrimBar({
           <span className="mx-auto block h-full w-1.5 rounded-full bg-white shadow" />
         </button>
         <span
-          className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-[#FFD93D]"
+          className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-[#25D366]"
           style={{ left: `${playPct}%` }}
         />
       </div>

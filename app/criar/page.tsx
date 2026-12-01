@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { VideoEditor } from "@/components/editor/video-editor"
 
 export const metadata: Metadata = {
-  title: "Criar figurinha · FigSom",
+  title: "Criar figurinha · Figurinhas com áudio",
   description: "Corta, enquadra e exporta uma figurinha com som no seu celular.",
 }
 

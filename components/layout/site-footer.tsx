@@ -1,29 +1,39 @@
 import Link from "next/link"
+import { Logo } from "@/components/brand/logo"
 import { CookiePreferencesButton } from "@/components/consent/cookie-consent"
 import { DonationButton } from "@/components/donate/donation-dialog"
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-black/5">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <footer className="bg-[#111B21] text-white">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-10 pb-28 sm:pb-10">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-md">
-            <p className="text-sm font-semibold">FigSom</p>
-            <p className="mt-1 text-sm leading-relaxed text-[#111B21]/70">
-              Seu vídeo vira figurinha com som. O original não fica salvo — só a figurinha final, se você publicar.
+            <div className="flex items-center gap-2">
+              <Logo className="size-8" />
+              <p className="text-lg font-bold tracking-tight">
+                Figurinhas <span className="text-[#25D366]">com áudio</span>
+              </p>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-white/75">
+              Seu vídeo vira figurinha com áudio. O original não fica salvo — só a figurinha final, se você publicar.
             </p>
           </div>
-          <DonationButton appearance="quiet" />
+          <DonationButton appearance="footer" />
         </div>
-        <nav className="flex flex-col gap-2 border-t border-black/5 pt-4 sm:flex-row sm:flex-wrap sm:gap-x-5">
-          <Link href="/termos" className="text-sm font-medium text-[#128C7E] underline-offset-4 hover:underline">
+        <nav className="flex flex-col gap-2 border-t border-white/15 pt-5 sm:flex-row sm:flex-wrap sm:gap-x-6">
+          <Link href="/termos" className="text-sm font-medium text-white underline-offset-4 hover:underline">
             Termos de Uso
           </Link>
-          <Link href="/privacidade" className="text-sm font-medium text-[#128C7E] underline-offset-4 hover:underline">
+          <Link href="/privacidade" className="text-sm font-medium text-white underline-offset-4 hover:underline">
             Política de Privacidade
           </Link>
-          <CookiePreferencesButton />
+          <CookiePreferencesButton className="text-white" />
         </nav>
+        <p className="text-xs leading-relaxed text-white/60">
+          Figurinhas com áudio é um projeto independente. Não é afiliado, patrocinado nem endossado pelo WhatsApp ou
+          pela Meta. WhatsApp é marca registrada da WhatsApp LLC.
+        </p>
       </div>
     </footer>
   )
