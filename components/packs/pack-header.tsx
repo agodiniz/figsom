@@ -1,0 +1,147 @@
+"use client"
+
+import { useRouter } from "next/navigation"
+import { useState, type FormEvent } from "react"
+import { LoaderCircle, Pencil, Trash2 } from "lucide-react"
+import { toast } from "sonner"
+import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { MAX_PACK_NAME, MAX_STICKERS_PER_PACK } from "@/lib/pack-rules"
+
+type Props = {
+  id: string
+  name: string
+  count: number
+  whatsappHref: string | null
+  botReady: boolean
+}
+
+/** Nome do pacote, ações (renomear, apagar) e o envio em lote pelo bot do WhatsApp. */
+export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
+  const router = useRouter()
+  const [renameOpen, setRenameOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function call(method: "PATCH" | "DELETE", body?: unknown) {
+    const response = await fetch(`/api/packs/${id}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || "Não deu certo agora.")
+  }
+
+  async function rename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next = String(new FormData(event.currentTarget).get("name") ?? "").trim()
+    if (!next || next === name) return setRenameOpen(false)
+    setBusy(true)
+    try {
+      await call("PATCH", { name: next })
+      setRenameOpen(false)
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não deu para renomear.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove() {
+    setBusy(true)
+    try {
+      await call("DELETE")
+      toast.success(`Pacote ${name} apagado.`)
+      router.replace("/pacotes")
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não deu para apagar.")
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end">
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{name}</h1>
+        <p className="mt-1 text-[#111B21]/65">
+          {count === 1 ? "1 figurinha" : `${count} figurinhas`} de {MAX_STICKERS_PER_PACK}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {whatsappHref ? (
+          <Button asChild className="h-12 px-5 text-base">
+            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" data-testid="send-pack">
+              <WhatsappIcon className="size-5" />
+              Receber o pacote no WhatsApp
+            </a>
+          </Button>
+        ) : null}
+        <div className="flex gap-2">
+          <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="h-12 flex-1 px-4 sm:flex-none" aria-label="Renomear o pacote">
+                <Pencil aria-hidden="true" />
+                <span className="sm:sr-only">Renomear</span>
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="rounded-[2rem] p-6 sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle>Renomear pacote</DialogTitle>
+                <DialogDescription className="sr-only">Escolha um novo nome para o pacote.</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={rename} className="grid gap-3">
+                <Input
+                  name="name"
+                  defaultValue={name}
+                  required
+                  maxLength={MAX_PACK_NAME}
+                  aria-label="Nome do pacote"
+                  className="h-12 rounded-full bg-white px-4"
+                  autoFocus
+                />
+                <Button type="submit" className="h-12" disabled={busy}>
+                  {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
+                  Salvar
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+            <DialogTrigger asChild>
+              <Button variant="destructive" className="h-12 flex-1 px-4 sm:flex-none" aria-label="Apagar o pacote">
+                <Trash2 aria-hidden="true" />
+                <span className="sm:sr-only">Apagar</span>
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="rounded-[2rem] p-6 sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle>Apagar {name}?</DialogTitle>
+                <DialogDescription>As figurinhas continuam na galeria. Só o pacote some.</DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button variant="outline" className="h-12" onClick={() => setDeleteOpen(false)} disabled={busy}>
+                  Cancelar
+                </Button>
+                <Button variant="destructive" className="h-12" onClick={remove} disabled={busy}>
+                  {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
+                  Apagar
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {count > 0 && !botReady ? (
+        <p className="text-sm text-[#111B21]/60 sm:order-last">O envio do pacote pelo WhatsApp ainda não está ligado.</p>
+      ) : null}
+    </div>
+  )
+}

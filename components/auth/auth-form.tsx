@@ -1,0 +1,319 @@
+"use client"
+
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useId, useState, type FormEvent, type ReactNode } from "react"
+import { CircleCheck, Eye, EyeOff, LoaderCircle } from "lucide-react"
+import { EmailField } from "@/components/auth/email-field"
+import { PasswordStrength } from "@/components/auth/password-strength"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { authClient, authErrorMessage } from "@/lib/auth-client"
+import { safeReturnPath } from "@/lib/return-path"
+import {
+  formatPhone,
+  MAX_NAME,
+  MIN_AGE,
+  normalizeAge,
+  normalizeFullName,
+  normalizePhone,
+  SIGN_UP_MESSAGES,
+  signUpFieldOk,
+  signUpProblems,
+  type SignUpField,
+} from "@/lib/signup-rules"
+
+type Mode = "entrar" | "cadastro"
+type Errors = Partial<Record<SignUpField, string>>
+
+const FIELD_BY_CODE: Record<string, SignUpField> = {
+  INVALID_NAME: "name",
+  INVALID_EMAIL: "email",
+  INVALID_PHONE: "phone",
+  INVALID_AGE: "age",
+  INVALID_PASSWORD: "password",
+  PASSWORD_TOO_SHORT: "password",
+  USER_ALREADY_EXISTS: "email",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "email",
+}
+
+/**
+ * Login e cadastro por e-mail e senha (Better Auth), o mesmo fluxo do Comandas Digitais.
+ * O cadastro pede nome completo, celular com DDD e idade, e mostra a força da senha com dicas.
+ * Cada campo é conferido ao sair dele: erro embaixo, ✓ no rótulo quando está certo.
+ */
+export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) {
+  const router = useRouter()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [errors, setErrors] = useState<Errors>({})
+  const [valid, setValid] = useState<Partial<Record<SignUpField, boolean>>>({})
+  const [showPassword, setShowPassword] = useState(false)
+  const [password, setPassword] = useState("")
+  const [phone, setPhone] = useState("")
+  const strengthId = useId()
+  const hintId = useId()
+  const destination = safeReturnPath(returnTo) ?? "/pacotes"
+  const signingUp = mode === "cadastro"
+
+  /** Ao sair do campo: mostra o erro se tiver algo escrito errado. Enquanto digita: só limpa o erro. */
+  function check(field: SignUpField, value: string, final: boolean) {
+    if (!signingUp) return
+    const ok = signUpFieldOk(field, value)
+    setValid((current) => ({ ...current, [field]: ok }))
+    if (ok || !value.trim()) {
+      setErrors((current) => ({ ...current, [field]: undefined }))
+    } else if (final) {
+      setErrors((current) => ({ ...current, [field]: SIGN_UP_MESSAGES[field] }))
+    }
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const email = String(data.get("email") ?? "").trim()
+    const body = {
+      name: String(data.get("name") ?? ""),
+      email,
+      phone: String(data.get("phone") ?? ""),
+      age: String(data.get("age") ?? ""),
+      password,
+    }
+    setError(null)
+    if (signingUp) {
+      const problems = signUpProblems(body)
+      setErrors(Object.fromEntries(problems.map((field) => [field, SIGN_UP_MESSAGES[field]])))
+      if (problems.length) {
+        document.getElementById(`auth-${problems[0]}`)?.focus()
+        return
+      }
+    }
+    setLoading(true)
+    try {
+      const result = signingUp
+        ? await authClient.signUp.email({
+            email,
+            password,
+            name: normalizeFullName(body.name)!,
+            phone: normalizePhone(body.phone)!,
+            age: normalizeAge(body.age)!,
+          })
+        : await authClient.signIn.email({ email, password })
+      if (result.error) {
+        const field = result.error.code ? FIELD_BY_CODE[result.error.code] : undefined
+        if (signingUp && field) {
+          setErrors({ [field]: authErrorMessage(result.error) })
+          setValid((current) => ({ ...current, [field]: false }))
+          document.getElementById(`auth-${field}`)?.focus()
+        } else {
+          setError(authErrorMessage(result.error))
+        }
+        return
+      }
+      router.replace(destination)
+      router.refresh()
+    } catch {
+      setError("Sem conexão. Confere a internet e tenta de novo.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const otherHref = `/${signingUp ? "entrar" : "cadastro"}${returnTo ? `?volta=${encodeURIComponent(destination)}` : ""}`
+  const field = (name: SignUpField) => ({ error: errors[name] ?? null, ok: signingUp && Boolean(valid[name]) })
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-5" noValidate>
+      {signingUp ? (
+        <Field id="auth-name" label="Nome completo" {...field("name")}>
+          <Input
+            id="auth-name"
+            name="name"
+            autoComplete="name"
+            autoCapitalize="words"
+            enterKeyHint="next"
+            maxLength={MAX_NAME}
+            required
+            onChange={(event) => check("name", event.target.value, false)}
+            onBlur={(event) => check("name", event.target.value, true)}
+            aria-invalid={Boolean(errors.name) || undefined}
+            className={fieldClass}
+            placeholder="Nome e sobrenome"
+          />
+        </Field>
+      ) : null}
+
+      <Field id="auth-email" label="E-mail" {...field("email")}>
+        <EmailField
+          id="auth-email"
+          className={fieldClass}
+          invalid={Boolean(errors.email)}
+          onCheck={(value, final) => check("email", value, final)}
+        />
+      </Field>
+
+      {signingUp ? (
+        <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+          <Field id="auth-phone" label="Celular" {...field("phone")} error={null} invalid={Boolean(errors.phone)}>
+            <Input
+              id="auth-phone"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              enterKeyHint="next"
+              required
+              value={phone}
+              onChange={(event) => {
+                const next = formatPhone(event.target.value)
+                setPhone(next)
+                check("phone", next, false)
+              }}
+              onBlur={(event) => check("phone", event.target.value, true)}
+              aria-invalid={Boolean(errors.phone) || undefined}
+              aria-describedby={hintId}
+              className={fieldClass}
+              placeholder="(11) 91234-5678"
+            />
+          </Field>
+          <Field id="auth-age" label="Idade" {...field("age")} error={null} invalid={Boolean(errors.age)}>
+            <Input
+              id="auth-age"
+              name="age"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={3}
+              enterKeyHint="next"
+              required
+              onChange={(event) => {
+                event.target.value = event.target.value.replace(/\D/g, "")
+                check("age", event.target.value, false)
+              }}
+              onBlur={(event) => check("age", event.target.value, true)}
+              aria-invalid={Boolean(errors.age) || undefined}
+              aria-describedby={hintId}
+              className={fieldClass}
+              placeholder="Anos"
+            />
+          </Field>
+          {/* Erros de celular e idade na largura toda: na coluna estreita da idade a frase quebraria em várias linhas. */}
+          {errors.phone || errors.age ? (
+            <div role="alert" className="col-span-2 -mt-1 grid gap-1 text-sm leading-snug text-[#B42318]">
+              {errors.phone ? <p id="auth-phone-error">{errors.phone}</p> : null}
+              {errors.age ? <p id="auth-age-error">{errors.age}</p> : null}
+            </div>
+          ) : null}
+          <p id={hintId} className="col-span-2 -mt-1.5 text-xs leading-relaxed text-[#111B21]/55">
+            Use o celular com DDD. Celular e idade ficam só na sua conta e não aparecem no site. É preciso ter{" "}
+            {MIN_AGE} anos ou mais.
+          </p>
+        </div>
+      ) : null}
+
+      <Field id="auth-password" label="Senha" {...field("password")}>
+        <div className="relative">
+          <Input
+            id="auth-password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            required
+            maxLength={128}
+            autoComplete={signingUp ? "new-password" : "current-password"}
+            enterKeyHint="go"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value)
+              check("password", event.target.value, false)
+            }}
+            onBlur={(event) => check("password", event.target.value, true)}
+            aria-invalid={Boolean(errors.password) || undefined}
+            aria-describedby={signingUp ? strengthId : undefined}
+            className={`${fieldClass} pr-12`}
+            placeholder={signingUp ? "Crie uma senha forte" : "Sua senha"}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((value) => !value)}
+            aria-label={showPassword ? "Esconder a senha" : "Mostrar a senha"}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-1 grid w-10 place-items-center rounded-full text-[#111B21]/60 hover:text-[#111B21]"
+          >
+            {showPassword ? <EyeOff className="size-5" aria-hidden="true" /> : <Eye className="size-5" aria-hidden="true" />}
+          </button>
+        </div>
+        {signingUp ? <PasswordStrength password={password} id={strengthId} /> : null}
+      </Field>
+
+      {error ? (
+        <p role="alert" className="rounded-2xl bg-[#FDECEC] px-4 py-3 text-sm text-[#7a1717]">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="grid gap-3">
+        <Button type="submit" className="h-12 w-full text-base" disabled={loading} aria-busy={loading}>
+          {loading ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
+          {loading ? (signingUp ? "Criando sua conta…" : "Entrando…") : signingUp ? "Criar conta" : "Entrar"}
+        </Button>
+        {signingUp ? (
+          <p className="text-center text-xs leading-relaxed text-[#111B21]/55">
+            Ao criar a conta, você concorda com os{" "}
+            <Link href="/termos" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+              Termos de Uso
+            </Link>{" "}
+            e a{" "}
+            <Link href="/privacidade" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+              Política de Privacidade
+            </Link>
+            .
+          </p>
+        ) : null}
+      </div>
+
+      <p className="text-center text-sm text-[#111B21]/70">
+        {signingUp ? "Já tem conta? " : "Ainda não tem conta? "}
+        <Link href={otherHref} className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+          {signingUp ? "Entrar" : "Criar conta"}
+        </Link>
+      </p>
+    </form>
+  )
+}
+
+function Field({
+  id,
+  label,
+  error,
+  ok,
+  invalid,
+  children,
+}: {
+  id: string
+  label: string
+  error: string | null
+  ok?: boolean
+  /** Erro mostrado fora do campo (celular e idade): só esconde o ✓. */
+  invalid?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className="grid min-w-0 content-start gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {ok && !error && !invalid ? (
+          <CircleCheck className="size-4 shrink-0 text-[#008069]" aria-label="Preenchido certo" />
+        ) : null}
+      </div>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="text-sm leading-snug text-[#B42318]">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+const fieldClass = "h-12 rounded-2xl bg-white px-4 text-base aria-invalid:border-[#B42318]"

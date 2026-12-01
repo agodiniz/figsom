@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Volume2, VolumeX } from "lucide-react"
 import { toast } from "sonner"
 import { Logo } from "@/components/brand/logo"
@@ -8,6 +8,7 @@ import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DownloadIcon } from "@/components/icons/download"
 import { LinkIcon } from "@/components/icons/link"
+import { SaveToPackIcon } from "@/components/packs/save-to-pack"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { formatClock } from "@/lib/format"
@@ -17,9 +18,10 @@ import type { Sticker } from "@/lib/types"
 
 /**
  * Card da galeria: a figurinha toca sem som quando aparece na tela; tocar nela liga o som (e cala as
- * outras). Embaixo, uma barra de ícones: mandar no WhatsApp, baixar e compartilhar o link.
+ * outras). Embaixo, uma barra de ícones: mandar no WhatsApp, baixar, compartilhar o link e salvar num
+ * pacote. `packAction` troca o último ícone (dentro de um pacote, vira "tirar do pacote").
  */
-export function StickerCard({ sticker }: { sticker: Sticker }) {
+export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAction?: (actionClass: string) => ReactNode }) {
   const cardRef = useRef<HTMLElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [sound, setSound] = useState(false)
@@ -147,7 +149,7 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-3 border-t border-[#111B21]/8">
+      <div className="grid grid-cols-4 border-t border-[#111B21]/8">
         <Dialog>
           <DialogTrigger asChild>
             <button
@@ -190,6 +192,7 @@ export function StickerCard({ sticker }: { sticker: Sticker }) {
         <button type="button" onClick={shareLink} aria-label={`Compartilhar o link de ${title}`} title="Compartilhar link" className={actionClass}>
           <AnimatedIcon icon={LinkIcon} />
         </button>
+        {packAction ? packAction(actionClass) : <SaveToPackIcon stickerId={sticker.id} title={title} className={actionClass} />}
       </div>
     </article>
   )

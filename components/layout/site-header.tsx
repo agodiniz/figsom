@@ -2,10 +2,13 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { AccountButton } from "@/components/auth/account-button"
 import { DonationButton } from "@/components/donate/donation-dialog"
 import { Logo, Wordmark } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
-import { ChevronRight, LayoutGrid } from "lucide-react"
+import { ChevronRight } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { LayoutGridIcon } from "@/components/icons/layout-grid"
 
 export function SiteHeader() {
   const pathname = usePathname()
@@ -18,13 +21,14 @@ export function SiteHeader() {
           <Logo />
           <Wordmark className="truncate text-base sm:text-lg" />
         </Link>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <AccountButton />
           <DonationButton />
           {creating ? (
             <Button asChild variant="outline" className="h-11 px-4">
               <Link href="/">
                 Galeria
-                <LayoutGrid aria-hidden="true" />
+                <AnimatedIcon icon={LayoutGridIcon} size={16} />
               </Link>
             </Button>
           ) : (

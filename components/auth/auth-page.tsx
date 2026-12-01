@@ -1,0 +1,41 @@
+import { Suspense } from "react"
+import { redirect } from "next/navigation"
+import { AuthForm } from "@/components/auth/auth-form"
+import { Logo } from "@/components/brand/logo"
+import { getCurrentUser } from "@/lib/auth"
+import { safeReturnPath } from "@/lib/return-path"
+
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
+
+const COPY = {
+  entrar: { title: "Entrar", lead: "Seus pacotes de figurinhas te esperam." },
+  cadastro: {
+    title: "Criar conta",
+    lead: "Monte pacotes com suas figurinhas e receba todas de uma vez no WhatsApp. Leva menos de um minuto.",
+  },
+} as const
+
+export function AuthPage({ mode, searchParams }: { mode: "entrar" | "cadastro"; searchParams: SearchParams }) {
+  const copy = COPY[mode]
+  return (
+    <div className="mx-auto w-full max-w-sm py-6 sm:py-14">
+      <div className="mb-6 flex flex-col items-center gap-2 text-center sm:mb-8 sm:gap-3">
+        <Logo className="size-10 sm:size-12" />
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{copy.title}</h1>
+        <p className="text-sm text-[#111B21]/70 sm:text-base">{copy.lead}</p>
+      </div>
+      <Suspense fallback={<AuthForm mode={mode} />}>
+        <AuthFormForRequest mode={mode} searchParams={searchParams} />
+      </Suspense>
+    </div>
+  )
+}
+
+/** Quem já entrou vai direto para onde ia. */
+async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "cadastro"; searchParams: SearchParams }) {
+  const params = await searchParams
+  const raw = Array.isArray(params.volta) ? params.volta[0] : params.volta
+  const returnTo = safeReturnPath(raw) ?? undefined
+  if (await getCurrentUser()) redirect(returnTo ?? "/pacotes")
+  return <AuthForm mode={mode} returnTo={returnTo} />
+}

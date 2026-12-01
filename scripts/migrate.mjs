@@ -21,7 +21,7 @@ try {
     await client.query(readFileSync(new URL(name, sqlDir), "utf8"))
     console.log(`${name} aplicado.`)
   }
-  console.log("Tabela stickers pronta.")
+  console.log("Banco pronto.")
 } catch (error) {
   const message = error instanceof Error ? error.message : "falha desconhecida"
   console.error(message.replace(/postgres(?:ql)?:\/\/\S+/gi, "postgresql://redacted"))

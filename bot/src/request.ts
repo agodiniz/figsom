@@ -8,6 +8,13 @@ export function parseStickerCode(text: string): string | undefined {
   return CODE.exec(text)?.[1]?.toLowerCase();
 }
 
+const PACK_CODE = /\bPACOTE-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
+
+/** Id do pacote no texto "… PACOTE-<uuid>", ou undefined. */
+export function parsePackCode(text: string): string | undefined {
+  return PACK_CODE.exec(text)?.[1]?.toLowerCase();
+}
+
 /** "42", "42s", "0:42", "1:02:03", "0:42.5" → segundos. */
 export function parseTime(token: string): number | undefined {
   const t = token.trim().toLowerCase();
@@ -45,6 +52,20 @@ export const SILENT_TEXT: Record<'sem-audio' | 'mudo' | 'falhou', string> = {
 };
 
 export const FALLBACK_TEXT = 'O WhatsApp recusou a versão com som, então mandei a figurinha sem som.';
+export const PACK_NOT_FOUND_TEXT = 'Não achei esse pacote, ou ele está vazio. Confira no site em *Meus pacotes*.';
+export const PACK_LIMIT_TEXT = 'Você pediu muitos pacotes seguidos. Espera uns minutos e tenta de novo.';
+
+export function packStartText(name: string, count: number): string {
+  return `Mandando o pacote *${name}*: ${count === 1 ? '1 figurinha' : `${count} figurinhas`}. Pode levar um tempinho.`;
+}
+
+export function packDoneText(sent: number, total: number): string {
+  if (sent === total) {
+    return 'Pacote completo! Toque no 🔊 para ouvir. Para guardar, toque na figurinha e escolha *Adicionar às favoritas*.';
+  }
+  return `Mandei ${sent} de ${total} figurinhas. As outras não carregaram agora: tente o pacote de novo daqui a pouco.`;
+}
+
 export const NOT_FOUND_TEXT = 'Não achei essa figurinha. Ela pode ter sido removida. Escolha outra no site.';
 export const BUSY_TEXT = 'Estou com muitos pedidos agora. Tenta de novo em um minuto.';
 export const LIMIT_TEXT = 'Você pediu muitas figurinhas seguidas. Espera uns minutos e tenta de novo.';

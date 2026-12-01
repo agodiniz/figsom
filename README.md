@@ -1,6 +1,6 @@
 # Figurinhas com áudio
 
-Seu vídeo vira figurinha com som. Sem conta. O vídeo original fica no celular. A interface está em português.
+Seu vídeo vira figurinha com som. Criar e baixar não pede conta. O vídeo original fica no celular. A interface está em português.
 
 ## Marca
 
@@ -34,7 +34,10 @@ Copie `.env.example` para `.env.local`. Sem elas o app abre: a galeria avisa que
 
 | Variável | Para quê |
 | --- | --- |
-| `DATABASE_URL` | Neon Postgres. Galeria e publicação |
+| `DATABASE_URL` | Neon Postgres. Galeria, publicação, login e pacotes |
+| `BETTER_AUTH_SECRET` | Obrigatória em produção. Assina as sessões do login (`openssl rand -base64 32`) |
+| `BETTER_AUTH_URL` | URL pública do site. Na Vercel, cai na URL de produção se ficar vazia |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Opcional. Outras origens aceitas no login, separadas por vírgula |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob. Publicação |
 | `PIX_KEY` | Chave Pix estática do QR “Pague um café”. Uma chave Pix do Asaas funciona aqui |
 | `PIX_MERCHANT_NAME` | Opcional. Padrão `FIGSOM` |
@@ -71,6 +74,31 @@ Um arquivo baixado não vira figurinha com som: o WhatsApp não aceita importar 
 `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` preenchida, a galeria e o editor mostram **Receber com som no WhatsApp**, que
 abre `wa.me/<número>` com o código `FIG-<id>` escrito. O bot também aceita um link de TikTok, Instagram ou
 YouTube mandado direto no WhatsApp.
+
+## Conta e pacotes de figurinhas
+
+O login é o mesmo do Comandas Digitais: [Better Auth](https://www.better-auth.com) com e-mail e senha
+([lib/auth.ts](lib/auth.ts), rota `/api/auth/*`). Aqui não há verificação de e-mail, link mágico nem
+recuperação de senha, porque o projeto não envia e-mail. As tabelas `user`, `session`, `account` e
+`verification` estão em `sql/003_auth.sql` e usam o mesmo esquema do Comandas.
+
+O cadastro pede nome completo (nome e sobrenome), celular com DDD (gravado como `55DDDNÚMERO`), idade
+(13 anos ou mais) e uma senha com pelo menos 8 caracteres e 3 dos 5 pontos da régua do Comandas (maiúscula,
+minúscula, número, símbolo). Cada campo é conferido ao sair dele, a força da senha aparece com as dicas, e o
+campo de e-mail completa o provedor (`@gmail.com`, `@hotmail.com`, `@outlook.com`…). As mesmas regras
+([lib/signup-rules.ts](lib/signup-rules.ts)) valem no servidor, num hook do Better Auth. Celular e idade
+ficam nas colunas `phone` e `age` da tabela `user` (`sql/006_user_profile.sql`).
+
+Quem entra (`/entrar`, `/cadastro`) monta **pacotes**, o nome que o próprio WhatsApp usa para um grupo de
+figurinhas. Na galeria, o ícone de pacote de cada card guarda a figurinha num pacote (ou cria um novo); no
+editor, **Salvar no pacote** aparece depois de publicar. Em `/pacotes` ficam os pacotes do usuário, e em
+`/pacotes/<id>` dá para renomear, apagar, tirar figurinhas e tocar em **Receber o pacote no WhatsApp**,
+que abre o bot com o código `PACOTE-<id>`. O bot manda as figurinhas do pacote uma depois da outra.
+
+Limites: 50 pacotes por conta e 30 figurinhas por pacote (o mesmo teto do pacote no WhatsApp). Um pacote só
+junta figurinhas publicadas na galeria. Apagar um pacote não apaga as figurinhas. As tabelas `packs` e
+`pack_stickers` estão em `sql/004_packs.sql`. O código `PACOTE-<id>` não é secreto: quem tiver o link recebe
+as figurinhas, que já são públicas na galeria.
 
 ## Busca e categorias
 

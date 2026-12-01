@@ -3,7 +3,8 @@
  *
  * O site abre wa.me/<número>?text=… FIG-<id>. Quando a mensagem chega, o bot busca a
  * figurinha publicada, converte para WebP animado + Ogg/Opus e responde com a figurinha
- * com som. Também aceita um link de TikTok, Instagram ou YouTube, com início opcional.
+ * com som. Com PACOTE-<id>, manda todas as figurinhas do pacote, uma depois da outra.
+ * Também aceita um link de TikTok, Instagram ou YouTube, com início opcional.
  * Qualquer outra mensagem fica sem resposta, para o bot poder rodar num número de uso pessoal.
  * Não grava números de telefone nem conteúdo de conversas.
  *
@@ -20,18 +21,23 @@ import QRCode from 'qrcode';
 import { convertSticker, MAX_SECONDS, type ConvertedSticker } from './convert.ts';
 import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
-  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, NOT_FOUND_TEXT,
-  parseLinkRequest, parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT, type LinkRequest,
+  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, NOT_FOUND_TEXT, PACK_LIMIT_TEXT,
+  PACK_NOT_FOUND_TEXT, packDoneText, packStartText, parseLinkRequest, parsePackCode, parseStickerCode,
+  SenderLimiter, SENT_TEXT, SILENT_TEXT, type LinkRequest,
 } from './request.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
-import { createStickerLookup, downloadSource } from './source.ts';
+import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
 
 const DATABASE_URL = process.env.DATABASE_URL?.trim();
 const AUTH_DIR = process.env.AUTH_DIR || './sessao';
 const SITE_URL = (process.env.SITE_URL || 'https://figsom.vercel.app').replace(/\/+$/, '');
 const MAX_PER_SENDER = Number(process.env.MAX_PER_SENDER || 6);
 const MAX_PENDING = Number(process.env.MAX_PENDING || 20);
+/** Pacotes por chat a cada 10 minutos. Cada pacote tem até 30 figurinhas. */
+const MAX_PACKS_PER_SENDER = Number(process.env.MAX_PACKS_PER_SENDER || 3);
+/** Pausa entre as figurinhas de um pacote, para não parecer disparo em massa. */
+const PACK_GAP_MS = 1_500;
 const MAX_AGE_SECONDS = 120;
 /** Vídeo de link maior que isso: baixa só o trecho da figurinha. */
 const MAX_LINK_BYTES = 50 * 1024 * 1024;
@@ -47,8 +53,10 @@ if (!DATABASE_URL) {
 }
 
 const findSticker = createStickerLookup(DATABASE_URL);
+const findPack = createPackLookup(DATABASE_URL);
 const queue = new JobQueue(MAX_PENDING);
 const stickerLimiter = new SenderLimiter(MAX_PER_SENDER, 10 * 60_000);
+const packLimiter = new SenderLimiter(MAX_PACKS_PER_SENDER, 10 * 60_000);
 /** Aviso de limite: no máximo um por número a cada hora. */
 const limitNotice = new SenderLimiter(1, 60 * 60_000);
 const cache = new LruCache<ConvertedSticker>(40);
@@ -102,6 +110,10 @@ const fromSite = (id: string): Prepare => () =>
     return convertSticker(await downloadSource(source.url), STICKER_META);
   });
 
+/** Figurinha de um pacote: a linha já veio na consulta do pacote. */
+const fromPack = (source: StickerSource): Prepare => () =>
+  cached(source.id, async () => convertSticker(await downloadSource(source.url), STICKER_META));
+
 /** Vídeo de TikTok, Instagram ou YouTube. */
 const fromLink = ({ link, start }: LinkRequest): Prepare => () =>
   cached(`link|${start}|${link.url}`, async () => {
@@ -113,6 +125,64 @@ const fromLink = ({ link, start }: LinkRequest): Prepare => () =>
     return convertSticker(video.buffer, STICKER_META, { start: video.startApplied ? 0 : start });
   });
 
+/** Manda uma figurinha: com som quando dá, senão animada e muda (com o motivo em `notice`). */
+async function sendSticker(jid: string, sticker: ConvertedSticker): Promise<{ withSound: boolean; notice?: string }> {
+  let withSound = false;
+  let notice: string | undefined;
+  if (sticker.audio) {
+    try {
+      await sendSoundSticker(socket, jid, { sticker: sticker.sticker, audio: sticker.audio, durationMs: sticker.durationMs });
+      withSound = true;
+    } catch (error) {
+      logError('Envio com som falhou:', errorText(error));
+      notice = FALLBACK_TEXT;
+    }
+  } else {
+    notice = SILENT_TEXT[sticker.silentReason ?? 'falhou'];
+  }
+  if (!withSound) {
+    await socket.sendMessage(jid, { sticker: sticker.sticker, isAnimated: true, width: 512, height: 512 });
+  }
+  return { withSound, notice };
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Pacote inteiro, uma figurinha por vez. Uma figurinha que falha não derruba as outras. */
+async function deliverPack(jid: string, packId: string): Promise<void> {
+  const started = performance.now();
+  try {
+    const pack = await findPack(packId);
+    if (!pack) {
+      await say(jid, PACK_NOT_FOUND_TEXT);
+      return;
+    }
+    await say(jid, packStartText(pack.name, pack.stickers.length));
+    let sent = 0;
+    for (const [index, source] of pack.stickers.entries()) {
+      if (stopping) break;
+      await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
+      try {
+        const sticker = await fromPack(source)();
+        if (sticker) {
+          await sendSticker(jid, sticker);
+          sent++;
+        }
+      } catch (error) {
+        logError('Figurinha do pacote falhou:', errorText(error));
+      }
+      if (index < pack.stickers.length - 1) await pause(PACK_GAP_MS);
+    }
+    await say(jid, packDoneText(sent, pack.stickers.length));
+    log(`pacote com ${sent}/${pack.stickers.length} figurinhas em ${((performance.now() - started) / 1000).toFixed(1)} s`);
+  } catch (error) {
+    logError('Pacote falhou:', errorText(error));
+    await say(jid, ERROR_TEXT);
+  } finally {
+    await socket.sendPresenceUpdate('paused', jid).catch(() => undefined);
+  }
+}
+
 async function deliver(jid: string, prepare: Prepare): Promise<void> {
   const started = performance.now();
   try {
@@ -122,22 +192,7 @@ async function deliver(jid: string, prepare: Prepare): Promise<void> {
       await say(jid, NOT_FOUND_TEXT);
       return;
     }
-    let withSound = false;
-    let notice: string | undefined;
-    if (sticker.audio) {
-      try {
-        await sendSoundSticker(socket, jid, { sticker: sticker.sticker, audio: sticker.audio, durationMs: sticker.durationMs });
-        withSound = true;
-      } catch (error) {
-        logError('Envio com som falhou:', errorText(error));
-        notice = FALLBACK_TEXT;
-      }
-    } else {
-      notice = SILENT_TEXT[sticker.silentReason ?? 'falhou'];
-    }
-    if (!withSound) {
-      await socket.sendMessage(jid, { sticker: sticker.sticker, isAnimated: true, width: 512, height: 512 });
-    }
+    const { withSound, notice } = await sendSticker(jid, sticker);
     await say(jid, notice ?? SENT_TEXT);
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
@@ -163,7 +218,7 @@ function logArrival(type: string, message: WAMessage): void {
   const kinds = content ? Object.keys(content).filter((k) => k !== 'messageContextInfo').join(',') : '(vazio)';
   const raw = message.message ? Object.keys(message.message).join(',') : '(sem message)';
   const age = message.messageTimestamp ? Math.round(Date.now() / 1000 - Number(message.messageTimestamp)) : '?';
-  const hasCode = !!parseStickerCode(messageText(content));
+  const hasCode = !!parseStickerCode(messageText(content)) || !!parsePackCode(messageText(content));
   const hasLink = !!parseLinkRequest(messageText(content));
   log(
     `[chegou] upsert=${type} chat=@${message.key.remoteJid?.split('@')[1] ?? '?'} deMim=${!!message.key.fromMe}` +
@@ -180,6 +235,17 @@ async function onMessage(message: WAMessage): Promise<void> {
   if (!firstTime(message)) return;
 
   const text = messageText(normalizeMessageContent(message.message));
+  const packId = parsePackCode(text);
+  if (packId) {
+    if (!packLimiter.take(jid)) {
+      if (limitNotice.take(jid)) await say(jid, PACK_LIMIT_TEXT);
+      return;
+    }
+    const result = queue.add(jid, () => deliverPack(jid, packId));
+    if (result === 'full') await say(jid, BUSY_TEXT);
+    else if (result === 'queued') await socket.sendMessage(jid, { react: { text: '⏳', key: message.key } }).catch(() => undefined);
+    return;
+  }
   const id = parseStickerCode(text);
   const linkRequest = id ? undefined : parseLinkRequest(text);
   if (linkRequest && 'error' in linkRequest) {
@@ -187,7 +253,7 @@ async function onMessage(message: WAMessage): Promise<void> {
     return;
   }
   const prepare = id ? fromSite(id) : linkRequest ? fromLink(linkRequest) : undefined;
-  // Sem código FIG- nem link de vídeo: conversa comum, o bot fica quieto.
+  // Sem código FIG-/PACOTE- nem link de vídeo: conversa comum, o bot fica quieto.
   if (!prepare) return;
   if (!stickerLimiter.take(jid)) {
     if (limitNotice.take(jid)) await say(jid, LIMIT_TEXT);

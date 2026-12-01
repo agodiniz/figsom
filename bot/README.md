@@ -5,6 +5,9 @@ Número de WhatsApp que entrega a figurinha **com som**. O site abre
 de 5 s do Vercel Blob, converte para WebP animado 512×512 (até 500 KB) e Ogg/Opus mono 48 kHz, e responde
 com a figurinha sonora. O usuário toca nela e salva nas favoritas.
 
+Com `PACOTE-<id>` (botão **Receber o pacote no WhatsApp**, em `/pacotes/<id>` no site), manda todas as
+figurinhas do pacote, uma depois da outra, com 1,5 s entre elas, e avisa no fim quantas foram.
+
 Também aceita um **link do TikTok, Instagram ou YouTube**, com início opcional antes do link
 (`0:42 https://youtu.be/…`). Sem tempo, vale o `?t=` do link do YouTube ou o começo do vídeo. O bot baixa com bibliotecas JS
 (`@tobyg74/tiktok-api-dl`, `instagram-url-direct`, `youtubei.js`), que quebram de vez em quando. Se o
@@ -65,11 +68,12 @@ conecte uma vez localmente e copie a pasta `sessao` para o volume.
 ## Regras
 
 - Só conversas individuais. Grupos, status e canais são ignorados.
-- Só responde a pedidos: mensagem com código `FIG-<id>` ou link de TikTok, Instagram ou YouTube. Conversa comum fica
+- Só responde a pedidos: mensagem com código `FIG-<id>`, `PACOTE-<id>` ou link de TikTok, Instagram ou YouTube. Conversa comum fica
   sem resposta, então o bot não incomoda contatos se rodar num número de uso pessoal.
 - Só responde a quem escreveu primeiro. Mensagens com mais de 2 minutos (ao reconectar) são ignoradas.
 - Até `MAX_PER_SENDER` figurinhas por chat a cada 10 minutos (padrão 6), uma por vez por chat, e no máximo
-  `MAX_PENDING` pedidos na fila (padrão 20).
+  `MAX_PENDING` pedidos na fila (padrão 20). Pacotes: até `MAX_PACKS_PER_SENDER` por chat a cada 10 minutos
+  (padrão 3), com no máximo 30 figurinhas cada. Um pacote ocupa a fila até terminar.
 - Links: só vídeos públicos que a pessoa tenha direito de usar. O vídeo baixado passa por uma pasta temporária e é apagado depois da conversão.
 - Mensagem sem código nem link recebe uma explicação curta, no máximo uma vez por hora por chat.
 - Não grava números nem conversas. Os limites ficam em memória e somem ao reiniciar. Os logs mostram só

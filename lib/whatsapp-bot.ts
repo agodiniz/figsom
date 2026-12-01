@@ -24,7 +24,20 @@ export function soundStickerChatHref(stickerId: string, number: string | null = 
   return `https://wa.me/${number}?text=${encodeURIComponent(stickerRequestText(stickerId))}`
 }
 
-export type VideoPlatform = "tiktok" | "instagram" | "youtube"
+/** Pacote inteiro: o bot manda todas as figurinhas do pacote, uma depois da outra. */
+export const PACK_CODE_PREFIX = "PACOTE-"
+
+export function packRequestText(packId: string, name?: string) {
+  const label = name?.trim() ? ` "${name.trim()}"` : ""
+  return `Quero as figurinhas do pacote${label} 🔊 ${PACK_CODE_PREFIX}${packId}`
+}
+
+export function packChatHref(packId: string, name?: string, number: string | null = botNumber()) {
+  if (!number) return null
+  return `https://wa.me/${number}?text=${encodeURIComponent(packRequestText(packId, name))}`
+}
+
+export type VideoPlatform ="tiktok" | "instagram" | "youtube"
 
 export const VIDEO_PLATFORM_NAME: Record<VideoPlatform, string> = {
   tiktok: "TikTok",

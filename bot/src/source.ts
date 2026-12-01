@@ -46,3 +46,27 @@ export async function downloadSource(url: string): Promise<Buffer> {
   }
   return Buffer.concat(chunks);
 }
+
+export type PackSource = { id: string; name: string; stickers: StickerSource[] };
+
+/** Pacote com as figurinhas na ordem em que foram guardadas. Undefined se não existe ou está vazio. */
+export function createPackLookup(databaseUrl: string, maxStickers = 30) {
+  const sql = neon(databaseUrl);
+  return async function findPack(id: string): Promise<PackSource | undefined> {
+    const rows = (await sql`
+      SELECT p.name, s.id, s.title, s."whatsappUrl", s."videoUrl"
+      FROM packs p
+      JOIN pack_stickers ps ON ps."packId" = p.id
+      JOIN stickers s ON s.id = ps."stickerId"
+      WHERE p.id = ${id}
+      ORDER BY ps."addedAt" ASC
+      LIMIT ${maxStickers}
+    `) as { name: string; id: string; title: string | null; whatsappUrl: string | null; videoUrl: string }[];
+    if (rows.length === 0) return undefined;
+    const stickers = rows
+      .map((row) => ({ id: row.id, title: row.title, url: row.whatsappUrl || row.videoUrl }))
+      .filter((sticker) => isPublicBlobUrl(sticker.url));
+    if (stickers.length === 0) return undefined;
+    return { id, name: rows[0]!.name, stickers };
+  };
+}

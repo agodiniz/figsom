@@ -53,3 +53,13 @@ test('o texto que o site escreve é o que o bot entende', async () => {
   const { stickerRequestText } = await import('../../lib/whatsapp-bot.ts');
   assert.equal(parseStickerCode(stickerRequestText(ID)), ID);
 });
+
+test('pack code is read from the site text and does not match a sticker code', async () => {
+  const { packDoneText, parsePackCode } = await import('../src/request.ts');
+  assert.equal(parsePackCode(`Quero as figurinhas do pacote "Memes" 🔊 PACOTE-${ID}`), ID);
+  assert.equal(parsePackCode(`pacote-${ID.toUpperCase()}`), ID);
+  assert.equal(parsePackCode(`FIG-${ID}`), undefined);
+  assert.equal(parseStickerCode(`PACOTE-${ID}`), undefined);
+  assert.match(packDoneText(3, 3), /completo/);
+  assert.match(packDoneText(2, 3), /2 de 3/);
+});
