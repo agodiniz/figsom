@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { CircleAlert, CircleCheck, Download, LoaderCircle, RotateCcw, Upload } from "lucide-react"
+import { CircleAlert, CircleCheck, Download, LoaderCircle } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
+import { UploadIcon } from "@/components/icons/upload"
 import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
 import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
@@ -358,7 +361,7 @@ function Editor() {
             }}
           />
           <span className="pointer-events-none grid size-11 shrink-0 place-items-center rounded-full bg-[#F0EBE3] text-[#103928]">
-            {reading ? <LoaderCircle className="size-5 animate-spin" /> : <Upload className="size-5" />}
+            {reading ? <LoaderCircle className="size-5 animate-spin" /> : <AnimatedIcon icon={UploadIcon} />}
           </span>
           <span className="pointer-events-none min-w-0">
             <span className="block font-semibold">
@@ -400,7 +403,7 @@ function Editor() {
           <ReceiveAction publish={publish} downloadHref={whatsappUrl ?? resultUrl} />
           <Button type="button" variant="outline" className="h-14 bg-white text-base" onClick={reset}>
             Fazer outra
-            <RotateCcw aria-hidden="true" />
+            <AnimatedIcon icon={RotateCCWIcon} />
           </Button>
           <CoffeeNudge />
         </div>

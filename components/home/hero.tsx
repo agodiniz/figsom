@@ -1,7 +1,9 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { GroupChat, GroupChatWithStickers } from "@/components/home/group-chat"
-import { ArrowDown, ChevronRight } from "lucide-react"
+import { ArrowDown } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { Button } from "@/components/ui/button"
 
 export function Hero() {
@@ -24,7 +26,7 @@ export function Hero() {
           <Button asChild className="h-12 w-full px-6 text-base sm:w-auto">
             <Link href="/criar">
               Criar figurinha
-              <ChevronRight className="size-5" aria-hidden="true" />
+              <AnimatedIcon icon={ChevronRightIcon} />
             </Link>
           </Button>
           <Button asChild variant="outline" className="h-12 w-full px-6 text-base sm:w-auto">

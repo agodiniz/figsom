@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
-import { ChevronRight, Coffee, X } from "lucide-react"
+import { Coffee, X } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { DonationDialog } from "@/components/donate/donation-dialog"
 
 const DISMISS_KEY = "figsom-coffee-bubble"
@@ -16,7 +18,8 @@ const BUBBLE_DELAY_MS = 8000
 export function CoffeeWidget() {
   const pathname = usePathname()
   const [bubble, setBubble] = useState(false)
-  const hidden = pathname.startsWith("/criar")
+  // Fora do editor e das telas de login, onde a barra cobriria o botão de enviar no celular.
+  const hidden = pathname.startsWith("/criar") || pathname === "/entrar" || pathname === "/cadastro"
 
   useEffect(() => {
     if (hidden || sessionStorage.getItem(DISMISS_KEY)) return
@@ -59,7 +62,7 @@ export function CoffeeWidget() {
           className="pointer-events-auto inline-flex h-14 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#25D366] text-base font-semibold text-[#111B21] shadow-[0_12px_28px_-10px_rgba(16,57,40,0.6)] sm:hidden"
         >
           Criar figurinha
-          <ChevronRight className="size-5" aria-hidden="true" />
+          <AnimatedIcon icon={ChevronRightIcon} />
         </Link>
         <DonationDialog>
           <button

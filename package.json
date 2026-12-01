@@ -23,6 +23,7 @@
     "cn": "^0.5.2",
     "instagram-url-direct": "2.0.7",
     "lucide-react": "^1.83.0",
+    "motion": "^14.14.0",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",

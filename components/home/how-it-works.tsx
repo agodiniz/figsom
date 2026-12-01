@@ -1,5 +1,7 @@
 import Link from "next/link"
-import { ChevronRight, Link2, Scissors, Send } from "lucide-react"
+import { Link2, Scissors, Send } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import type { LucideIcon } from "lucide-react"
 
 type Step = {
@@ -62,7 +64,7 @@ export function HowItWorks() {
                 className="mt-6 inline-flex h-11 items-center gap-1.5 self-start rounded-full border border-[#111B21] px-5 text-sm font-semibold transition-colors hover:bg-[#111B21]/5"
               >
                 {step.cta}
-                <ChevronRight className="size-4" aria-hidden="true" />
+                <AnimatedIcon icon={ChevronRightIcon} size={16} />
               </Link>
             </li>
           )

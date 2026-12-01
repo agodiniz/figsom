@@ -1,6 +1,8 @@
 "use client"
 
-import { ChevronRight, Coffee } from "lucide-react"
+import { Coffee } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { DonationDialog } from "@/components/donate/donation-dialog"
 import { COFFEE_COUNTS, COFFEE_PRICE } from "@/lib/donation"
 import { formatBRL } from "@/lib/format"
@@ -61,7 +63,7 @@ export function SupportSection() {
               className="mt-5 inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[#25D366] font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
             >
               Pagar um café com Pix
-              <ChevronRight className="size-5" aria-hidden="true" />
+              <AnimatedIcon icon={ChevronRightIcon} />
             </button>
           </DonationDialog>
           <p className="mt-3 text-center text-xs text-[#111B21]/60">Pix direto, sem cadastro. Você escolhe o valor.</p>

@@ -1,6 +1,8 @@
 "use client"
 
-import { ArrowRight, ClipboardPaste, LoaderCircle } from "lucide-react"
+import { ClipboardPaste, LoaderCircle } from "lucide-react"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { ArrowRightIcon } from "@/components/icons/arrow-right"
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { parseVideoLink, VIDEO_PLATFORM_NAME } from "@/lib/whatsapp-bot"
 
@@ -171,7 +173,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
             aria-label="Buscar o vídeo"
             className="grid size-11 shrink-0 place-items-center rounded-full bg-[#25D366] text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
           >
-            <ArrowRight className="size-5" aria-hidden="true" />
+            <AnimatedIcon icon={ArrowRightIcon} />
           </button>
         ) : loading ? (
           <span className="grid size-11 shrink-0 place-items-center text-[#008069]">
