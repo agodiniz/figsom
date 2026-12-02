@@ -8,6 +8,7 @@ import { Logo, Wordmark } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
+import { OfflineNotice } from "@/components/pwa/offline-notice"
 import { NAV_ITEMS } from "@/components/layout/nav-items"
 
 export function SiteHeader() {
@@ -52,6 +53,7 @@ export function SiteHeader() {
           )}
         </div>
       </div>
+      <OfflineNotice />
     </header>
   )
 }

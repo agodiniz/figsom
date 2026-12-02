@@ -20,6 +20,7 @@ const AUTH_ERRORS: Record<string, string> = {
 
 export function authErrorMessage(error: { code?: string; status?: number; message?: string } | null | undefined) {
   if (!error) return "Não deu certo. Tenta de novo."
+  if (typeof navigator !== "undefined" && !navigator.onLine) return "Você está sem internet."
   if (error.code && AUTH_ERRORS[error.code]) return AUTH_ERRORS[error.code]
   // Conferências do cadastro (lib/signup-rules.ts) já chegam com a mensagem em português.
   if (error.code?.startsWith("INVALID_") && error.message) return error.message

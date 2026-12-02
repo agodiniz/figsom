@@ -26,6 +26,7 @@ import {
   parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
 } from './request.ts';
 import { Billing, createWallet, DailyQuota, phoneFromJid, type ChargeDetail } from './credits.ts';
+import { createHeartbeat } from './heartbeat.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
@@ -64,6 +65,7 @@ const packLimiter = new SenderLimiter(MAX_PACKS_PER_SENDER, 10 * 60_000);
 const limitNotice = new SenderLimiter(1, 60 * 60_000);
 const cache = new LruCache<ConvertedSticker>(40);
 const billing = new Billing(new DailyQuota(FREE_PER_DAY), createWallet(DATABASE_URL), (message) => logError(message));
+const heartbeat = createHeartbeat(DATABASE_URL, (message) => logError(message));
 
 let socket: WASocket;
 let reconnectAttempt = 0;
@@ -383,9 +385,11 @@ async function connect(): Promise<void> {
     }
     if (connection === 'open') {
       reconnectAttempt = 0;
+      heartbeat.start();
       log('Bot conectado.');
     }
     if (connection === 'close' && !stopping && socket === current) {
+      heartbeat.stop();
       const status = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       if (status === DisconnectReason.loggedOut) {
         logError(`O celular desconectou o bot. Apague "${AUTH_DIR}" e rode de novo para gerar outro QR.`);
@@ -423,6 +427,7 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   log(`${signal}: terminando o pedido em andamento antes de sair.`);
   clearTimeout(reconnectTimer);
+  heartbeat.stop();
   await Promise.race([queue.idle(), new Promise((resolve) => setTimeout(resolve, 15_000))]);
   socket?.end(undefined);
   process.exit(0);

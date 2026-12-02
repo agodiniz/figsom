@@ -7,9 +7,16 @@ import { BottomNav } from "@/components/layout/bottom-nav"
 import { FloatingActions } from "@/components/layout/floating-actions"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
+import { AppUpdate } from "@/components/pwa/app-update"
+import { BotNotice } from "@/components/pwa/bot-notice"
+import { LowBalance } from "@/components/pwa/low-balance"
+import { PendingPixWatcher } from "@/components/pwa/pending-pix"
+import { PublishQueue } from "@/components/pwa/publish-queue"
+import { ServiceWorker } from "@/components/pwa/service-worker"
 import { Toaster } from "@/components/ui/sonner"
 import { BRAND_NAME } from "@/lib/brand"
 import { INSTALL_CAPTURE_SCRIPT } from "@/lib/install"
+import { STARTUP_IMAGES } from "@/lib/splash"
 import "./globals.css"
 
 const figtree = Figtree({
@@ -29,7 +36,7 @@ export const metadata: Metadata = {
   },
   description: "Vídeo do celular ou link do TikTok, Instagram e YouTube vira figurinha com som, entregue no seu WhatsApp.",
   applicationName: BRAND_NAME,
-  appleWebApp: { capable: true, title: "Figurinhas", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Figurinhas", statusBarStyle: "default", startupImage: STARTUP_IMAGES },
   openGraph: { siteName: BRAND_NAME, locale: "pt_BR", type: "website" },
 }
 
@@ -48,6 +55,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />
+          <BotNotice />
+          <LowBalance />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4">
             <BackHome />
             {children}
@@ -58,6 +67,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <BottomNav />
         <CookieConsentLoader />
         <InstallPrompt />
+        <ServiceWorker />
+        <PublishQueue />
+        <PendingPixWatcher />
+        <AppUpdate />
         <Toaster position="top-center" />
       </body>
     </html>

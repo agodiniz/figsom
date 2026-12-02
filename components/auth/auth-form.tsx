@@ -58,7 +58,7 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
   const [phone, setPhone] = useState("")
   const strengthId = useId()
   const hintId = useId()
-  const destination = safeReturnPath(returnTo) ?? "/pacotes"
+  const destination = safeReturnPath(returnTo) ?? "/feed"
   const signingUp = mode === "cadastro"
 
   /** Ao sair do campo: mostra o erro se tiver algo escrito errado. Enquanto digita: só limpa o erro. */

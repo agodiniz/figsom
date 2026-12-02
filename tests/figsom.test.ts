@@ -320,3 +320,32 @@ test("visibilidade: sem campo é pública, valor desconhecido é recusado", asyn
   assert.equal(parseVisibility("privada"), "privada")
   assert.equal(parseVisibility("secreta"), null)
 })
+
+test("service worker guarda a versão instalada do ffmpeg", async () => {
+  const { readFile } = await import("node:fs/promises")
+  const worker = await readFile(new URL("../public/sw.js", import.meta.url), "utf8")
+  const core = JSON.parse(await readFile(new URL("../node_modules/@ffmpeg/core/package.json", import.meta.url), "utf8"))
+  assert.ok(worker.includes(`"figsom-ffmpeg-${core.version}"`))
+})
+
+test("novidades não vistas, Pix vencido e pacote de recarga", async () => {
+  const { unseenNotes } = await import("../lib/changelog.ts")
+  const { isPixOver, PIX_GRACE_MS } = await import("../lib/pending-pix.ts")
+  const { rechargePackage } = await import("../lib/credit-packages.ts")
+  const notes = ["c", "b", "a"].map((id) => ({ id, title: id, items: [] }))
+  assert.deepEqual(unseenNotes(notes, "a").map((note) => note.id), ["c", "b"])
+  assert.deepEqual(unseenNotes(notes, "c"), [])
+  assert.deepEqual(unseenNotes(notes, "antiga").map((note) => note.id), ["c"])
+  const at = Date.parse("2026-12-02T12:00:00Z")
+  assert.equal(isPixOver("2026-12-02T12:00:00Z", at + PIX_GRACE_MS - 1), false)
+  assert.equal(isPixOver("2026-12-02T12:00:00Z", at + PIX_GRACE_MS + 1), true)
+  assert.equal(isPixOver("inválido", at), true)
+  assert.equal(rechargePackage("p200").id, "p200")
+  assert.equal(rechargePackage("não existe").id, "p70")
+})
+
+test("toda tela de abertura do iPhone existe", async () => {
+  const { access } = await import("node:fs/promises")
+  const { STARTUP_IMAGES } = await import("../lib/splash.ts")
+  for (const image of STARTUP_IMAGES) await access(new URL(`../public${image.url}`, import.meta.url))
+})

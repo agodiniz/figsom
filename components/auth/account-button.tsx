@@ -28,7 +28,7 @@ export function AccountButton() {
     if (pathname === "/entrar" || pathname === "/cadastro") return null
     return (
       <Link
-        href={`/entrar?volta=${encodeURIComponent(pathname)}`}
+        href="/entrar"
         aria-label="Entrar"
         className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full p-1 text-sm font-semibold text-[#111B21] transition-colors hover:bg-[#111B21]/5 sm:pr-4"
       >
@@ -48,6 +48,8 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
   const router = useRouter()
   async function signOut() {
     await authClient.signOut().catch(() => undefined)
+    // Apaga as páginas e figurinhas da conta guardadas para uso sem internet.
+    navigator.serviceWorker?.controller?.postMessage({ type: "sair" })
     router.replace("/")
     router.refresh()
   }

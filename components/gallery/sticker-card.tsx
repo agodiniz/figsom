@@ -10,6 +10,7 @@ import { LinkIcon } from "@/components/icons/link"
 import { SaveToPackIcon } from "@/components/packs/save-to-pack"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
+import { useBotDown } from "@/hooks/use-bot-down"
 import { formatClock } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
@@ -45,7 +46,8 @@ export function StickerCard({
   const source = viaProxy ? mediaPath(sticker.videoUrl) : sticker.videoUrl
   const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : sticker.thumbnailUrl
   const title = sticker.title || "Figurinha"
-  const botHref = soundStickerChatHref(sticker.id)
+  const botDown = useBotDown()
+  const botHref = botDown ? null : soundStickerChatHref(sticker.id)
   const showVideo = near && !broken
 
   // Perto da tela, o <video> existe (sem baixar nada: preload="none"); longe, sai do DOM.
@@ -225,7 +227,7 @@ export function StickerCard({
   )
 }
 
-/** Sem o número do bot configurado, o ícone abre as outras formas de mandar (criar no WhatsApp, vídeo, arquivo). */
+/** Sem o bot (não configurado ou fora do ar), o ícone abre as outras formas de mandar (criar no WhatsApp, vídeo, arquivo). */
 function SendDialog({ sticker, title, poster }: { sticker: Sticker; title: string; poster: string }) {
   const [open, setOpen] = useState(false)
   return (

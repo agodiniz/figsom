@@ -1,7 +1,7 @@
 "use client"
 
 import { Share, SquarePlus } from "lucide-react"
-import { useEffect, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 import { Logo } from "@/components/brand/logo"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DownloadIcon } from "@/components/icons/download"
@@ -12,11 +12,6 @@ import { dismissInstall, promptInstall, readInstallMode, subscribeInstall, type 
 /** Convite para instalar, logo na entrada. No Android e no computador abre o pedido do navegador; no iPhone explica o caminho. */
 export function InstallPrompt() {
   const mode = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallMode, () => "none")
-
-  useEffect(() => {
-    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return
-    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {})
-  }, [])
 
   if (mode === "none") return null
 

@@ -11,6 +11,7 @@ import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { useBotDown } from "@/hooks/use-bot-down"
 import { MAX_PACK_NAME, MAX_STICKERS_PER_PACK } from "@/lib/pack-rules"
 
 type Props = {
@@ -24,6 +25,7 @@ type Props = {
 /** Nome do pacote, ações (renomear, apagar) e o envio em lote pelo bot do WhatsApp. */
 export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
   const router = useRouter()
+  const botDown = useBotDown()
   const [renameOpen, setRenameOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -84,7 +86,7 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        {whatsappHref ? (
+        {whatsappHref && !botDown ? (
           <Button asChild className="h-12 px-5 text-base">
             <a href={whatsappHref} target="_blank" rel="noopener noreferrer" data-testid="send-pack">
               <WhatsappIcon className="size-5" />
@@ -149,6 +151,11 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
         </div>
       </div>
 
+      {count > 0 && botReady && botDown ? (
+        <p className="text-sm text-[#5c3d00] sm:order-last">
+          Nosso número do WhatsApp está fora do ar. O envio do pacote volta junto com ele.
+        </p>
+      ) : null}
       {count > 0 && !botReady ? (
         <p className="text-sm text-[#111B21]/60 sm:order-last">O envio do pacote pelo WhatsApp ainda não está ligado.</p>
       ) : null}

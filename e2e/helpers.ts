@@ -5,11 +5,17 @@ export const shots = process.env.E2E_SHOTS ?? "test-results/shots"
 
 export const FAKE_STICKER_ID = "00000000-0000-4000-8000-000000000000"
 
+/** O bot do WhatsApp, ligado ou fora do ar, sem depender do banco. */
+export function botIs(page: Page, online: boolean) {
+  return page.route("**/api/bot", (route) => route.fulfill({ json: { online } }))
+}
+
 /**
  * O dev costuma estar ligado ao Neon e ao Blob de verdade. A publicação é simulada para os testes
  * não colocarem figurinhas na galeria pública. Guarda o que foi enviado para conferir.
  */
 export async function mockPublish(page: Page) {
+  await botIs(page, true)
   const sent: { category: string | null; title: string | null; visibility: string | null }[] = []
   await page.route("**/api/stickers", async (route) => {
     if (route.request().method() !== "POST") return route.continue()

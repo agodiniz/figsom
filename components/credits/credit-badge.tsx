@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { authClient } from "@/lib/auth-client"
+import { setCreditStatus, type Recharge } from "@/lib/credit-status"
 import { cn } from "@/lib/utils"
 
 /** Evento que a loja dispara quando um Pix é pago, para o saldo do topo atualizar na hora. */
@@ -29,8 +30,10 @@ export function CreditBadge() {
       try {
         const response = await fetch("/api/creditos", { cache: "no-store" })
         if (!response.ok) return
-        const body = (await response.json()) as { balance?: number }
-        if (!stopped && typeof body.balance === "number") setBalance(body.balance)
+        const body = (await response.json()) as { balance?: number; recharge?: Recharge | null }
+        if (stopped || typeof body.balance !== "number") return
+        setBalance(body.balance)
+        setCreditStatus({ userId: userId as string, balance: body.balance, recharge: body.recharge ?? null })
       } catch {
         // Sem rede: fica o último saldo.
       }

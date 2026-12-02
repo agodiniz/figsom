@@ -10,6 +10,7 @@
     "start": "next start -H 0.0.0.0 -p 43123",
     "lint": "eslint",
     "test": "tsx --test tests/*.test.ts",
+    "splash": "tsx scripts/splash.mjs",
     "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {

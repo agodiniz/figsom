@@ -1,5 +1,5 @@
 import { getSql } from "@/lib/db"
-import type { CreditPackage } from "@/lib/credit-packages"
+import { LOW_BALANCE, rechargePackage, type CreditPackage } from "@/lib/credit-packages"
 import { FREE_PER_DAY } from "@/lib/free-quota"
 
 /**
@@ -115,6 +115,18 @@ export async function creditBalance(userId: string) {
   return Number(rows[0]?.balance ?? 0)
 }
 
+/** Pacote para oferecer a quem está com saldo baixo. null para quem tem saldo ou nunca teve créditos. */
+export async function rechargeOffer(userId: string, balance: number) {
+  if (balance > LOW_BALANCE) return null
+  const rows = await db()`
+    SELECT
+      EXISTS (SELECT 1 FROM credit_ledger WHERE "userId" = ${userId} AND delta > 0) AS "hadCredits",
+      (SELECT "packageId" FROM credit_orders WHERE "userId" = ${userId} AND status = 'PAID'
+       ORDER BY "paidAt" DESC LIMIT 1) AS "lastPackage"
+  `
+  if (!rows[0]?.hadCredits) return null
+  return { packageId: rechargePackage((rows[0].lastPackage as string | null) ?? null).id }
+}
 
 /**
  * Grátis de hoje (fuso de Brasília) já usadas pelo WhatsApp da conta. O bot só registra as grátis

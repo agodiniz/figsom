@@ -10,6 +10,8 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL,
+    // Com o service worker, as rotas simuladas dos testes poderiam não pegar. e2e/offline.spec.ts liga de novo.
+    serviceWorkers: "block",
     // O convite de instalar cobriria a página. e2e/install.spec.ts liga de novo.
     storageState: {
       cookies: [],

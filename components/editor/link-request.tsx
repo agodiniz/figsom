@@ -34,6 +34,10 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
       return
     }
     const name = VIDEO_PLATFORM_NAME[target.platform]
+    if (!navigator.onLine) {
+      setError("Sem internet não dá para buscar o link. Envie um vídeo do celular.")
+      return
+    }
     setError(null)
     setKeyboardHint(false)
     setLoading({ text: `Buscando o vídeo do ${name}…`, percent: null })

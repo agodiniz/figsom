@@ -19,6 +19,15 @@ export function findCreditPackage(id: unknown): CreditPackage | null {
   return CREDIT_PACKAGES.find((pack) => pack.id === id) ?? null
 }
 
+/** Com este saldo ou menos, quem já teve créditos vê o aviso para recarregar. */
+export const LOW_BALANCE = 5
+
+/** Pacote sugerido na recarga: o último comprado, se ainda existir, ou o mais escolhido. */
+export function rechargePackage(lastPackageId: string | null) {
+  const last = findCreditPackage(lastPackageId)
+  return last ?? CREDIT_PACKAGES.find((pack) => pack.featured) ?? CREDIT_PACKAGES[0]
+}
+
 /** Texto do Pix no app do banco. Sem emoji nem acento: os provedores recusam alguns caracteres. */
 export function pixDescription(pack: CreditPackage) {
   return `Figurinhas com audio - ${pack.credits} creditos`

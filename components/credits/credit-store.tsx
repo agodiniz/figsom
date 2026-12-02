@@ -12,8 +12,18 @@ import { CalendarXIcon, InfinityIcon, ZapIcon } from "@/components/icons/custom"
 import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { CREDIT_PACKAGES, discountPercent, pricePerCredit, type CreditPackage } from "@/lib/credit-packages"
+import { CREDIT_PACKAGES, discountPercent, findCreditPackage, pricePerCredit, type CreditPackage } from "@/lib/credit-packages"
+import { useBotDown } from "@/hooks/use-bot-down"
+import { authClient } from "@/lib/auth-client"
 import { formatBRL } from "@/lib/format"
+import {
+  clearPendingPix,
+  isPixOver,
+  readPendingPix,
+  savePendingPix,
+  takeRecharge,
+  type PendingPix,
+} from "@/lib/pending-pix"
 import { cn } from "@/lib/utils"
 
 type OrderStatus = "PENDING" | "PAID" | "EXPIRED" | "REFUNDED" | "FAILED"
@@ -29,18 +39,42 @@ const POLL_MS = 4000
 
 /**
  * Opções de créditos. Tocar numa opção abre o Pix, que espera o pagamento e confirma sozinho.
- * Fechar o Pix sem pagar cancela o pedido aqui (o provedor não cancela o Pix sozinho).
+ * Fechar o Pix sem pagar cancela o pedido aqui (o provedor não cancela o Pix sozinho). Sair da página ou do app não
+ * cancela: o Pix fica guardado no aparelho e reabre com o mesmo QR Code.
  */
 export function CreditStore() {
   const router = useRouter()
   const [selected, setSelected] = useState<CreditPackage | null>(null)
+  const [resume, setResume] = useState<PendingPix | null>(null)
   const pendingOrder = useRef<string | null>(null)
+  const botDown = useBotDown()
+  const { data: session } = authClient.useSession()
+  const userId = session?.user.id ?? null
+
+  useEffect(() => {
+    if (!userId) return
+    const pending = readPendingPix(userId)
+    const pendingPack = pending ? findCreditPackage(pending.packageId) : null
+    const recharge = findCreditPackage(takeRecharge())
+    queueMicrotask(() => {
+      if (pending && pendingPack) {
+        setResume(pending)
+        setSelected((current) => current ?? pendingPack)
+      } else if (recharge) {
+        setSelected((current) => current ?? recharge)
+      }
+    })
+  }, [userId])
 
   function close() {
     setSelected(null)
+    setResume(null)
     const orderId = pendingOrder.current
     pendingOrder.current = null
-    if (orderId) void cancel(orderId)
+    if (orderId) {
+      clearPendingPix(orderId)
+      void cancel(orderId)
+    }
   }
 
   async function cancel(orderId: string) {
@@ -61,6 +95,12 @@ export function CreditStore() {
 
   return (
     <>
+      {botDown ? (
+        <p data-testid="bot-down-store" className="rounded-2xl bg-[#FFF3D6] p-4 text-sm leading-relaxed text-[#5c3d00]">
+          Nosso número do WhatsApp está fora do ar e ainda não temos previsão de volta. Você pode comprar, mas os créditos só poderão ser usados
+          quando ele voltar. Eles não expiram.
+        </p>
+      ) : null}
       <ul className="grid gap-3" aria-label="Opções de créditos">
         {CREDIT_PACKAGES.map((option) => (
           <li key={option.id} className={cn(option.featured && "pt-3")}>
@@ -74,6 +114,8 @@ export function CreditStore() {
             <PixCheckout
               key={selected.id}
               option={selected}
+              userId={userId}
+              resume={resume?.packageId === selected.id ? resume : null}
               onPending={(orderId) => {
                 pendingOrder.current = orderId
               }}
@@ -130,17 +172,40 @@ function CreditOption({ option, onSelect }: { option: CreditPackage; onSelect: (
 
 function PixCheckout({
   option,
+  userId,
+  resume,
   onPending,
   onDone,
 }: {
   option: CreditPackage
+  userId: string | null
+  /** Pix deste pacote que ficou esperando: reabre o mesmo QR Code em vez de gerar outro. */
+  resume: PendingPix | null
   onPending: (orderId: string | null) => void
   onDone: () => void
 }) {
   const router = useRouter()
-  const [checkout, setCheckout] = useState<Checkout>({ phase: "creating" })
+  const [checkout, setCheckout] = useState<Checkout>(() =>
+    resume
+      ? {
+          phase: "waiting",
+          orderId: resume.orderId,
+          brCode: resume.brCode,
+          qrCode: resume.qrCode,
+          expiresAt: resume.expiresAt,
+        }
+      : { phase: "creating" },
+  )
   const [copied, setCopied] = useState(false)
-  const started = useRef(false)
+  const started = useRef(resume !== null)
+  const open = useRef(true)
+
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
 
   const create = useCallback(async () => {
     setCheckout({ phase: "creating" })
@@ -156,6 +221,18 @@ function PixCheckout({
         setCheckout({ phase: "error", message: data.error ?? "Não deu para gerar o Pix agora." })
         return
       }
+      // Janela fechada enquanto o Pix era gerado: não volta depois sozinho.
+      if (userId && open.current) {
+        savePendingPix({
+          userId,
+          orderId: data.order.id,
+          packageId: option.id,
+          credits: option.credits,
+          brCode: data.pix.brCode,
+          qrCode: data.pix.qrCode,
+          expiresAt: data.pix.expiresAt,
+        })
+      }
       setCheckout({
         phase: "waiting",
         orderId: data.order.id,
@@ -166,7 +243,7 @@ function PixCheckout({
     } catch {
       setCheckout({ phase: "error", message: "Sem conexão. Confere a internet e tenta de novo." })
     }
-  }, [option.id])
+  }, [option.id, option.credits, userId])
 
   useEffect(() => {
     if (started.current) return
@@ -175,6 +252,7 @@ function PixCheckout({
   }, [create])
 
   const orderId = checkout.phase === "waiting" ? checkout.orderId : null
+  const expiresAt = checkout.phase === "waiting" ? checkout.expiresAt : null
 
   // Só o Pix à espera de pagamento é cancelado ao fechar; pago, vencido ou com erro não tem o que cancelar.
   // Chaves para não devolver nada: o React 19 chama como limpeza qualquer retorno que não seja undefined.
@@ -183,7 +261,9 @@ function PixCheckout({
   }, [orderId, onPending])
 
   useEffect(() => {
-    if (!orderId) return
+    if (!orderId || !expiresAt) return
+    const waitingOrder = orderId
+    const limit = expiresAt
     let stopped = false
     let busy = false
     async function poll() {
@@ -195,10 +275,12 @@ function PixCheckout({
         const data = (await response.json()) as { order: { status: OrderStatus }; balance: number }
         if (stopped) return
         if (data.order.status === "PAID") {
+          clearPendingPix(waitingOrder)
           setCheckout({ phase: "paid", balance: data.balance })
           notifyCreditsChanged()
           router.refresh()
-        } else if (data.order.status !== "PENDING") {
+        } else if (data.order.status !== "PENDING" || isPixOver(limit)) {
+          clearPendingPix(waitingOrder)
           setCheckout({ phase: "expired" })
         }
       } catch {
@@ -207,6 +289,7 @@ function PixCheckout({
         busy = false
       }
     }
+    void poll()
     const timer = window.setInterval(poll, POLL_MS)
     // Quem paga no celular sai para o app do banco. Ao voltar, confere na hora.
     const onVisible = () => document.visibilityState === "visible" && void poll()
@@ -216,7 +299,7 @@ function PixCheckout({
       window.clearInterval(timer)
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [orderId, router])
+  }, [orderId, expiresAt, router])
 
   async function copy(code: string) {
     try {
@@ -314,7 +397,7 @@ function PixCheckout({
           </p>
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
             Abra o app do banco, escolha Pix copia e cola e cole o código. Vale até {formatTime(checkout.expiresAt)}.
-            Deixe esta tela aberta: ela confirma sozinha. Fechar cancela este Pix.
+            Pode ir ao banco e voltar: este QR Code fica guardado aqui. Fechar esta janela cancela o Pix.
           </p>
         </div>
       ) : null}

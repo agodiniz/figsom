@@ -1,5 +1,9 @@
 import type { NextConfig } from "next"
 
+// Muda a cada deploy. Fica no ambiente para os processos do build usarem todos o mesmo valor.
+process.env.NEXT_PUBLIC_FIGSOM_BUILD ??=
+  process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now())
+
 const scriptSrc =
   process.env.NODE_ENV === "development"
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:"

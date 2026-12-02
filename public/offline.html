@@ -10,6 +10,8 @@
       svg { width: 72px; height: 72px; }
       h1 { margin: 0; font-size: 1.5rem; }
       p { margin: 0; max-width: 20rem; line-height: 1.5; }
+      nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+      a { color: #008069; font-weight: 600; padding: 0.5rem; }
       button { height: 2.75rem; padding: 0 1.5rem; border: 0; border-radius: 999px; background: #25d366; color: #111b21; font: inherit; font-weight: 600; cursor: pointer; }
     </style>
   </head>
@@ -24,7 +26,12 @@
       </g>
     </svg>
     <h1>Você está sem internet</h1>
-    <p>Confira a conexão e tente de novo.</p>
+    <p>Esta página ainda não foi guardada neste aparelho. O que já foi aberto continua funcionando.</p>
     <button type="button" onclick="location.reload()">Tentar de novo</button>
+    <nav aria-label="Páginas guardadas">
+      <a href="/criar">Criar figurinha</a>
+      <a href="/feed">Feed</a>
+      <a href="/figurinhas">Figurinhas</a>
+    </nav>
   </body>
 </html>

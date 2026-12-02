@@ -179,3 +179,8 @@
   background-image: url("/chat-wallpaper.svg");
   background-size: 200px 200px;
 }
+
+/* A faixa de offline aumenta o topo: o que gruda abaixo dele desce junto. */
+:root:has([data-offline-notice]) {
+  --notice-height: 2.25rem;
+}

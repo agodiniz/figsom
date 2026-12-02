@@ -6,6 +6,7 @@ import { blobAuth, blobConfigured, getSql } from "@/lib/db"
 import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
 import { isCategory, normalizeSearch } from "@/lib/categories"
+import { isUuid } from "@/lib/pack-rules"
 import { listStickers } from "@/lib/stickers"
 import { parseVisibility } from "@/lib/visibility"
 import { validateSticker } from "@/lib/validate-sticker"
@@ -141,6 +142,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Escolha se a figurinha é pública ou privada." }, { status: 400 })
   }
   const isPrivate = visibility === "privada"
+  // Id do envio, escolhido pelo aparelho: a fila offline tenta de novo sem saber se a primeira chegou.
+  const submission = form.get("envio")
+  if (submission !== null && (typeof submission !== "string" || !isUuid(submission))) {
+    return NextResponse.json({ error: "Envio inválido." }, { status: 400 })
+  }
+  const sourceHash = submission ? `envio:${submission}` : null
   // Criar não pede conta; quem está conectado vira dono e acha a figurinha em "Minhas figurinhas".
   const user = await getCurrentUser(request.headers)
   const id = crypto.randomUUID()
@@ -154,6 +161,16 @@ export async function POST(request: Request) {
       },
       { status: 503 },
     )
+  }
+
+  if (sourceHash) {
+    try {
+      const sent = await sql`SELECT id FROM stickers WHERE "sourceHash" = ${sourceHash} LIMIT 1`
+      if (sent[0]) return NextResponse.json({ id: String(sent[0].id) })
+    } catch (error) {
+      console.error("publish lookup failed", safeErrorMessage(error))
+      return NextResponse.json({ error: "Não deu para publicar agora. Tenta de novo." }, { status: 502 })
+    }
   }
 
   let videoUrl: string | null = null
@@ -189,8 +206,8 @@ export async function POST(request: Request) {
     })
     thumbnailUrl = thumbBlob.url
     await sql`
-      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId")
-      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null})
+      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId", "sourceHash")
+      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash})
     `
     if (!isPrivate) {
       try {

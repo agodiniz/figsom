@@ -36,7 +36,7 @@ function isSnoozed() {
   }
 }
 
-function isInstalled() {
+export function isInstalled() {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true

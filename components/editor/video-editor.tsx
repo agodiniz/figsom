@@ -16,6 +16,9 @@ import { computeCrop } from "@/lib/crop"
 import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
 import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export-sticker"
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
+import { PUBLISHED_EVENT, publishForm, queueSticker, type StickerDraft } from "@/lib/publish-sticker"
+import { armReadySignal } from "@/lib/ready-signal"
+import { useBotDown } from "@/hooks/use-bot-down"
 import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
 import { authClient } from "@/lib/auth-client"
 import type { Visibility } from "@/lib/visibility"
@@ -37,6 +40,7 @@ type PublishState =
   | { status: "idle" }
   | { status: "publishing"; progress: number }
   | { status: "published"; id: string }
+  | { status: "queued"; draftId: string }
   | { status: "unavailable"; message: string }
   | { status: "failed"; message: string }
 
@@ -81,7 +85,7 @@ function Editor() {
   const categoryRef = useRef<HTMLFieldSetElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const doneRef = useRef<HTMLElement>(null)
-  const publishArgs = useRef<[Blob, Blob | null] | null>(null)
+  const publishArgs = useRef<[string, Blob, Blob | null] | null>(null)
   const [status, setStatus] = useState("")
   const [progress, setProgress] = useState(0)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
@@ -120,6 +124,18 @@ function Editor() {
         URL.revokeObjectURL(whatsappRef.current)
       }
     }
+  }, [])
+
+  // A fila publicou a figurinha que ficou esperando a internet.
+  useEffect(() => {
+    const onPublished = (event: Event) => {
+      const { draftId, id } = (event as CustomEvent<{ draftId: string; id: string }>).detail
+      setPublish((state) =>
+        state.status === "queued" && state.draftId === draftId ? { status: "published", id } : state,
+      )
+    }
+    window.addEventListener(PUBLISHED_EVENT, onPublished)
+    return () => window.removeEventListener(PUBLISHED_EVENT, onPublished)
   }, [])
 
   async function accept(file: File) {
@@ -170,6 +186,7 @@ function Editor() {
       categoryRef.current?.querySelector("button")?.focus({ preventScroll: true })
       return
     }
+    const ready = armReadySignal()
     stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
     const video = videoRef.current
     if (video) {
@@ -248,6 +265,7 @@ function Editor() {
       setResultUrl(fullUrl)
       setWhatsappUrl(waUrl)
       setPhase("done")
+      ready.play()
       if (full.size > MAX_PUBLISH_VIDEO_BYTES || !whatsapp) {
         setPublish({
           status: "failed",
@@ -257,9 +275,10 @@ function Editor() {
         })
         return
       }
-      publishArgs.current = [full, whatsapp === full ? null : whatsapp]
-      void publishSticker(full, whatsapp === full ? null : whatsapp)
+      publishArgs.current = [crypto.randomUUID(), full, whatsapp === full ? null : whatsapp]
+      void publishSticker(...publishArgs.current)
     } catch (exportError) {
+      ready.cancel()
       console.error(exportError)
       setPhase("edit")
       setError(
@@ -270,7 +289,7 @@ function Editor() {
     }
   }
 
-  async function publishSticker(video: Blob, whatsapp: Blob | null) {
+  async function publishSticker(draftId: string, video: Blob, whatsapp: Blob | null) {
     setPublish({ status: "publishing", progress: 0 })
     let thumb: Blob
     try {
@@ -291,17 +310,22 @@ function Editor() {
       return
     }
     setPublish({ status: "publishing", progress: 0 })
-    const form = new FormData()
-    form.append("video", new File([video], "figurinha.mp4", { type: "video/mp4" }))
-    if (whatsapp) {
-      form.append("whatsapp", new File([whatsapp], "figurinha-whatsapp.mp4", { type: "video/mp4" }))
+    const draft: StickerDraft = {
+      id: draftId,
+      userId: session?.user.id ?? null,
+      video,
+      whatsapp,
+      thumb,
+      title: title.trim(),
+      category: category ?? "",
+      visibility,
     }
-    form.append("thumbnail", new File([thumb], "capa.jpg", { type: "image/jpeg" }))
-    if (title.trim()) form.append("title", title.trim())
-    if (category) form.append("category", category)
-    form.append("visibility", visibility)
+    if (!navigator.onLine) {
+      await keepForLater(draft)
+      return
+    }
     try {
-      const response = await uploadWithProgress("/api/stickers", form, (progress) =>
+      const response = await uploadWithProgress("/api/stickers", publishForm(draft), (progress) =>
         setPublish((state) => (state.status === "publishing" ? { status: "publishing", progress } : state)),
       )
       const data = response.data
@@ -320,6 +344,16 @@ function Editor() {
         status: "failed",
         message: data.error ?? "Não deu para publicar. O arquivo está pronto para baixar.",
       })
+    } catch {
+      await keepForLater(draft)
+    }
+  }
+
+  async function keepForLater(draft: StickerDraft) {
+    // Antes de guardar: a fila pode publicar na hora e avisar este estado.
+    setPublish({ status: "queued", draftId: draft.id })
+    try {
+      await queueSticker(draft)
     } catch {
       setPublish({ status: "failed", message: "Sem conexão para publicar. O arquivo está pronto para baixar." })
     }
@@ -711,6 +745,21 @@ function PublishStatus({
       </div>
     )
   }
+  if (state.status === "queued") {
+    return (
+      <div
+        data-testid="publish-status"
+        aria-live="polite"
+        className="flex items-start gap-2.5 rounded-2xl bg-white p-4 text-sm leading-relaxed ring-1 ring-[#111B21]/8"
+      >
+        <AnimatedIcon icon={CircleAlertIcon} autoplay className="mt-0.5 text-[#008069]" />
+        <p className="flex-1">
+          Sem internet. A figurinha ficou guardada neste aparelho e será {isPrivate ? "salva" : "publicada"} quando a
+          conexão voltar e o app estiver aberto.
+        </p>
+      </div>
+    )
+  }
   return (
     <div
       data-testid="publish-status"
@@ -735,6 +784,7 @@ function PublishStatus({
  * configurado, o arquivo é baixado, para a figurinha não se perder.
  */
 function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downloadHref: string }) {
+  const botDown = useBotDown()
   const primary =
     "inline-flex h-14 w-full touch-manipulation items-center justify-center gap-2.5 rounded-full bg-[#25D366] px-5 text-base font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
   if (publish.status === "idle" || publish.status === "publishing") {
@@ -745,7 +795,7 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
       </button>
     )
   }
-  const botHref = publish.status === "published" ? soundStickerChatHref(publish.id) : null
+  const botHref = publish.status === "published" && !botDown ? soundStickerChatHref(publish.id) : null
   if (botHref) {
     return (
       <div className="grid gap-2">
@@ -766,10 +816,23 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
     )
   }
   return (
-    <a data-testid="download-sticker" href={downloadHref} download="figurinha-com-audio-whatsapp.mp4" className={primary}>
-      <AnimatedIcon icon={DownloadIcon} />
-      Baixar figurinha
-    </a>
+    <div className="grid gap-2">
+      <a
+        data-testid="download-sticker"
+        href={downloadHref}
+        download="figurinha-com-audio-whatsapp.mp4"
+        className={primary}
+      >
+        <AnimatedIcon icon={DownloadIcon} />
+        Baixar figurinha
+      </a>
+      {botDown ? (
+        <p data-testid="bot-down-hint" className="text-center text-sm text-[#111B21]/65">
+          Nosso número do WhatsApp está fora do ar. Baixe agora; quando ele voltar, dá para receber com som
+          {publish.status === "published" ? " a partir da figurinha salva." : "."}
+        </p>
+      ) : null}
+    </div>
   )
 }
 

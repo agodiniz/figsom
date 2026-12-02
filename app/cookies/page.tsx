@@ -78,7 +78,10 @@ export default function CookiesPage() {
         <p>
           A escolha também fica guardada no armazenamento local do navegador (figsom-consent), para o aviso não
           voltar a cada página. O mesmo armazenamento lembra quando você fechou o convite para instalar o site
-          (figsom-install). Não usamos cookies de publicidade nem de terceiros.
+          (figsom-install) e o aviso de saldo (figsom-saldo), quais novidades você já viu (figsom-novidades) e o Pix que
+          está esperando pagamento (figsom-pix). Para abrir sem internet, o navegador guarda cópias das páginas, das
+          figurinhas vistas e, se você estiver conectado, da sua conta; as da conta são apagadas quando você sai. A
+          figurinha criada sem internet fica no aparelho até ser publicada. Não usamos cookies de publicidade nem de terceiros.
         </p>
       </LegalSection>
 

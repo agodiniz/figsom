@@ -49,7 +49,7 @@ export function GalleryFilters({ search, category }: { search: string; category:
           event.preventDefault()
           go(text, category)
         }}
-        className="sticky top-16 z-20 -mx-4 bg-[#FCF5EB]/90 px-4 py-2 backdrop-blur-md"
+        className="sticky top-[calc(4rem+var(--notice-height,0px))] z-20 -mx-4 bg-[#FCF5EB]/90 px-4 py-2 backdrop-blur-md"
       >
         <div className="relative">
           <label htmlFor="busca" className="sr-only">

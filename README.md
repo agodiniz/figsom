@@ -34,8 +34,28 @@ O manifesto fica em [app/manifest.ts](app/manifest.ts) e os ícones em `public/i
 para instalar aparece ([components/install/install-prompt.tsx](components/install/install-prompt.tsx)): no Android e
 no computador (Chrome, Edge, Samsung Internet) **Instalar** abre o pedido do navegador; no iPhone, que não tem esse
 pedido, mostra o caminho até **Adicionar à Tela de Início**. Fechado, só volta depois de 7 dias, e não aparece no app
-já instalado. O `public/sw.js` só mostra `public/offline.html` quando falta internet, não guarda páginas, e é
-registrado apenas em produção.
+já instalado. As telas de abertura do iPhone (`public/splash`) saem de `npm run splash`, com a lista de tamanhos em
+[lib/splash.ts](lib/splash.ts).
+
+### Sem internet
+
+O [`public/sw.js`](public/sw.js) só é registrado em produção. Com internet, páginas e API vêm da rede. Sem internet, abrem as cópias: páginas
+públicas, capas da home e do feed (uma seleção por dia) e, para quem está conectado, as páginas da conta. No app instalado também
+ficam o conversor (31 MB, descompactado), os vídeos do feed guardado e as figurinhas da conta. Com economia de dados ligada, nada é
+baixado antes. Sair da conta apaga as cópias dela. Pix, login, link de vídeo, busca e o bot precisam de internet.
+
+Figurinha criada sem internet entra numa fila no aparelho ([lib/publish-sticker.ts](lib/publish-sticker.ts)) e é
+publicada quando o app estiver aberto com conexão. O campo `envio` (em `sourceHash`) impede publicar duas vezes.
+
+### Versão nova
+
+`/api/versao` diz a versão no ar. O app aberto compara com a sua e mostra **Atualizar** com as novidades de
+[lib/changelog.ts](lib/changelog.ts): acrescente uma entrada no topo a cada mudança que as pessoas percebam.
+
+### Pix e saldo
+
+O Pix à espera fica no aparelho ([lib/pending-pix.ts](lib/pending-pix.ts)) e reabre com o mesmo QR Code; fechar a janela
+cancela. Com 5 créditos ou menos, quem já teve créditos vê **Recarregar**, com o último pacote comprado.
 
 ## Variáveis
 
@@ -83,6 +103,11 @@ Um arquivo baixado não vira figurinha com som: o WhatsApp não aceita importar 
 `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` preenchida, o feed e o editor mostram **Receber com som no WhatsApp**, que
 abre `wa.me/<número>` com o código `FIG-<id>` escrito. O bot também aceita um link de TikTok, Instagram ou
 YouTube mandado direto no WhatsApp.
+
+O bot grava a hora em `bot_status` (`sql/013_bot_status.sql`) a cada minuto enquanto está conectado. Três minutos sem
+sinal, ou nenhum sinal, e o site avisa que o número está fora do ar e troca **Receber no WhatsApp** por baixar. Volta
+sozinho com o bot. Rode `npm run migrate` e atualize o bot antes de religá-lo. Um número bloqueado que continue conectado
+não é detectado.
 
 ## Conta e pacotes de figurinhas
 
@@ -133,7 +158,7 @@ token de `ASAAS_WEBHOOK_TOKEN`.
 
 Usa a API v2 da AbacatePay, checkout transparente ([lib/abacatepay.ts](lib/abacatepay.ts)).
 
-- `GET /api/creditos`: saldo e pacotes.
+- `GET /api/creditos`: saldo, pacotes e, com saldo baixo, o pacote sugerido (`recharge`).
 - `POST /api/creditos/pix` com `{ "pacote": "p70" }`: cria o pedido e o Pix e devolve `pix.brCode` (copia e cola) e `pix.qrCode` (imagem).
 - `GET /api/creditos/pix?pedido=<id>`: status do pedido e saldo. Se o webhook atrasar, consulta o provedor e credita.
 - `POST /api/webhooks/abacatepay`: webhook v2. Confere `X-Webhook-Secret` e a assinatura HMAC `X-Webhook-Signature` do corpo cru, e credita no `transparent.completed` e estorna no `transparent.refunded`.
@@ -149,7 +174,7 @@ eventos do Modo Teste, e `POST /v2/transparents/simulate-payment?id=<pix_char_�
 
 ## Busca e categorias
 
-O feed fica em `/feed`, com busca pelo nome e filtro por categoria guardados na URL (`/feed?q=risada&categoria=memes`), então
+A home mostra 12 figurinhas e leva ao feed, que fica em `/feed`, com busca pelo nome e filtro por categoria guardados na URL (`/feed?q=risada&categoria=memes`), então
 dá para compartilhar uma busca. A busca ignora acento e maiúsculas. As categorias são fixas, ficam em
 `lib/categories.ts` e na regra `stickers_category_check` de `sql/002_categories.sql`: ao mudar uma, mude a
 outra (um teste confere). Quem publica é obrigado a escolher a categoria no editor (as figurinhas antigas ficam sem). `npm run migrate`

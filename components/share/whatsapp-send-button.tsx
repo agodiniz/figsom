@@ -8,6 +8,7 @@ import { StickerIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { MessageCircleIcon } from "@/components/icons/message-circle"
 import { SendIcon } from "@/components/icons/send"
+import { useBotDown } from "@/hooks/use-bot-down"
 import { cn } from "@/lib/utils"
 import { isIOSDevice } from "@/lib/export-plan"
 import {
@@ -113,10 +114,16 @@ export function WhatsappSendButton({
     fallbackVideo()
   }
 
-  const botHref = stickerId ? soundStickerChatHref(stickerId) : null
+  const botDown = useBotDown()
+  const botHref = stickerId && !botDown ? soundStickerChatHref(stickerId) : null
 
   return (
     <div className="grid gap-2">
+      {botDown ? (
+        <p className="rounded-2xl bg-[#FFF3D6] px-3 py-2 text-sm leading-relaxed text-[#5c3d00]">
+          Nosso número está fora do ar, então o envio com som por ele está parado. Estas opções funcionam:
+        </p>
+      ) : null}
       {botHref ? (
         <a
           href={botHref}
