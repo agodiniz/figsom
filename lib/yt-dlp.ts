@@ -1,5 +1,6 @@
 /**
- * yt-dlp no servidor: hoje é o único jeito que acha o vídeo de posts públicos do Instagram sem login.
+ * yt-dlp no servidor: hoje é o único jeito que acha o vídeo de posts públicos do Instagram sem login,
+ * e a reserva quando o YouTube recusa o youtubei.js.
  * O build baixa o binário em bin/yt-dlp (scripts/fetch-yt-dlp.mjs). YTDLP_PATH troca o caminho.
  */
 import { execFile } from "node:child_process"
@@ -37,7 +38,7 @@ export function ytDlpPath() {
 export type YtDlpVideo = { url: string; title?: string; headers: Record<string, string> }
 
 /** Pede ao yt-dlp o endereço de um MP4 com vídeo e som juntos, sem baixar nada. */
-export async function ytDlpVideo(link: string, timeoutMs = 40_000): Promise<YtDlpVideo> {
+export async function ytDlpVideo(link: string, timeoutMs = 40_000, format = "b[ext=mp4]/b"): Promise<YtDlpVideo> {
   const bin = await ytDlpPath()
   if (!bin) throw new Error("yt-dlp não está instalado")
   const args = [
@@ -45,8 +46,11 @@ export async function ytDlpVideo(link: string, timeoutMs = 40_000): Promise<YtDl
     "--no-playlist",
     "--no-warnings",
     "--no-cache-dir",
+    // Sem um runtime JS, o yt-dlp não acha os formatos do YouTube com vídeo e som juntos.
+    "--js-runtimes",
+    `node:${process.execPath}`,
     "-f",
-    "b[ext=mp4]/b",
+    format,
     "-j",
     "--",
     link,

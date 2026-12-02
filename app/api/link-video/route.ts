@@ -61,7 +61,9 @@ export async function POST(request: Request) {
   const hint =
     link.platform === "instagram"
       ? "Confira se o post é público (conta privada não dá)."
-      : "Confira se o link está certo e o vídeo é público."
+      : link.platform === "youtube"
+        ? "Tenta de novo daqui a pouco ou envie o vídeo do celular."
+        : "Confira se o link está certo e o vídeo é público."
   return NextResponse.json(
     { error: `Não consegui pegar esse vídeo do ${VIDEO_PLATFORM_NAME[link.platform]}. ${hint}` },
     { status: 422 },

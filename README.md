@@ -197,7 +197,7 @@ aparece em `/figurinhas` nem muda de visibilidade. Rode `npm run migrate` antes 
 Em `/criar`, **Colar link** lê a área de transferência e busca o vídeo de TikTok, Instagram ou YouTube. A
 rota `/api/link-video` acha o arquivo com `@tobyg74/tiktok-api-dl`, `instagram-url-direct` e `youtubei.js`
 e repassa em stream, sem gravar nada (até 100 MB, 10 links a cada 10 minutos por IP). O editor recebe o
-vídeo como um upload, com o mesmo corte e enquadramento. No YouTube vem a versão 360p. Instagram só com post
+vídeo como um upload, com o mesmo corte e enquadramento. No YouTube vem a versão 360p, com o `yt-dlp` de reserva. Instagram só com post
 público. Esses scrapers quebram quando as plataformas mudam, e aí é preciso atualizar a versão. O bot usa cliente não oficial e o número pode ser
 bloqueado. Leia o README do bot antes de ligar.
 

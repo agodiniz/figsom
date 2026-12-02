@@ -190,6 +190,8 @@ async function viaYtDlp(link: string, maxBytes: number, clip?: LinkClip): Promis
   return withTempDir(async (dir) => {
     const args = [
       '--ignore-config', '--no-playlist', '--no-warnings', '-q', '--max-filesize', String(maxBytes),
+      // Sem um runtime JS, o yt-dlp não acha os formatos do YouTube com vídeo e som juntos.
+      '--js-runtimes', `node:${process.execPath}`,
       '-f', 'b[ext=mp4][vcodec!=none][acodec!=none]/b[vcodec!=none][acodec!=none]/b',
       ...(clip ? ['--download-sections', `*${clip.start}-${clip.start + clip.seconds}`, ...(clip.start > 0 ? ['--force-keyframes-at-cuts'] : [])] : []),
       '-o', join(dir, 'video.%(ext)s'), '--', link,

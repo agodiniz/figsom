@@ -84,17 +84,31 @@ const SOURCES: Record<VideoPlatform, Source[]> = {
         if (!id) throw new LinkVideoError("Não reconheci esse link do YouTube.")
         const { Innertube, Log } = await import("youtubei.js")
         Log.setLevel(Log.Level.NONE)
-        const yt = await Innertube.create({ retrieve_player: false })
-        for (const client of ["ANDROID", "MWEB"] as const) {
-          const info = await yt.getBasicInfo(id, { client }).catch(() => undefined)
+        const reasons: string[] = []
+        // O YouTube recusa algumas sessões de servidor: se a primeira falhar, tenta com outra, gerada aqui.
+        for (const generate_session_locally of [false, true]) {
+          const info = await Innertube.create({ retrieve_player: false, generate_session_locally })
+            .then((yt) => yt.getBasicInfo(id, { client: "ANDROID" }))
+            .catch((error: unknown) => void reasons.push(error instanceof Error ? error.message : String(error)))
           const formats = (info?.streaming_data?.formats ?? []).filter(
             (f) => f.url && f.has_audio !== false && f.mime_type?.startsWith("video/mp4"),
           )
           if (formats.length) {
             return httpsOnly(formats.map((f) => f.url)).map((url) => ({ url, title: info?.basic_info.title }))
           }
+          const status = info?.playability_status
+          if (status) reasons.push([status.status, status.reason].filter(Boolean).join(" "))
         }
-        throw new Error("nenhum formato com áudio")
+        throw new Error(`nenhum formato com áudio (${reasons.join("; ")})`)
+      },
+    },
+    {
+      name: "yt-dlp",
+      timeoutMs: 42_000,
+      async resolve(link) {
+        // Só MP4 direto: uma playlist HLS não serve para repassar em stream.
+        const video = await ytDlpVideo(link, 40_000, "b[ext=mp4][protocol=https]")
+        return httpsOnly([video.url]).map((url) => ({ url, title: video.title, headers: video.headers }))
       },
     },
   ],
