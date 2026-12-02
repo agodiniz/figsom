@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test"
 
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:43123"
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 180_000,
@@ -7,7 +9,12 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:43123",
+    baseURL,
+    // O convite de instalar cobriria a página. e2e/install.spec.ts liga de novo.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: "figsom-install", value: "9999999999999" }] }],
+    },
   },
   projects: [
     { name: "mobile-webkit", use: { ...devices["iPhone 13"] } },

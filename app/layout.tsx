@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
+import { InstallPrompt } from "@/components/install/install-prompt"
 import { BackHome } from "@/components/layout/back-home"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { FloatingActions } from "@/components/layout/floating-actions"
@@ -8,6 +9,7 @@ import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
 import { Toaster } from "@/components/ui/sonner"
 import { BRAND_NAME } from "@/lib/brand"
+import { INSTALL_CAPTURE_SCRIPT } from "@/lib/install"
 import "./globals.css"
 
 const figtree = Figtree({
@@ -27,6 +29,7 @@ export const metadata: Metadata = {
   },
   description: "Vídeo do celular ou link do TikTok, Instagram e YouTube vira figurinha com som, entregue no seu WhatsApp.",
   applicationName: BRAND_NAME,
+  appleWebApp: { capable: true, title: "Figurinhas", statusBarStyle: "default" },
   openGraph: { siteName: BRAND_NAME, locale: "pt_BR", type: "website" },
 }
 
@@ -41,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${figtree.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />
@@ -53,6 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <FloatingActions />
         <BottomNav />
         <CookieConsentLoader />
+        <InstallPrompt />
         <Toaster position="top-center" />
       </body>
     </html>

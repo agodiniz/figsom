@@ -28,6 +28,15 @@ npm run lint
 npm run build
 ```
 
+## Instalar (PWA)
+
+O manifesto fica em [app/manifest.ts](app/manifest.ts) e os ícones em `public/icons`. Ao entrar no site, o convite
+para instalar aparece ([components/install/install-prompt.tsx](components/install/install-prompt.tsx)): no Android e
+no computador (Chrome, Edge, Samsung Internet) **Instalar** abre o pedido do navegador; no iPhone, que não tem esse
+pedido, mostra o caminho até **Adicionar à Tela de Início**. Fechado, só volta depois de 7 dias, e não aparece no app
+já instalado. O `public/sw.js` só mostra `public/offline.html` quando falta internet, não guarda páginas, e é
+registrado apenas em produção.
+
 ## Variáveis
 
 Copie `.env.example` para `.env.local`. Sem elas o app abre: o feed avisa que o banco não está ligado e a publicação explica que ainda não está configurada. O download local continua funcionando. Não coloque segredo no git.

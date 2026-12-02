@@ -1,0 +1,70 @@
+"use client"
+
+import { Share, SquarePlus } from "lucide-react"
+import { useEffect, useSyncExternalStore } from "react"
+import { Logo } from "@/components/brand/logo"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { DownloadIcon } from "@/components/icons/download"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { dismissInstall, promptInstall, readInstallMode, subscribeInstall, type InstallMode } from "@/lib/install"
+
+/** Convite para instalar, logo na entrada. No Android e no computador abre o pedido do navegador; no iPhone explica o caminho. */
+export function InstallPrompt() {
+  const mode = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallMode, () => "none")
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {})
+  }, [])
+
+  if (mode === "none") return null
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && dismissInstall()}>
+      <DialogContent data-testid="install-prompt" className="gap-5 rounded-3xl p-6">
+        <DialogHeader className="items-center text-center">
+          <Logo className="size-16" />
+          <DialogTitle className="mt-1 text-xl leading-tight font-bold">
+            {mode === "ios" ? "Adicionar à tela de início?" : "Instalar o Figurinhas com áudio?"}
+          </DialogTitle>
+          <DialogDescription className="text-base text-[#111B21]/75">
+            Abra direto pelo ícone, em tela cheia, sem procurar o site.
+          </DialogDescription>
+        </DialogHeader>
+
+        {mode === "ios" ? (
+          <>
+            <ol className="grid gap-3 rounded-2xl bg-[#FCF5EB] p-4 text-base">
+              <li className="flex items-start gap-3">
+                <Share aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[#008069]" />
+                <span>
+                  Toque em <strong>Compartilhar</strong> no navegador. Se não aparecer, toque antes em <strong>•••</strong>.
+                </span>
+              </li>
+              <li className="flex items-start gap-3">
+                <SquarePlus aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[#008069]" />
+                <span>
+                  Escolha <strong>Adicionar à Tela de Início</strong> e confirme em <strong>Adicionar</strong>.
+                </span>
+              </li>
+            </ol>
+            <Button type="button" className="h-12 text-base" onClick={dismissInstall}>
+              Entendi
+            </Button>
+          </>
+        ) : (
+          <div className="grid gap-2">
+            <Button type="button" className="h-12 text-base" onClick={() => void promptInstall().catch(() => {})}>
+              <AnimatedIcon icon={DownloadIcon} size={20} />
+              Instalar
+            </Button>
+            <Button type="button" variant="ghost" className="h-12 text-base" onClick={dismissInstall}>
+              Agora não
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}

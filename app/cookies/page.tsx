@@ -77,7 +77,8 @@ export default function CookiesPage() {
         </div>
         <p>
           A escolha também fica guardada no armazenamento local do navegador (figsom-consent), para o aviso não
-          voltar a cada página. Não usamos cookies de publicidade nem de terceiros.
+          voltar a cada página. O mesmo armazenamento lembra quando você fechou o convite para instalar o site
+          (figsom-install). Não usamos cookies de publicidade nem de terceiros.
         </p>
       </LegalSection>
 
