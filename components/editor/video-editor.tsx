@@ -488,7 +488,7 @@ function Editor() {
         {needsSeparateWhatsappFile(end - start) ? (
           <p data-testid="whatsapp-hint" className="rounded-2xl bg-[#E6FFDA] px-3 py-2 text-sm leading-relaxed text-[#111B21]">
             No WhatsApp, figurinha com som toca no máximo 5 segundos. A que chega pelo nosso número usa os primeiros
-            5s, vídeo e som juntos. Na galeria, o trecho inteiro continua.
+            5s, vídeo e som juntos. No feed, o trecho inteiro continua.
           </p>
         ) : null}
         <div className="grid gap-2">
@@ -540,7 +540,7 @@ function Editor() {
           ) : null}
         </fieldset>
         <p className="text-sm leading-relaxed text-[#111B21]/70">
-          O corte acontece neste aparelho e o vídeo original não fica salvo. Ao exportar, a figurinha entra na galeria
+          O corte acontece neste aparelho e o vídeo original não fica salvo. Ao exportar, a figurinha entra no feed
           pública, com o trecho inteiro (até 8 segundos). No WhatsApp, ela chega com no máximo 5 segundos.
         </p>
         <div className="hidden lg:block">
@@ -575,7 +575,7 @@ function Editor() {
   )
 }
 
-/** Status da publicação na galeria, com o envio em porcentagem e o que muda quando termina. */
+/** Status da publicação no feed, com o envio em porcentagem e o que muda quando termina. */
 function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () => void }) {
   if (state.status === "idle") return null
   if (state.status === "publishing") {
@@ -586,7 +586,7 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
         <div className="flex items-center gap-2.5">
           <Spinner className="text-[#008069]" />
           <p className="flex-1 text-sm font-semibold">
-            {sending ? "Publicando na galeria…" : "Quase lá, salvando na galeria…"}
+            {sending ? "Publicando no feed…" : "Quase lá, salvando no feed…"}
           </p>
           {sending && percent > 0 ? <span className="text-sm text-[#111B21]/60 tabular-nums">{percent}%</span> : null}
         </div>
@@ -610,7 +610,7 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
         className="flex items-center gap-2.5 rounded-2xl bg-[#E6FFDA] p-4 text-[#103928]"
       >
         <AnimatedIcon icon={ClapIcon} autoplay className="text-[#008069]" />
-        <p className="flex-1 text-sm font-semibold">Publicada. Já está na galeria.</p>
+        <p className="flex-1 text-sm font-semibold">Publicada. Já está no feed.</p>
         <SaveToPack
           stickerId={state.id}
           title="Sua figurinha"
@@ -702,7 +702,7 @@ function PublishChip({ state }: { state: PublishState }) {
       {done ? (
         <>
           <AnimatedIcon icon={ClapIcon} size={16} autoplay />
-          Na galeria
+          No feed
         </>
       ) : (
         <>

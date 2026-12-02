@@ -11,7 +11,7 @@ Seu vídeo vira figurinha com som. Criar e baixar não pede conta. O vídeo orig
 - Botões em pílula (`rounded-full`), cards com cantos grandes.
 - O rodapé avisa que o projeto não é afiliado ao WhatsApp nem à Meta. Mantenha esse aviso.
 
-A galeria toca o corte inteiro, de até **8 segundos**. **Baixar para WhatsApp** entrega no máximo **5 segundos**, vídeo e áudio juntos, a partir do início do trecho. Figurinha com som feita de vídeo no WhatsApp guarda no máximo 5 segundos de áudio (O Globo, 27 nov 2026). Se o trecho já tem 5 segundos ou menos, um arquivo serve para os dois.
+O feed toca o corte inteiro, de até **8 segundos**. **Baixar para WhatsApp** entrega no máximo **5 segundos**, vídeo e áudio juntos, a partir do início do trecho. Figurinha com som feita de vídeo no WhatsApp guarda no máximo 5 segundos de áudio (O Globo, 27 nov 2026). Se o trecho já tem 5 segundos ou menos, um arquivo serve para os dois.
 
 ## Rodar
 
@@ -30,11 +30,11 @@ npm run build
 
 ## Variáveis
 
-Copie `.env.example` para `.env.local`. Sem elas o app abre: a galeria avisa que o banco não está ligado e a publicação explica que ainda não está configurada. O download local continua funcionando. Não coloque segredo no git.
+Copie `.env.example` para `.env.local`. Sem elas o app abre: o feed avisa que o banco não está ligado e a publicação explica que ainda não está configurada. O download local continua funcionando. Não coloque segredo no git.
 
 | Variável | Para quê |
 | --- | --- |
-| `DATABASE_URL` | Neon Postgres. Galeria, publicação, login e pacotes |
+| `DATABASE_URL` | Neon Postgres. Feed, publicação, login e pacotes |
 | `BETTER_AUTH_SECRET` | Obrigatória em produção. Assina as sessões do login (`openssl rand -base64 32`) |
 | `BETTER_AUTH_URL` | URL pública do site. Na Vercel, cai na URL de produção se ficar vazia |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Opcional. Outras origens aceitas no login, separadas por vírgula |
@@ -47,7 +47,7 @@ Copie `.env.example` para `.env.local`. Sem elas o app abre: a galeria avisa que
 npm run migrate
 ```
 
-A tabela `stickers` guarda `videoUrl` (até 8s, toca na galeria) e `whatsappUrl` (versão de 5s, ou a mesma URL quando um arquivo basta).
+A tabela `stickers` guarda `videoUrl` (até 8s, toca no feed) e `whatsappUrl` (versão de 5s, ou a mesma URL quando um arquivo basta).
 
 ## Deploy
 
@@ -60,7 +60,7 @@ A tabela `stickers` guarda `videoUrl` (até 8s, toca na galeria) e `whatsappUrl`
 
 A exportação é no navegador e sempre reencoda para MP4 512×512, H.264 **baseline** nível 3.1, sem B-frames (`-bf 0`), `yuv420p`, AAC-LC 44,1 kHz estéreo 96 kbps e `+faststart`. Se o baseline falhar, tenta main e depois uma faixa AAC silenciosa. Não publica arquivo fora desse perfil.
 
-**Criar figurinha com som no WhatsApp** guarda esse MP4 de até 5 segundos no aparelho: no iPhone a folha de compartilhamento deixa salvar o vídeo em Fotos; no Android o arquivo baixa. Em seguida o site mostra o caminho dentro do WhatsApp (conversa, Criar figurinha, botão de som, áudio original). Não existe formato público para uma figurinha com som: o MP4 compartilhado chega como vídeo, e o WebP não carrega áudio. **Enviar como vídeo** usa o mesmo arquivo na folha de compartilhamento, sem texto junto. Se o aparelho não compartilha arquivos, o site baixa `figurinha-com-audio.mp4` e abre o WhatsApp com uma frase curta e, se a figurinha foi publicada, o link da galeria.
+**Criar figurinha com som no WhatsApp** guarda esse MP4 de até 5 segundos no aparelho: no iPhone a folha de compartilhamento deixa salvar o vídeo em Fotos; no Android o arquivo baixa. Em seguida o site mostra o caminho dentro do WhatsApp (conversa, Criar figurinha, botão de som, áudio original). Não existe formato público para uma figurinha com som: o MP4 compartilhado chega como vídeo, e o WebP não carrega áudio. **Enviar como vídeo** usa o mesmo arquivo na folha de compartilhamento, sem texto junto. Se o aparelho não compartilha arquivos, o site baixa `figurinha-com-audio.mp4` e abre o WhatsApp com uma frase curta e, se a figurinha foi publicada, o link do feed.
 
 O ffmpeg.wasm usado é o núcleo de **uma thread**, sem `SharedArrayBuffer`. O site não envia COOP/COEP. No iPhone, em HEVC/MOV ou acima de 720p, o aparelho decodifica o vídeo, grava o quadrado e só então o ffmpeg converte esse trecho curto. `@ffmpeg/core` é GPL-2.0-or-later; o restante do FigSom está sob a licença MIT.
 
@@ -68,7 +68,7 @@ O ffmpeg.wasm usado é o núcleo de **uma thread**, sem `SharedArrayBuffer`. O s
 
 Um arquivo baixado não vira figurinha com som: o WhatsApp não aceita importar áudio em figurinha. A pasta
 [`bot/`](bot/README.md) é um número de WhatsApp que responde com a figurinha sonora pronta. Com
-`NEXT_PUBLIC_FIGSOM_BOT_NUMBER` preenchida, a galeria e o editor mostram **Receber com som no WhatsApp**, que
+`NEXT_PUBLIC_FIGSOM_BOT_NUMBER` preenchida, o feed e o editor mostram **Receber com som no WhatsApp**, que
 abre `wa.me/<número>` com o código `FIG-<id>` escrito. O bot também aceita um link de TikTok, Instagram ou
 YouTube mandado direto no WhatsApp.
 
@@ -87,15 +87,15 @@ campo de e-mail completa o provedor (`@gmail.com`, `@hotmail.com`, `@outlook.com
 ficam nas colunas `phone` e `age` da tabela `user` (`sql/006_user_profile.sql`).
 
 Quem entra (`/entrar`, `/cadastro`) monta **pacotes**, o nome que o próprio WhatsApp usa para um grupo de
-figurinhas. Na galeria, o ícone de pacote de cada card guarda a figurinha num pacote (ou cria um novo); no
+figurinhas. No feed, o ícone de pacote de cada card guarda a figurinha num pacote (ou cria um novo); no
 editor, **Salvar no pacote** aparece depois de publicar. Em `/pacotes` ficam os pacotes do usuário, e em
 `/pacotes/<id>` dá para renomear, apagar, tirar figurinhas e tocar em **Receber o pacote no WhatsApp**,
 que abre o bot com o código `PACOTE-<id>`. O bot manda as figurinhas do pacote uma depois da outra.
 
 Limites: 50 pacotes por conta e 30 figurinhas por pacote (o mesmo teto do pacote no WhatsApp). Um pacote só
-junta figurinhas publicadas na galeria. Apagar um pacote não apaga as figurinhas. As tabelas `packs` e
+junta figurinhas publicadas no feed. Apagar um pacote não apaga as figurinhas. As tabelas `packs` e
 `pack_stickers` estão em `sql/004_packs.sql`. O código `PACOTE-<id>` não é secreto: quem tiver o link recebe
-as figurinhas, que já são públicas na galeria.
+as figurinhas, que já são públicas no feed.
 
 ## Créditos por Pix (AbacatePay)
 
@@ -119,11 +119,11 @@ eventos do Modo Teste, e `POST /v2/transparents/simulate-payment?id=<pix_char_�
 
 ## Busca e categorias
 
-A galeria tem busca pelo nome e filtro por categoria, guardados na URL (`/?q=risada&categoria=memes`), então
+O feed tem busca pelo nome e filtro por categoria, guardados na URL (`/?q=risada&categoria=memes`), então
 dá para compartilhar uma busca. A busca ignora acento e maiúsculas. As categorias são fixas, ficam em
 `lib/categories.ts` e na regra `stickers_category_check` de `sql/002_categories.sql`: ao mudar uma, mude a
 outra (um teste confere). Quem publica é obrigado a escolher a categoria no editor (as figurinhas antigas ficam sem). `npm run migrate`
-aplica todos os arquivos de `sql/` em ordem. Rode antes do deploy, porque a galeria lê a coluna `category`.
+aplica todos os arquivos de `sql/` em ordem. Rode antes do deploy, porque o feed lê a coluna `category`.
 
 ## Vídeo por link
 
@@ -139,7 +139,7 @@ bloqueado. Leia o README do bot antes de ligar.
 O coletor em [`tools/coletor-figurinhas`](tools/coletor-figurinhas/README.md) lê a lista
 [lovecell.com.br/com-som](https://lovecell.com.br/com-som), abre cada página `/figurinhas/<id>`,
 guarda o WebP e o áudio, monta o MP4 do editor (512×512, até 8 s, e a versão de 5 s)
-e publica na galeria. O dono do projeto tem autorização da LoveCell para usar esse conteúdo.
+e publica no feed. O dono do projeto tem autorização da LoveCell para usar esse conteúdo.
 `saida/` não entra no git. Antes de publicar de verdade, rode `npm run migrate` para criar
 `sourceHash` e `sourceUrl` (`sql/005_sticker_source.sql`): o coletor pode rodar de novo sem duplicar.
 
@@ -147,4 +147,4 @@ e publica na galeria. O dono do projeto tem autorização da LoveCell para usar 
 
 `/termos` e `/privacidade` estão marcados como texto provisório. O aviso de cookies aparece na primeira visita. Cookies essenciais ficam sempre ligados. O cookie de medição só é gravado depois do aceite, e nenhum script de análise é carregado. Dá para mudar em **Preferências de cookies**, no rodapé.
 
-Publicar aceita 8 envios a cada 10 minutos. Gerar Pix de créditos aceita 10 a cada 10 minutos por conta, a galeria em `/api/stickers` aceita 120 e o proxy de mídia aceita 300. O limite fica na memória da instância (não atravessa várias funções da Vercel) e usa o hash do IP que a plataforma informa (`x-real-ip`, ou o último salto de `x-forwarded-for`). O endereço em texto aberto não é gravado. O proxy só busca `https://<loja>.public.blob.vercel-storage.com` se a URL estiver numa linha da tabela `stickers`, e para em 8 MB. Os cabeçalhos de segurança incluem CSP, `X-Frame-Options: DENY` e `nosniff`. Não há COOP nem COEP, para o ffmpeg de uma thread abrir no Safari.
+Publicar aceita 8 envios a cada 10 minutos. Gerar Pix de créditos aceita 10 a cada 10 minutos por conta, o feed em `/api/stickers` aceita 120 e o proxy de mídia aceita 300. O limite fica na memória da instância (não atravessa várias funções da Vercel) e usa o hash do IP que a plataforma informa (`x-real-ip`, ou o último salto de `x-forwarded-for`). O endereço em texto aberto não é gravado. O proxy só busca `https://<loja>.public.blob.vercel-storage.com` se a URL estiver numa linha da tabela `stickers`, e para em 8 MB. Os cabeçalhos de segurança incluem CSP, `X-Frame-Options: DENY` e `nosniff`. Não há COOP nem COEP, para o ffmpeg de uma thread abrir no Safari.

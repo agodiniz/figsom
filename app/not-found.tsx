@@ -8,11 +8,11 @@ export default function NotFound() {
     <div className="py-16 text-center">
       <h1 className="text-3xl font-bold tracking-tight">Essa página não existe.</h1>
       <p className="mx-auto mt-2 max-w-md text-sm text-[#111B21]/70">
-        Volta para a galeria ou cria uma figurinha nova.
+        Volta para o feed ou cria uma figurinha nova.
       </p>
       <Button asChild className="mt-6 h-11">
         <Link href="/">
-          Ir para a galeria
+          Ir para o feed
           <AnimatedIcon icon={ClapIcon} size={16} />
         </Link>
       </Button>

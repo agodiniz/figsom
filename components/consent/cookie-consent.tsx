@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,14 +13,20 @@ import {
 import { openCookiePreferences, readConsent, writeConsent, type ConsentChoice } from "@/lib/consent"
 import { cn } from "@/lib/utils"
 
-export function CookiePreferencesButton({ className }: { className?: string }) {
+export function CookiePreferencesButton({
+  className,
+  label = "Preferências de cookies",
+}: {
+  className?: string
+  label?: string
+}) {
   return (
     <button
       type="button"
       className={cn("text-left text-sm font-medium text-[#008069] underline-offset-4 hover:underline", className)}
       onClick={() => openCookiePreferences()}
     >
-      Preferências de cookies
+      {label}
     </button>
   )
 }
@@ -95,7 +102,10 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
               <p className="text-sm font-semibold">Cookies neste aparelho</p>
               <p className="mt-1 text-sm leading-relaxed text-[#111B21]/75">
                 Os cookies essenciais ficam sempre ligados para lembrar esta escolha. Cookies de medição só
-                entram se você aceitar. Hoje o Figurinhas com áudio não envia análise para lugar nenhum.
+                entram se você aceitar. Hoje o Figurinhas com áudio não envia análise para lugar nenhum.{" "}
+                <Link href="/cookies" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+                  Saiba mais
+                </Link>
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -107,7 +117,7 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
                 className="h-11 bg-[#25D366] text-[#111B21] hover:bg-[#1ebe5d]"
                 onClick={() => save("measurement")}
               >
-                Aceitar medição
+                Aceitar
               </Button>
               <Button type="button" variant="ghost" className="h-11" onClick={() => setOpen(true)}>
                 Preferências

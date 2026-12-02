@@ -133,7 +133,7 @@ export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
             <DialogContent className="rounded-[2rem] p-6 sm:max-w-sm">
               <DialogHeader>
                 <DialogTitle>Apagar {name}?</DialogTitle>
-                <DialogDescription>As figurinhas continuam na galeria. Só o pacote some.</DialogDescription>
+                <DialogDescription>As figurinhas continuam no feed. Só o pacote some.</DialogDescription>
               </DialogHeader>
               <div className="grid gap-2 sm:grid-cols-2">
                 <Button variant="outline" className="h-12" onClick={() => setDeleteOpen(false)} disabled={busy}>

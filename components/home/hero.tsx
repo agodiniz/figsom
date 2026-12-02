@@ -31,8 +31,8 @@ export function Hero() {
             </Link>
           </Button>
           <Button asChild variant="outline" className="h-12 w-full px-6 text-base sm:w-auto">
-            <Link href="#galeria-titulo">
-              Ver a galeria
+            <Link href="#feed">
+              Ver o feed
               <AnimatedIcon icon={ClapIcon} />
             </Link>
           </Button>

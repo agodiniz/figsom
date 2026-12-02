@@ -62,14 +62,14 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
           </span>
           <p className="mt-1 text-lg font-semibold">Pacote vazio</p>
           <p className="max-w-sm text-sm text-[#111B21]/65">
-            Na galeria, toque em salvar no pacote de uma figurinha e escolha {pack.name}. Depois é só receber
+            No feed, toque em salvar no pacote de uma figurinha e escolha {pack.name}. Depois é só receber
             todas de uma vez no WhatsApp.
           </p>
           <Link
-            href="/#galeria-titulo"
+            href="/#feed"
             className="mt-3 inline-flex h-11 items-center gap-1.5 rounded-full bg-[#25D366] px-5 text-sm font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
           >
-            Escolher figurinhas na galeria
+            Escolher figurinhas no feed
             <AnimatedIcon icon={ClapIcon} size={16} />
           </Link>
         </div>

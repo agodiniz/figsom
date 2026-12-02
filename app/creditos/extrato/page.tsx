@@ -148,12 +148,12 @@ function describe(entry: StatementEntry): { title: string; detail: string | null
       return { title: "Bônus", detail: "Créditos de presente" }
     case "sticker":
       return {
-        title: entry.stickerTitle || (entry.stickerId ? "Figurinha da galeria" : "Figurinha com som"),
+        title: entry.stickerTitle || (entry.stickerId ? "Figurinha do feed" : "Figurinha com som"),
         detail: entry.note ?? "Enviada pelo WhatsApp",
       }
     case "free":
       return {
-        title: entry.stickerTitle || (entry.stickerId ? "Figurinha da galeria" : "Figurinha com som"),
+        title: entry.stickerTitle || (entry.stickerId ? "Figurinha do feed" : "Figurinha com som"),
         detail: entry.note ? `Grátis do dia · ${entry.note}` : "Grátis do dia",
       }
   }

@@ -24,7 +24,7 @@ test("categoria é obrigatória, vai na publicação e o editor volta vazio", as
   await expect.poll(() => sent.length).toBe(1)
   expect(sent[0]?.category).toBe("futebol")
 
-  await page.getByRole("link", { name: "Galeria" }).click()
+  await page.getByRole("link", { name: "Feed" }).click()
   await page.waitForURL("**/")
   await page.getByRole("link", { name: /Criar/ }).first().click()
   await page.waitForURL("**/criar")
@@ -36,9 +36,9 @@ test("busca pelo nome e categoria ficam na URL", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("button", { name: "Só o essencial" }).click()
   const search = page.getByTestId("gallery-search")
-  const message = page.getByRole("heading", { name: /galeria|Nenhuma figurinha/i, level: 3 })
+  const message = page.getByRole("heading", { name: /feed|Nenhuma figurinha/i, level: 3 })
   await expect(search.or(message).first()).toBeVisible()
-  test.skip((await search.count()) === 0, "galeria vazia ou sem banco: os filtros não aparecem")
+  test.skip((await search.count()) === 0, "feed vazio ou sem banco: os filtros não aparecem")
 
   await search.fill("nada-com-esse-nome-zzz")
   await page.waitForURL(/q=nada-com-esse-nome-zzz/)

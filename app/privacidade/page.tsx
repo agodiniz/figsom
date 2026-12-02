@@ -1,57 +1,155 @@
 import type { Metadata } from "next"
-import { LegalDocument } from "@/components/legal/legal-document"
+import Link from "next/link"
+import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
+import { MIN_AGE } from "@/lib/signup-rules"
 
 export const metadata: Metadata = {
   title: "Política de Privacidade · Figurinhas com áudio",
-  description: "Rascunho da política de privacidade do Figurinhas com áudio.",
+  description: "Quais dados o Figurinhas com áudio guarda, por quê, por quanto tempo e como pedir para apagar.",
 }
+
+const link = "font-semibold text-[#008069] underline-offset-4 hover:underline"
 
 export default function PrivacidadePage() {
   return (
-    <LegalDocument title="Política de Privacidade">
-      <p>
-        Criar figurinhas e usar a galeria não pede conta. Não guardamos o vídeo original: ele é lido e cortado no
-        seu navegador.
-      </p>
-      <p>
-        Se você usar um link do TikTok, Instagram ou YouTube, o nosso servidor busca o vídeo nessa plataforma e
-        repassa ao seu navegador, sem guardar o vídeo nem o link. A plataforma vê o pedido vindo do servidor do
-        Figurinhas com áudio, não de você.
-      </p>
-      <p>
-        Ao exportar, guardamos a figurinha final (a versão de até 8 segundos e, quando o trecho passa de 5 segundos,
-        a versão cortada para o WhatsApp), a capa, a duração, a categoria, um título opcional e a data. Esses
-        arquivos ficam públicos na galeria. A figurinha não fica ligada a quem enviou.
-      </p>
-      <p>
-        A conta é opcional e serve para comprar créditos e montar pacotes. No cadastro, guardamos nome, e-mail,
-        celular, idade e a senha (só em forma de hash). Cada sessão registra o endereço IP e o navegador usados para entrar. Seus
-        pacotes, pedidos de crédito e o extrato ficam ligados à conta.
-      </p>
-      <p>
-        Quando você fala com o nosso número no WhatsApp, o WhatsApp mostra o seu número ao Figurinhas com áudio. Ele
-        é usado para mandar a figurinha pedida, para um limite de pedidos e para a cota grátis do dia, guardados em
-        memória. Também procuramos uma conta com esse celular, para usar os créditos dela. Se o número não é de
-        nenhuma conta, não gravamos o número. Se é, cada figurinha recebida, grátis ou paga com crédito, entra no
-        extrato da conta, com a figurinha da galeria e de onde veio o pedido (o nome do pacote ou a rede do link).
-        Não gravamos o conteúdo da conversa nem o link enviado. A conversa em si fica no WhatsApp, sob as regras
-        dele, e você pode apagá-la quando quiser.
-      </p>
-      <p>
-        A compra de créditos é processada pela AbacatePay. O Figurinhas com áudio guarda o pedido, o valor e o
-        status do pagamento, mas não recebe os dados do seu banco. O pagamento acontece no aplicativo que você usar
-        para ler o código Pix.
-      </p>
-      <p>
-        Cookies essenciais mantêm você conectado e registram a sua escolha neste aviso. O cookie de medição,
-        figsom_measure, só é gravado se você aceitar. Nesta versão nenhum script de análise é carregado, mesmo com o
-        cookie ligado. Dá para mudar a escolha em Preferências de cookies, no rodapé.
-      </p>
-      <p>
-        Pedidos de publicação e de mídia passam por um limite simples de frequência no servidor, sem guardar o
-        endereço IP em texto aberto.
-      </p>
-      <p>Contato do responsável: substitua este parágrafo pelo e-mail ou canal oficial.</p>
+    <LegalDocument
+      title="Política de Privacidade"
+      intro={
+        <p>
+          Esta Política explica quais dados o Figurinhas com áudio trata, para quê e quais são os seus direitos,
+          conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018). A regra é guardar o mínimo: criar figurinhas
+          e usar o feed não pede conta.
+        </p>
+      }
+    >
+      <LegalSection title="1. Vídeos e links">
+        <p>
+          Não guardamos o vídeo original: ele é lido e cortado no seu navegador. Se você usar um link do TikTok,
+          Instagram ou YouTube, o nosso servidor busca o vídeo nessa plataforma e repassa ao seu navegador, sem
+          guardar o vídeo nem o link. A plataforma vê o pedido vindo do nosso servidor, não de você.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="2. Figurinhas publicadas">
+        <p>
+          Ao exportar, guardamos a figurinha final (a versão de até 8 segundos e, quando o trecho passa de 5
+          segundos, a versão cortada para o WhatsApp), a capa, a duração, a categoria, um título opcional e a data.
+          Esses arquivos ficam públicos no feed. A figurinha não fica ligada a quem enviou.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="3. Conta">
+        <p>
+          A conta é opcional e serve para comprar créditos e montar pacotes. No cadastro, guardamos nome, e-mail,
+          celular, idade e a senha (só em forma de hash, nunca em texto aberto). Cada sessão registra o endereço IP
+          e o navegador usados para entrar, para proteger a conta. Seus pacotes, pedidos de crédito e o extrato
+          ficam ligados à conta.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="4. WhatsApp">
+        <p>
+          Quando você fala com o nosso número no WhatsApp, o WhatsApp mostra o seu número para nós. Ele é usado para
+          mandar a figurinha pedida, para um limite de pedidos e para a cota grátis do dia, guardados só em memória.
+          Também procuramos uma conta com esse celular, para usar os créditos dela.
+        </p>
+        <p>
+          Se o número não é de nenhuma conta, não gravamos o número. Se é, cada figurinha recebida, grátis ou paga
+          com crédito, entra no extrato da conta, com a figurinha do feed e de onde veio o pedido (o nome do pacote
+          ou a rede do link). Não gravamos o conteúdo da conversa nem o link enviado. A conversa fica no WhatsApp,
+          sob as regras dele, e você pode apagá-la quando quiser.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="5. Pagamentos">
+        <p>
+          A compra de créditos é processada pela AbacatePay. Guardamos o pedido, o valor e o status do pagamento,
+          mas não recebemos os dados do seu banco. O pagamento acontece no aplicativo que você usar para ler o
+          código Pix.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="6. Para que usamos e com qual base legal">
+        <LegalList>
+          <li>
+            <strong>Executar o serviço que você pediu</strong> (conta, créditos, pacotes, envio da figurinha no
+            WhatsApp): execução de contrato.
+          </li>
+          <li>
+            <strong>Segurança e prevenção de abuso</strong> (registro de sessões, limite de pedidos): legítimo
+            interesse.
+          </li>
+          <li>
+            <strong>Registros de compra</strong> (pedido, valor e status do Pix): cumprimento de obrigação legal.
+          </li>
+          <li>
+            <strong>Cookie de medição</strong>: consentimento, que você pode retirar a qualquer momento.
+          </li>
+        </LegalList>
+        <p>Não vendemos dados pessoais e não usamos os seus dados para publicidade.</p>
+      </LegalSection>
+
+      <LegalSection title="7. Com quem compartilhamos">
+        <p>Só com quem precisa deles para o serviço funcionar:</p>
+        <LegalList>
+          <li>Vercel, que hospeda o site e guarda os arquivos das figurinhas;</li>
+          <li>Neon, que hospeda o banco de dados;</li>
+          <li>AbacatePay, que processa o Pix;</li>
+          <li>o servidor que mantém o nosso número de WhatsApp ligado, e o próprio WhatsApp, por onde a figurinha é entregue.</li>
+        </LegalList>
+        <p>
+          Alguns desses fornecedores guardam dados fora do Brasil, com as garantias previstas na LGPD. Também
+          podemos entregar dados a autoridades quando a lei ou uma ordem judicial exigir.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="8. Por quanto tempo">
+        <LegalList>
+          <li>Figurinhas publicadas: enquanto estiverem no feed.</li>
+          <li>Dados da conta, pacotes e extrato: enquanto a conta existir.</li>
+          <li>Registros de compra: pelo prazo que a lei fiscal e o Código de Defesa do Consumidor pedem.</li>
+          <li>Número de WhatsApp sem conta, cota e limite de pedidos: só em memória, sem gravação.</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="9. Cookies">
+        <p>
+          Cookies essenciais mantêm você conectado e registram a sua escolha sobre cookies. O cookie de medição,
+          figsom_measure, só é gravado se você aceitar. Os detalhes e o lugar para mudar a escolha estão em{" "}
+          <Link href="/cookies" className={link}>
+            Preferências de cookies
+          </Link>
+          .
+        </p>
+      </LegalSection>
+
+      <LegalSection title="10. Segurança">
+        <p>
+          O site só funciona por conexão segura (HTTPS), senhas são guardadas em hash e o limite de pedidos usa um
+          resumo do endereço IP, sem guardar o endereço em texto aberto. Nenhum sistema é infalível; se houver um
+          incidente que afete você, avisamos pelos dados de contato da conta.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="11. Seus direitos">
+        <p>
+          A LGPD garante a você: confirmação de que tratamos seus dados, acesso, correção, exclusão da
+          conta e dos dados ligados a ela, portabilidade, informação sobre com quem compartilhamos e a retirada do
+          consentimento. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).
+        </p>
+      </LegalSection>
+
+      <LegalSection title="12. Crianças e adolescentes">
+        <p>
+          A conta é para quem tem {MIN_AGE} anos ou mais. Se soubermos que uma conta foi criada por alguém mais novo, ela
+          é apagada.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="13. Mudanças nesta Política">
+        <p>Quando esta Política mudar, a data no topo da página muda junto.
+        </p>
+      </LegalSection>
     </LegalDocument>
   )
 }

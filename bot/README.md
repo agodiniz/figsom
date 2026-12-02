@@ -49,7 +49,7 @@ Conectar um aparelho. A sessão fica em `AUTH_DIR` (padrão `./sessao`). Quem ti
 número: não coloque no git nem em lugar público.
 
 Depois, no site (Vercel), preencha `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` com o número do bot (DDI + DDD + número,
-só dígitos) e faça um novo deploy. O botão **Receber com som no WhatsApp** aparece na galeria e no editor
+só dígitos) e faça um novo deploy. O botão **Receber com som no WhatsApp** aparece no feed e no editor
 depois de publicar.
 
 ```bash

@@ -9,9 +9,9 @@ export default function Home({ searchParams }: { searchParams: GallerySearchPara
   return (
     <div>
       <Hero />
-      <section className="mt-14" aria-labelledby="galeria-titulo">
-        <h2 id="galeria-titulo" className="scroll-mt-20 text-3xl font-bold tracking-tight sm:text-4xl">
-          Galeria
+      <section className="mt-14" aria-labelledby="feed">
+        <h2 id="feed" className="scroll-mt-20 text-3xl font-bold tracking-tight sm:text-4xl">
+          Feed
         </h2>
         <p className="mt-2 mb-6 text-[#111B21]/70">Toque para ouvir. Receba no WhatsApp ou salve num pacote.</p>
         <Suspense fallback={<GallerySkeleton />}>

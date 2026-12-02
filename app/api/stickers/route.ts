@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const limit = rateLimit(clientKey(request, "gallery"), 120, 60 * 1000)
   if (!limit.ok) {
     return NextResponse.json(
-      { error: "Calma aí. Espera um pouco antes de atualizar a galeria." },
+      { error: "Calma aí. Espera um pouco antes de atualizar o feed." },
       { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
     )
   }

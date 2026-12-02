@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { Logo } from "@/components/brand/logo"
-import { CookiePreferencesButton } from "@/components/consent/cookie-consent"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { Button } from "@/components/ui/button"
@@ -18,7 +17,7 @@ export function SiteFooter() {
               </p>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-white/75">
-              Seu vídeo vira figurinha com áudio e chega pelo WhatsApp. O original não fica salvo, só a figurinha final, que vai para a galeria.
+              Seu vídeo vira figurinha com áudio e chega pelo WhatsApp. O original não fica salvo, só a figurinha final, que vai para o feed.
             </p>
           </div>
           <Button
@@ -38,7 +37,9 @@ export function SiteFooter() {
           <Link href="/privacidade" className="text-sm font-medium text-white underline-offset-4 hover:underline">
             Política de Privacidade
           </Link>
-          <CookiePreferencesButton className="text-white" />
+          <Link href="/cookies" className="text-sm font-medium text-white underline-offset-4 hover:underline">
+            Preferências de cookies
+          </Link>
         </nav>
         <p className="text-xs leading-relaxed text-white/60">
           Figurinhas com áudio é um projeto independente. Não é afiliado, patrocinado nem endossado pelo WhatsApp ou

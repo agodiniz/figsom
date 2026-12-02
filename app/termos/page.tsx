@@ -1,45 +1,140 @@
 import type { Metadata } from "next"
-import { LegalDocument } from "@/components/legal/legal-document"
+import Link from "next/link"
+import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
 import { freeStickersLabel } from "@/lib/free-quota"
+import { MIN_AGE } from "@/lib/signup-rules"
 
 export const metadata: Metadata = {
   title: "Termos de Uso · Figurinhas com áudio",
-  description: "Rascunho dos termos de uso do Figurinhas com áudio.",
+  description: "As regras para usar o Figurinhas com áudio: feed, figurinhas, conta, créditos e WhatsApp.",
 }
 
 export default function TermosPage() {
   return (
-    <LegalDocument title="Termos de Uso">
-      <p>
-        O Figurinhas com áudio transforma um vídeo curto em uma figurinha quadrada com som. Você envia um vídeo do
-        celular ou cola um link do TikTok, Instagram ou YouTube, escolhe o trecho e recebe a figurinha pelo nosso
-        número no WhatsApp. Também dá para mandar o link direto para o nosso número.
-      </p>
-      <p>
-        Ao exportar no site, a figurinha final e a capa são publicadas na galeria, que é pública. Você só deve usar
-        vídeos que tem direito de usar. O arquivo original fica no seu aparelho durante a edição e não é guardado.
-      </p>
-      <p>
-        A galeria toca o trecho escolhido, de até 8 segundos. No WhatsApp, a figurinha chega com no máximo 5
-        segundos, porque a figurinha com som do WhatsApp tem esse limite.
-      </p>
-      <p>
-        Criar figurinhas e usar a galeria é grátis, sem conta. Cada número de WhatsApp recebe{" "}
-        {freeStickersLabel()} com som por dia; a cota vira à meia-noite, no horário de Brasília. Depois disso, cada
-        figurinha com som usa 1 crédito da conta cujo celular é esse WhatsApp. Só é cobrada a figurinha que chega
-        com som.
-      </p>
-      <p>
-        A conta é necessária para comprar créditos e para montar pacotes, que o bot manda de uma vez no WhatsApp.
-        Créditos são comprados por Pix, em pacotes, sem assinatura, e não expiram. O extrato da conta mostra
-        quando os créditos entraram e em quais figurinhas foram usados, junto com as grátis do dia.
-      </p>
-      <p>
-        O serviço é oferecido como está. A exportação depende do navegador do aparelho e pode falhar em vídeos muito
-        pesados ou em formatos que o celular não consegue ler. O envio pelo WhatsApp usa um cliente não oficial e
-        pode ficar fora do ar se o WhatsApp bloquear o número.
-      </p>
-      <p>Contato do responsável: substitua este parágrafo pelo e-mail ou canal oficial.</p>
+    <LegalDocument
+      title="Termos de Uso"
+      intro={
+        <p>
+          Estes Termos explicam as regras para usar o Figurinhas com áudio, o site e o número de WhatsApp que
+          transformam vídeos curtos em figurinhas com som. Ao usar o serviço, você concorda com eles.
+        </p>
+      }
+    >
+      <LegalSection title="1. O serviço">
+        <p>
+          Você envia um vídeo do celular ou cola um link do TikTok, Instagram ou YouTube, escolhe o trecho e
+          recebe a figurinha quadrada com som pelo nosso número no WhatsApp. Também dá para mandar o link direto
+          para o nosso número. As figurinhas publicadas aparecem no feed, que mostra figurinhas misturadas para
+          você ouvir, receber no WhatsApp ou salvar em pacotes.
+        </p>
+        <p>
+          O feed toca o trecho escolhido, de até 8 segundos. No WhatsApp, a figurinha chega com no máximo 5
+          segundos, que é o limite da figurinha com som do WhatsApp.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="2. Quem pode usar">
+        <p>
+          Para criar uma conta é preciso ter pelo menos {MIN_AGE} anos. Quem tem menos de 18 anos só deve comprar
+          créditos com autorização de um responsável. Você responde pelas informações que informar no cadastro e
+          por manter a sua senha em segredo.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="3. O que você publica">
+        <p>
+          Ao exportar no site, a figurinha final e a capa são publicadas no feed, que é público. A figurinha não
+          fica ligada ao seu nome. Você só deve usar vídeos que tem direito de usar e garante que a publicação não
+          viola direitos de outras pessoas.
+        </p>
+        <p>Não é permitido publicar ou pedir figurinhas com:</p>
+        <LegalList>
+          <li>nudez, conteúdo sexual ou qualquer conteúdo envolvendo menores de idade;</li>
+          <li>violência gráfica, ódio, assédio ou ameaças;</li>
+          <li>dados pessoais de terceiros sem autorização;</li>
+          <li>conteúdo protegido por direito autoral sem permissão do titular;</li>
+          <li>golpes, propaganda enganosa ou qualquer coisa ilegal.</li>
+        </LegalList>
+        <p>
+          Ao publicar, você nos dá uma licença gratuita, não exclusiva e mundial para guardar, exibir no feed e
+          enviar a figurinha pelo WhatsApp a quem pedir, enquanto ela estiver no ar. Podemos remover qualquer
+          figurinha que descumpra estes Termos ou que receba uma reclamação fundamentada, sem aviso prévio.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="4. Figurinhas grátis e créditos">
+        <p>
+          Criar figurinhas e usar o feed é grátis e não pede conta. Cada número de WhatsApp recebe{" "}
+          {freeStickersLabel()} com som por dia; a cota vira à meia-noite, no horário de Brasília. Depois disso,
+          cada figurinha com som usa 1 crédito da conta cujo celular é esse WhatsApp. Só é cobrada a figurinha que
+          chega com som.
+        </p>
+        <p>
+          A conta é necessária para comprar créditos e para montar pacotes, que o bot manda de uma vez no
+          WhatsApp. Créditos são comprados por Pix, em pacotes, sem assinatura, e não expiram. Eles não podem ser
+          trocados por dinheiro nem transferidos para outra conta. O extrato da conta mostra quando os créditos
+          entraram e em quais figurinhas foram usados, junto com as grátis do dia.
+        </p>
+        <p>
+          Como prevê o art. 49 do Código de Defesa do Consumidor, você pode desistir de uma compra de créditos em
+          até 7 dias depois do pagamento e receber de volta o valor dos créditos desse pacote que ainda não foram
+          usados. O pedido é feito pelo atendimento do Figurinhas com áudio, e o valor volta pelo mesmo Pix. Passado
+          esse prazo, créditos não são trocados por dinheiro. Se um Pix for pago e os créditos ainda não
+          aparecerem, eles entram na conta assim que a AbacatePay confirma o pagamento.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="5. Disponibilidade">
+        <p>
+          O serviço é oferecido como está. A exportação depende do navegador do aparelho e pode falhar em vídeos
+          muito pesados ou em formatos que o celular não consegue ler. O envio pelo WhatsApp usa um cliente não
+          oficial e pode ficar fora do ar se o WhatsApp bloquear o número. Podemos mudar, pausar ou encerrar
+          funções a qualquer momento.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="6. Marcas">
+        <p>
+          O Figurinhas com áudio é um projeto independente. Não é afiliado, patrocinado nem endossado pelo
+          WhatsApp, pela Meta, pelo TikTok, pelo Instagram ou pelo YouTube. Os nomes dessas plataformas são marcas
+          dos seus donos.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="7. Suspensão da conta">
+        <p>
+          Podemos bloquear o uso por um número de WhatsApp ou suspender uma conta que descumpra estes Termos, tente
+          burlar a cota grátis ou sobrecarregue o serviço.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="8. Privacidade">
+        <p>
+          O tratamento dos seus dados segue a{" "}
+          <Link href="/privacidade" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+            Política de Privacidade
+          </Link>{" "}
+          e as{" "}
+          <Link href="/cookies" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+            Preferências de cookies
+          </Link>
+          .
+        </p>
+      </LegalSection>
+
+      <LegalSection title="9. Mudanças nestes Termos">
+        <p>
+          Quando estes Termos mudarem, a data no topo da página muda junto. Mudanças importantes, como preço ou
+          regras dos créditos, são avisadas no site antes de valer. Continuar usando o serviço depois disso
+          significa aceitar a nova versão.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="10. Lei aplicável">
+        <p>
+          Estes Termos seguem a lei brasileira. Fica eleito o foro do domicílio do consumidor.
+        </p>
+      </LegalSection>
     </LegalDocument>
   )
 }

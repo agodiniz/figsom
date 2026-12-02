@@ -299,11 +299,16 @@ test("parseRange lê intervalos de bytes para o Safari tocar vídeo", async () =
   assert.equal(parseRange("items=0-1", 100), null)
 })
 
-test("cursor da galeria volta igual e recusa lixo", async () => {
-  const { encodeCursor, decodeCursor } = await import("../lib/stickers")
-  const cursor = encodeCursor("2026-12-01 10:52:35.123456+00", "abc")
-  assert.deepEqual(decodeCursor(cursor), { at: "2026-12-01 10:52:35.123456+00", id: "abc" })
+test("cursor do feed guarda a semente da mistura e recusa lixo", async () => {
+  const { encodeCursor, decodeCursor, newFeedSeed } = await import("../lib/stickers")
+  const seed = newFeedSeed()
+  assert.match(seed, /^[a-z0-9]{12}$/)
+  assert.notEqual(seed, newFeedSeed())
+  const key = "0123456789abcdef0123456789abcdef"
+  const cursor = encodeCursor(seed, key, "abc")
+  assert.deepEqual(decodeCursor(cursor), { seed, key, id: "abc" })
   assert.equal(decodeCursor("lixo"), null)
   assert.equal(decodeCursor(null), null)
-  assert.equal(decodeCursor(Buffer.from(JSON.stringify(["ontem", "x"])).toString("base64url")), null)
+  assert.equal(decodeCursor(Buffer.from(JSON.stringify([seed, "zz", "x"])).toString("base64url")), null)
+  assert.equal(decodeCursor(Buffer.from(JSON.stringify(["x';--", key, "x"])).toString("base64url")), null)
 })

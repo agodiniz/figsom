@@ -22,7 +22,7 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
   if (result.error) {
     return (
       <GalleryMessage
-        title="A galeria não carregou."
+        title="O feed não carregou."
         body="Tenta atualizar a página. Se o banco acabou de ser ligado, confere se a tabela stickers existe."
       />
     )
@@ -30,7 +30,7 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
   if (!result.databaseConfigured) {
     return (
       <GalleryMessage
-        title="A galeria ainda não está ligada a um banco."
+        title="O feed ainda não está ligado a um banco."
         body="Dá para criar e baixar sua figurinha do mesmo jeito. A publicação entra no ar quando o Neon estiver configurado."
         action
       />

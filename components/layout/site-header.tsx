@@ -27,7 +27,7 @@ export function SiteHeader() {
           {creating ? (
             <Button asChild variant="outline" className="h-11 px-4">
               <Link href="/">
-                Galeria
+                Feed
                 <AnimatedIcon icon={ClapIcon} size={16} />
               </Link>
             </Button>

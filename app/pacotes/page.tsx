@@ -56,7 +56,7 @@ async function PackList() {
           Novo pacote
         </h2>
         <p className="mt-1 mb-4 text-sm text-[#111B21]/65">
-          Dê um nome, tipo &ldquo;Memes do trabalho&rdquo;, e depois salve figurinhas nele pela galeria.
+          Dê um nome, tipo &ldquo;Memes do trabalho&rdquo;, e depois salve figurinhas nele pelo feed.
         </p>
         <CreatePackForm />
       </section>
@@ -119,7 +119,7 @@ async function PackList() {
 
 const EMPTY_STEPS = [
   { icon: BookmarkPlusIcon, text: "Crie um pacote com o nome que quiser." },
-  { icon: ClapIcon, text: "Na galeria, toque em salvar no pacote." },
+  { icon: ClapIcon, text: "No feed, toque em salvar no pacote." },
   { icon: SendIcon, text: "Receba todas de uma vez no WhatsApp." },
 ]
 
@@ -149,10 +149,10 @@ function EmptyPacks() {
         ))}
       </ol>
       <Link
-        href="/#galeria-titulo"
+        href="/#feed"
         className="mt-5 inline-flex h-11 items-center gap-1.5 rounded-full border border-[#111B21] px-5 text-sm font-semibold transition-colors hover:bg-[#111B21]/5"
       >
-        Explorar a galeria
+        Explorar o feed
         <AnimatedIcon icon={ClapIcon} size={16} />
       </Link>
     </div>

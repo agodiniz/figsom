@@ -1,0 +1,102 @@
+import type { Metadata } from "next"
+import Link from "next/link"
+import { CookiePreferencesButton } from "@/components/consent/cookie-consent"
+import { LegalDocument, LegalSection } from "@/components/legal/legal-document"
+
+export const metadata: Metadata = {
+  title: "Preferências de cookies · Figurinhas com áudio",
+  description: "Quais cookies o Figurinhas com áudio usa e como mudar a sua escolha.",
+}
+
+const cell = "border-b border-black/10 px-3 py-2.5 align-top"
+
+const COOKIES = [
+  {
+    name: "Sessão da conta (better-auth.*)",
+    kind: "Essencial",
+    use: "Mantém você conectado depois de entrar. Só existe se você tiver conta.",
+    time: "Até sair da conta ou 30 dias sem entrar",
+  },
+  {
+    name: "figsom_consent",
+    kind: "Essencial",
+    use: "Guarda a sua escolha neste aviso, para não perguntar de novo.",
+    time: "1 ano",
+  },
+  {
+    name: "figsom_measure",
+    kind: "Medição (opcional)",
+    use: "Marca que você aceitou a medição de uso. Hoje nenhum script de análise é carregado e nada é enviado.",
+    time: "1 ano",
+  },
+]
+
+export default function CookiesPage() {
+  return (
+    <LegalDocument
+      title="Preferências de cookies"
+      intro={
+        <p>
+          Cookies são pequenos arquivos que o site guarda no seu navegador. O Figurinhas com áudio usa o mínimo:
+          só o necessário para funcionar e, se você aceitar, um cookie de medição.
+        </p>
+      }
+    >
+      <LegalSection title="Sua escolha">
+        <p>Os essenciais ficam sempre ligados. A medição é opcional e você pode mudar quando quiser.</p>
+        <div>
+          <CookiePreferencesButton
+            label="Mudar minha escolha"
+            className="inline-flex h-11 items-center rounded-full bg-[#25D366] px-5 font-semibold text-[#111B21] no-underline hover:bg-[#1ebe5d] hover:no-underline"
+          />
+        </div>
+      </LegalSection>
+
+      <LegalSection title="Cookies que usamos">
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="text-[#111B21]">
+                <th className={`${cell} font-semibold`}>Cookie</th>
+                <th className={`${cell} font-semibold`}>Tipo</th>
+                <th className={`${cell} font-semibold`}>Para quê</th>
+                <th className={`${cell} font-semibold`}>Duração</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COOKIES.map((cookie) => (
+                <tr key={cookie.name}>
+                  <td className={`${cell} font-mono text-xs`}>{cookie.name}</td>
+                  <td className={cell}>{cookie.kind}</td>
+                  <td className={cell}>{cookie.use}</td>
+                  <td className={cell}>{cookie.time}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          A escolha também fica guardada no armazenamento local do navegador (figsom-consent), para o aviso não
+          voltar a cada página. Não usamos cookies de publicidade nem de terceiros.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Como apagar">
+        <p>
+          Você pode apagar os cookies nas configurações do navegador a qualquer momento. Se apagar o da sessão, você
+          sai da conta; se apagar o figsom_consent, o aviso de cookies aparece de novo.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Mais informações">
+        <p>
+          O uso dos seus dados está na{" "}
+          <Link href="/privacidade" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+            Política de Privacidade
+          </Link>
+          .
+        </p>
+      </LegalSection>
+    </LegalDocument>
+  )
+}

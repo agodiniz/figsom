@@ -14,29 +14,39 @@ type StickerRow = {
   duration: number | string
   createdAt: string | Date
   category?: string | null
-  cursorAt?: string
+  sortKey?: string
 }
 
-/** Figurinhas por página da galeria (divisível por 2, 3 e 4 colunas). */
+/** Figurinhas por página do feed (divisível por 2, 3 e 4 colunas). */
 export const GALLERY_PAGE_SIZE = 24
 
-/** `timestamptz::text` do Postgres, ex.: 2026-12-01 10:52:35.123456+00 */
-const TIMESTAMP_TEXT = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)?$/
+const SEED = /^[a-z0-9]{8,16}$/
+const SORT_KEY = /^[0-9a-f]{32}$/
 
-/** Cursor = createdAt exato do banco (com microssegundos) + id, para desempatar. */
-export function encodeCursor(createdAt: string, id: string) {
-  return Buffer.from(JSON.stringify([createdAt, id])).toString("base64url")
+/** Semente nova a cada visita: o feed vem misturado e cada carregamento sai numa ordem diferente. */
+export function newFeedSeed() {
+  return crypto.randomUUID().replaceAll("-", "").slice(0, 12)
 }
 
-export function decodeCursor(cursor: string | null | undefined): { at: string; id: string } | null {
+/**
+ * Cursor = semente da ordem + chave da última figurinha (md5 de id + semente) + id, para desempatar.
+ * A semente viaja no cursor, então "Carregar mais" continua a mesma mistura sem repetir nem pular.
+ */
+export function encodeCursor(seed: string, sortKey: string, id: string) {
+  return Buffer.from(JSON.stringify([seed, sortKey, id])).toString("base64url")
+}
+
+export function decodeCursor(
+  cursor: string | null | undefined,
+): { seed: string; key: string; id: string } | null {
   if (!cursor || cursor.length > 200) return null
   try {
     const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
-    if (!Array.isArray(value) || value.length !== 2) return null
-    const [at, id] = value
-    if (typeof at !== "string" || typeof id !== "string" || at.length > 64 || id.length > 64) return null
-    if (!TIMESTAMP_TEXT.test(at)) return null
-    return { at, id }
+    if (!Array.isArray(value) || value.length !== 3) return null
+    const [seed, key, id] = value
+    if (typeof seed !== "string" || typeof key !== "string" || typeof id !== "string" || id.length > 64) return null
+    if (!SEED.test(seed) || !SORT_KEY.test(key)) return null
+    return { seed, key, id }
   } catch {
     return null
   }
@@ -56,20 +66,22 @@ export async function listStickers(
   try {
     const pattern = filters.search ? likePattern(filters.search) : null
     const cursor = decodeCursor(filters.cursor)
+    // Um cursor inválido recomeça do zero com outra mistura, em vez de dar erro.
+    const seed = cursor?.seed ?? newFeedSeed()
     const rows = (await sql`
-      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
-        "createdAt"::text AS "cursorAt"
-      FROM stickers
-      WHERE (${filters.category}::text IS NULL OR category = ${filters.category})
-        AND (
-          ${pattern}::text IS NULL
-          OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) LIKE ${pattern}
-        )
-        AND (
-          ${cursor?.at ?? null}::timestamptz IS NULL
-          OR ("createdAt", id) < (${cursor?.at ?? null}::timestamptz, ${cursor?.id ?? null}::text)
-        )
-      ORDER BY "createdAt" DESC, id DESC
+      SELECT * FROM (
+        SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
+          md5(id || ${seed}::text) COLLATE "C" AS "sortKey"
+        FROM stickers
+        WHERE (${filters.category}::text IS NULL OR category = ${filters.category})
+          AND (
+            ${pattern}::text IS NULL
+            OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) LIKE ${pattern}
+          )
+      ) AS feed
+      WHERE ${cursor?.key ?? null}::text IS NULL
+        OR ("sortKey", id COLLATE "C") > (${cursor?.key ?? null}::text COLLATE "C", ${cursor?.id ?? null}::text COLLATE "C")
+      ORDER BY "sortKey", id COLLATE "C"
       LIMIT ${limit + 1}
     `) as StickerRow[]
     const page = rows.slice(0, limit)
@@ -78,7 +90,7 @@ export async function listStickers(
       stickers: page.map(mapSticker),
       databaseConfigured: true,
       error: null,
-      nextCursor: rows.length > limit && last?.cursorAt ? encodeCursor(last.cursorAt, last.id) : null,
+      nextCursor: rows.length > limit && last?.sortKey ? encodeCursor(seed, last.sortKey, last.id) : null,
     }
   } catch (error) {
     unstable_rethrow(error)
@@ -86,7 +98,7 @@ export async function listStickers(
     return {
       stickers: [],
       databaseConfigured: true,
-      error: "Não foi possível carregar a galeria.",
+      error: "Não foi possível carregar o feed.",
       nextCursor: null,
     }
   }
