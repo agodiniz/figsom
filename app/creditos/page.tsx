@@ -6,7 +6,7 @@ import { CreditPerks, CreditStore } from "@/components/credits/credit-store"
 import { CreditWallet } from "@/components/credits/credit-wallet"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ChevronLeftIcon } from "@/components/icons/chevron-left"
-import { abacateApiKey } from "@/lib/abacatepay"
+import { pixProvider, pixProcessedBy } from "@/lib/pix"
 import { getCurrentUser } from "@/lib/auth"
 import { creditBalance, freeToday } from "@/lib/credits"
 
@@ -46,7 +46,7 @@ async function Store() {
     creditBalance(user.id).catch(() => null),
     freeToday(user.id).catch(() => null),
   ])
-  const enabled = abacateApiKey() !== null
+  const enabled = pixProvider() !== null
 
   return (
     <div className="mt-6 grid gap-5">
@@ -63,7 +63,7 @@ async function Store() {
 
       <CreditPerks />
       <p className="text-center text-xs leading-relaxed text-[#111B21]/55">
-        Pagamento por Pix, processado pela AbacatePay. Créditos não expiram.
+        Pagamento por Pix, processado {pixProcessedBy()}. Créditos não expiram.
       </p>
     </div>
   )

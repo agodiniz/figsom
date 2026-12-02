@@ -29,7 +29,7 @@ const POLL_MS = 4000
 
 /**
  * Opções de créditos. Tocar numa opção abre o Pix, que espera o pagamento e confirma sozinho.
- * Fechar o Pix sem pagar cancela o pedido aqui (a AbacatePay não cancela cobrança Pix).
+ * Fechar o Pix sem pagar cancela o pedido aqui (o provedor não cancela o Pix sozinho).
  */
 export function CreditStore() {
   const router = useRouter()
@@ -279,7 +279,7 @@ function PixCheckout({
       {checkout.phase === "waiting" ? (
         <div className="grid gap-3">
           <div className="mx-auto w-52 rounded-2xl bg-white p-3 ring-1 ring-black/10">
-            {/* O QR vem como data URL da AbacatePay, não é imagem remota. */}
+            {/* O QR vem como data URL do provedor do Pix, não é imagem remota. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={checkout.qrCode} alt={`QR Code Pix de ${price}`} className="h-auto w-full" />
           </div>

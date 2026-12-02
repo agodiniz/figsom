@@ -79,7 +79,7 @@ export default function TermosPage() {
           até 7 dias depois do pagamento e receber de volta o valor dos créditos desse pacote que ainda não foram
           usados. O pedido é feito pelo atendimento do Figurinhas com áudio, e o valor volta pelo mesmo Pix. Passado
           esse prazo, créditos não são trocados por dinheiro. Se um Pix for pago e os créditos ainda não
-          aparecerem, eles entram na conta assim que a AbacatePay confirma o pagamento.
+          aparecerem, eles entram na conta assim que o Asaas confirma o pagamento.
         </p>
       </LegalSection>
 

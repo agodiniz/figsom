@@ -19,7 +19,7 @@ export function findCreditPackage(id: unknown): CreditPackage | null {
   return CREDIT_PACKAGES.find((pack) => pack.id === id) ?? null
 }
 
-/** Texto do Pix no app do banco. Sem emoji nem acento: a AbacatePay recusa alguns caracteres. */
+/** Texto do Pix no app do banco. Sem emoji nem acento: os provedores recusam alguns caracteres. */
 export function pixDescription(pack: CreditPackage) {
   return `Figurinhas com audio - ${pack.credits} creditos`
 }

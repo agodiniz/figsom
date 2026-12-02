@@ -55,7 +55,7 @@ export async function expireOrder(orderId: string) {
 }
 
 /**
- * A pessoa fechou o Pix sem pagar. A AbacatePay não cancela cobrança Pix, então o pedido só sai de pendente
+ * A pessoa fechou o Pix sem pagar. O provedor não cancela o Pix, então o pedido só sai de pendente
  * aqui. Se o banco ainda pagar esse código, markPaid aceita EXPIRED e os créditos entram do mesmo jeito.
  */
 export async function cancelOrder(userId: string, orderId: string) {

@@ -63,7 +63,7 @@ export default function PrivacidadePage() {
 
       <LegalSection title="5. Pagamentos">
         <p>
-          A compra de créditos é processada pela AbacatePay. Guardamos o pedido, o valor e o status do pagamento,
+          A compra de créditos é processada pelo Asaas. Guardamos o pedido, o valor e o status do pagamento,
           mas não recebemos os dados do seu banco. O pagamento acontece no aplicativo que você usar para ler o
           código Pix.
         </p>
@@ -94,7 +94,7 @@ export default function PrivacidadePage() {
         <LegalList>
           <li>Vercel, que hospeda o site e guarda os arquivos das figurinhas;</li>
           <li>Neon, que hospeda o banco de dados;</li>
-          <li>AbacatePay, que processa o Pix;</li>
+          <li>Asaas, que processa o Pix;</li>
           <li>o servidor que mantém o nosso número de WhatsApp ligado, e o próprio WhatsApp, por onde a figurinha é entregue.</li>
         </LegalList>
         <p>

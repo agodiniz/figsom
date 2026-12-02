@@ -39,7 +39,10 @@ Copie `.env.example` para `.env.local`. Sem elas o app abre: o feed avisa que o 
 | `BETTER_AUTH_URL` | URL pública do site. Na Vercel, cai na URL de produção se ficar vazia |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Opcional. Outras origens aceitas no login, separadas por vírgula |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob. Publicação |
-| `ABACATEPAY_API_KEY` | Chave da AbacatePay (`abc_dev_` no Modo Teste). Créditos por Pix |
+| `ASAAS_API_KEY` | Chave do Asaas (`$aact_prod_`; `$aact_hmlg_` usa o sandbox). Créditos por Pix. No `.env`, escreva `\$aact_...` |
+| `ASAAS_WEBHOOK_TOKEN` | Token de autenticação do webhook do Asaas, o mesmo do painel |
+| `ASAAS_PIX_KEY` | Opcional. Chave Pix que recebe. Sem ela, usa a primeira chave ativa da conta |
+| `ABACATEPAY_API_KEY` | Alternativa ao Asaas, usada só sem `ASAAS_API_KEY`. Chave da AbacatePay (`abc_dev_` no Modo Teste). Créditos por Pix |
 | `ABACATEPAY_WEBHOOK_SECRET` | Secret do webhook v2, o mesmo do painel da AbacatePay |
 | `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` | Opcional. Número do bot (`bot/`), só dígitos com DDI. Mostra **Receber com som no WhatsApp** |
 
@@ -54,7 +57,7 @@ A tabela `stickers` guarda `videoUrl` (até 8s, toca no feed) e `whatsappUrl` (v
 1. Na Vercel, importe https://github.com/agodiniz/figsom e preencha as variáveis.
 2. Crie o banco no Neon e rode `npm run migrate`.
 3. Crie um Blob store e use o token de leitura e escrita.
-4. Preencha `ABACATEPAY_API_KEY` e `ABACATEPAY_WEBHOOK_SECRET` e cadastre o webhook (veja Créditos por Pix).
+4. Preencha `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN` e cadastre o webhook (veja Créditos por Pix).
 
 ## Arquivo do WhatsApp
 
@@ -97,15 +100,33 @@ junta figurinhas publicadas no feed. Apagar um pacote não apaga as figurinhas. 
 `pack_stickers` estão em `sql/004_packs.sql`. O código `PACOTE-<id>` não é secreto: quem tiver o link recebe
 as figurinhas, que já são públicas no feed.
 
-## Créditos por Pix (AbacatePay)
+## Créditos por Pix (Asaas ou AbacatePay)
 
 Quem entra compra créditos por Pix. 1 crédito = 1 figurinha com som entregue pelo bot, e créditos não expiram.
 Os pacotes ficam em [lib/credit-packages.ts](lib/credit-packages.ts) (30 por R$ 4,99, 70 por R$ 9,90, 200 por
-R$ 24,90, 450 por R$ 49,90). Usa a API v2 da AbacatePay, checkout transparente ([lib/abacatepay.ts](lib/abacatepay.ts)).
+R$ 24,90, 450 por R$ 49,90). O provedor sai de [lib/pix.ts](lib/pix.ts): Asaas quando `ASAAS_API_KEY` existe,
+senão AbacatePay. Pedidos antigos continuam conferidos no provedor que os criou (o `pixId` do Asaas começa com `asaas:`).
+
+### Asaas
+
+Cada pedido gera um QR Code Pix estático de valor fixo, uso único e 30 minutos ([lib/asaas.ts](lib/asaas.ts)).
+O QR estático não pede cliente nem CPF: quando alguém paga, o Asaas cria a cobrança sozinho com `pixQrCodeId`
+apontando para o QR. Precisa de uma chave Pix ativa na conta.
+
+- `POST /api/webhooks/asaas`: confere o header `asaas-access-token`, credita no `PAYMENT_RECEIVED`/`PAYMENT_CONFIRMED`
+  e estorna no `PAYMENT_REFUNDED`. Eventos que não são de QR dos créditos recebem 200, porque o Asaas pausa a fila
+  depois de 15 falhas seguidas.
+
+No painel do Asaas (Integrações > Webhooks), cadastre `https://<site>/api/webhooks/asaas` com os eventos acima e o
+token de `ASAAS_WEBHOOK_TOKEN`.
+
+### AbacatePay
+
+Usa a API v2 da AbacatePay, checkout transparente ([lib/abacatepay.ts](lib/abacatepay.ts)).
 
 - `GET /api/creditos`: saldo e pacotes.
 - `POST /api/creditos/pix` com `{ "pacote": "p70" }`: cria o pedido e o Pix e devolve `pix.brCode` (copia e cola) e `pix.qrCode` (imagem).
-- `GET /api/creditos/pix?pedido=<id>`: status do pedido e saldo. Se o webhook atrasar, consulta a AbacatePay e credita.
+- `GET /api/creditos/pix?pedido=<id>`: status do pedido e saldo. Se o webhook atrasar, consulta o provedor e credita.
 - `POST /api/webhooks/abacatepay`: webhook v2. Confere `X-Webhook-Secret` e a assinatura HMAC `X-Webhook-Signature` do corpo cru, e credita no `transparent.completed` e estorna no `transparent.refunded`.
 
 O saldo é a soma de `credit_ledger` (`sql/007_credits.sql`). Creditar é idempotente: webhook repetido ou
