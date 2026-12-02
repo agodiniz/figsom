@@ -74,7 +74,9 @@ export function CreditStore() {
             <PixCheckout
               key={selected.id}
               option={selected}
-              onPending={(orderId) => (pendingOrder.current = orderId)}
+              onPending={(orderId) => {
+                pendingOrder.current = orderId
+              }}
               onDone={close}
             />
           ) : null}
@@ -175,7 +177,10 @@ function PixCheckout({
   const orderId = checkout.phase === "waiting" ? checkout.orderId : null
 
   // Só o Pix à espera de pagamento é cancelado ao fechar; pago, vencido ou com erro não tem o que cancelar.
-  useEffect(() => onPending(orderId), [orderId, onPending])
+  // Chaves para não devolver nada: o React 19 chama como limpeza qualquer retorno que não seja undefined.
+  useEffect(() => {
+    onPending(orderId)
+  }, [orderId, onPending])
 
   useEffect(() => {
     if (!orderId) return
