@@ -35,9 +35,8 @@ export default function TermosPage() {
 
       <LegalSection title="2. Quem pode usar">
         <p>
-          Para criar uma conta é preciso ter pelo menos {MIN_AGE} anos. Quem tem menos de 18 anos só deve comprar
-          créditos com autorização de um responsável. Você responde pelas informações que informar no cadastro e
-          por manter a sua senha em segredo.
+          A conta é só para maiores de idade: para criar uma é preciso ter {MIN_AGE} anos ou mais. Você responde
+          pelas informações que informar no cadastro e por manter a sua senha em segredo.
         </p>
       </LegalSection>
 

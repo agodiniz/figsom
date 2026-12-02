@@ -241,7 +241,7 @@ test("pack names are cleaned and capped, return paths stay on the site", async (
   assert.equal(safeReturnPath("/\\evil.com"), null)
 })
 
-test("sign-up asks for full name, a Brazilian mobile and an age of at least 13", async () => {
+test("sign-up asks for full name, a Brazilian mobile and an age of at least 18", async () => {
   const { formatPhone, normalizeAge, normalizeFullName, normalizePhone, signUpProblem } = await import("../lib/signup-rules.ts")
   assert.equal(normalizeFullName("  Maria   da Silva "), "Maria da Silva")
   assert.equal(normalizeFullName("Maria"), null)
@@ -254,12 +254,12 @@ test("sign-up asks for full name, a Brazilian mobile and an age of at least 13",
   assert.equal(normalizePhone("(11) 91234-5678"), "5511912345678")
   assert.equal(normalizePhone("(11) 1234-5678"), null)
   assert.equal(normalizePhone("(01) 91234-5678"), null)
-  assert.equal(normalizeAge("13"), 13)
-  assert.equal(normalizeAge(12), null)
+  assert.equal(normalizeAge("18"), 18)
+  assert.equal(normalizeAge(17), null)
   assert.equal(normalizeAge("14.5"), null)
   const ok = { name: "Maria Silva", email: "maria@gmail.com", phone: "(11) 91234-5678", age: "20", password: "Senha-forte1" }
   assert.equal(signUpProblem(ok), null)
-  assert.equal(signUpProblem({ ...ok, age: "12" }), "age")
+  assert.equal(signUpProblem({ ...ok, age: "17" }), "age")
   assert.equal(signUpProblem({ ...ok, password: "senhafraca" }), "password")
 })
 

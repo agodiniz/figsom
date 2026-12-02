@@ -2,7 +2,7 @@
  * Regras do cadastro, sem dependências de servidor: o formulário, o Better Auth e os testes usam as mesmas.
  */
 
-export const MIN_AGE = 13
+export const MIN_AGE = 18
 export const MAX_AGE = 120
 export const MAX_NAME = 80
 

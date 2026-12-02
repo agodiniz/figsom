@@ -141,8 +141,8 @@ export default function PrivacidadePage() {
 
       <LegalSection title="12. Crianças e adolescentes">
         <p>
-          A conta é para quem tem {MIN_AGE} anos ou mais. Se soubermos que uma conta foi criada por alguém mais novo, ela
-          é apagada.
+          A conta é só para maiores de idade ({MIN_AGE} anos ou mais). Não tratamos de propósito dados de crianças
+          e adolescentes; se soubermos que uma conta foi criada por alguém com menos de {MIN_AGE} anos, ela é apagada.
         </p>
       </LegalSection>
 
