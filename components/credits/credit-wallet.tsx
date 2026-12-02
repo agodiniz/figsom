@@ -64,7 +64,7 @@ export function CreditWallet({
       {free !== undefined ? <FreeLine free={free} /> : null}
       {statement ? (
         <Link
-          href="/creditos/extrato"
+          href="/carteira"
           className="mt-3 inline-flex h-10 items-center rounded-full text-sm font-semibold text-[#25D366] underline-offset-4 outline-none hover:underline focus-visible:underline"
         >
           Ver extrato

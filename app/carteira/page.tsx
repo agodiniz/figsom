@@ -1,11 +1,8 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
-import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Logo } from "@/components/brand/logo"
 import { CreditWallet } from "@/components/credits/credit-wallet"
-import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { ChevronLeftIcon } from "@/components/icons/chevron-left"
 import { getCurrentUser } from "@/lib/auth"
 import { creditBalance, creditStatement, freeToday, STATEMENT_PAGE_SIZE, type StatementEntry } from "@/lib/credits"
 import { formatBRL } from "@/lib/format"
@@ -15,24 +12,17 @@ import { mediaPath } from "@/lib/media-url"
 export const instant = false
 
 export const metadata: Metadata = {
-  title: "Extrato de créditos · Figurinhas com áudio",
+  title: "Carteira · Figurinhas com áudio",
   robots: { index: false },
 }
 
 const TIME_ZONE = "America/Sao_Paulo"
 
-export default function ExtratoPage() {
+export default function CarteiraPage() {
   return (
     <div className="mx-auto max-w-xl py-6">
-      <Link
-        href="/creditos"
-        className="-ml-2 inline-flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-[#008069] hover:bg-[#008069]/8"
-      >
-        <AnimatedIcon icon={ChevronLeftIcon} size={16} />
-        Créditos
-      </Link>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Extrato</h1>
-      <p className="mt-2 text-[#111B21]/70">Quando seus créditos entraram, em quais figurinhas foram usados e as grátis do dia.</p>
+      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Carteira</h1>
+      <p className="mt-2 text-[#111B21]/70">Seu saldo e o extrato: quando seus créditos entraram, em quais figurinhas foram usados e as grátis do dia.</p>
       <Suspense fallback={<div className="mt-6 h-96 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
         <Statement />
       </Suspense>
@@ -42,7 +32,7 @@ export default function ExtratoPage() {
 
 async function Statement() {
   const user = await getCurrentUser()
-  if (!user) redirect("/entrar?volta=%2Fcreditos%2Fextrato")
+  if (!user) redirect("/entrar?volta=%2Fcarteira")
   const [balance, entries, free] = await Promise.all([
     creditBalance(user.id).catch(() => null),
     creditStatement(user.id).catch(() => null),
@@ -52,6 +42,8 @@ async function Statement() {
   return (
     <div className="mt-6 grid grid-cols-1 gap-5">
       <CreditWallet balance={balance} free={free} buy statement={false} />
+
+      <h2 className="mt-2 text-xl font-bold tracking-tight">Extrato</h2>
 
       {entries === null ? (
         <p role="alert" className="rounded-2xl bg-[#FCF5EB] p-4 text-sm">
@@ -125,7 +117,7 @@ function Days({ entries }: { entries: StatementEntry[] }) {
     <div className="grid grid-cols-1 gap-5">
       {days.map((day) => (
         <section key={day.key} aria-label={day.label}>
-          <h2 className="mb-2 px-1 text-sm font-semibold text-[#111B21]/60">{day.label}</h2>
+          <h3 className="mb-2 px-1 text-sm font-semibold text-[#111B21]/60">{day.label}</h3>
           <ul className="divide-y divide-[#111B21]/8 overflow-hidden rounded-[1.5rem] bg-white ring-1 ring-[#111B21]/8">
             {day.items.map((entry) => (
               <Row key={entry.id} entry={entry} />

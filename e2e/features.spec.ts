@@ -26,7 +26,7 @@ test("categoria é obrigatória, vai na publicação e o editor volta vazio", as
   expect(sent[0]?.visibility).toBe("publica")
 
   await page.getByRole("link", { name: "Feed" }).click()
-  await page.waitForURL("**/")
+  await page.waitForURL("**/feed")
   await page.getByRole("link", { name: /Criar/ }).first().click()
   await page.waitForURL("**/criar")
   await expect(page.getByTestId("video-input")).toBeAttached()
@@ -34,7 +34,7 @@ test("categoria é obrigatória, vai na publicação e o editor volta vazio", as
 })
 
 test("busca pelo nome e categoria ficam na URL", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/feed")
   await page.getByRole("button", { name: "Só o essencial" }).click()
   const search = page.getByTestId("gallery-search")
   const message = page.getByRole("heading", { name: /feed|Nenhuma figurinha/i, level: 3 })

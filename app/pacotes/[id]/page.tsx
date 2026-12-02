@@ -4,7 +4,6 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
-import { ChevronLeftIcon } from "@/components/icons/chevron-left"
 import { ClapIcon } from "@/components/icons/clap"
 import { PackHeader } from "@/components/packs/pack-header"
 import { PackStickerGrid } from "@/components/packs/pack-sticker-grid"
@@ -24,13 +23,6 @@ export const metadata: Metadata = {
 export default function PacotePage({ params }: PageProps<"/pacotes/[id]">) {
   return (
     <div className="py-6">
-      <Link
-        href="/pacotes"
-        className="-ml-2 inline-flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-[#008069] hover:bg-[#008069]/8"
-      >
-        <AnimatedIcon icon={ChevronLeftIcon} size={16} />
-        Meus pacotes
-      </Link>
       <Suspense fallback={<div className="mt-4 h-40 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
         <PackDetail params={params} />
       </Suspense>
@@ -66,7 +58,7 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
             todas de uma vez no WhatsApp.
           </p>
           <Link
-            href="/#feed"
+            href="/feed"
             className="mt-3 inline-flex h-11 items-center gap-1.5 rounded-full bg-[#25D366] px-5 text-sm font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
           >
             Escolher figurinhas no feed

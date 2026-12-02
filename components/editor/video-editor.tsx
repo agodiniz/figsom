@@ -617,7 +617,7 @@ function Editor() {
       </div>
       <div
         className="fixed inset-x-0 z-30 border-t border-black/5 bg-[#FCF5EB]/95 p-3 backdrop-blur lg:hidden"
-        style={{ bottom: "var(--cookie-offset, 0px)", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        style={{ bottom: "var(--cookie-offset, 0px)", paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
       >
         <Button
           type="button"
@@ -702,7 +702,7 @@ function PublishStatus({
           </Link>
         ) : null}
         {isPrivate ? null : (
-          <Link href={`/#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
+          <Link href={`/feed#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
             Ver
           </Link>
         )}

@@ -195,6 +195,7 @@ export async function POST(request: Request) {
     if (!isPrivate) {
       try {
         revalidatePath("/")
+        revalidatePath("/feed")
       } catch (error) {
         console.error("revalidate failed", safeErrorMessage(error))
       }

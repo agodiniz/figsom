@@ -6,14 +6,10 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { ClapIcon } from "@/components/icons/clap"
 import { SendIcon } from "@/components/icons/send"
-import { AccountTabs } from "@/components/account/account-tabs"
-import { SignOutButton } from "@/components/auth/account-button"
-import { CreditWallet } from "@/components/credits/credit-wallet"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { CreatePackForm } from "@/components/packs/create-pack-form"
 import { PackCover } from "@/components/packs/pack-cover"
 import { getCurrentUser } from "@/lib/auth"
-import { creditBalance } from "@/lib/credits"
 import { MAX_STICKERS_PER_PACK } from "@/lib/pack-rules"
 import { listPacks } from "@/lib/packs"
 
@@ -25,7 +21,6 @@ export const metadata: Metadata = {
 export default function PacotesPage() {
   return (
     <div className="py-6">
-      <AccountTabs current="/pacotes" />
       <Suspense fallback={<PacksSkeleton />}>
         <PackList />
       </Suspense>
@@ -36,16 +31,11 @@ export default function PacotesPage() {
 async function PackList() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fpacotes")
-  const [packs, balance] = await Promise.all([
-    listPacks(user.id).catch(() => null),
-    creditBalance(user.id).catch(() => null),
-  ])
+  const packs = await listPacks(user.id).catch(() => null)
 
   return (
     <>
-      <CreditWallet balance={balance} buy />
-
-      <h1 className="mt-8 text-3xl font-bold tracking-tight sm:text-4xl">Meus pacotes</h1>
+      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Meus pacotes</h1>
       <p className="mt-2 max-w-xl text-[#111B21]/70">
         Junte até {MAX_STICKERS_PER_PACK} figurinhas num pacote e receba todas de uma vez no WhatsApp.
       </p>
@@ -108,13 +98,6 @@ async function PackList() {
           </ul>
         )}
       </section>
-
-      <div className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t border-[#111B21]/10 pt-4">
-        <p className="min-w-0 truncate text-sm text-[#111B21]/60">
-          Conectado como <span className="font-medium text-[#111B21]/80">{user.email}</span>
-        </p>
-        <SignOutButton />
-      </div>
     </>
   )
 }
@@ -151,7 +134,7 @@ function EmptyPacks() {
         ))}
       </ol>
       <Link
-        href="/#feed"
+        href="/feed"
         className="mt-5 inline-flex h-11 items-center gap-1.5 rounded-full border border-[#111B21] px-5 text-sm font-semibold transition-colors hover:bg-[#111B21]/5"
       >
         Explorar o feed
@@ -164,8 +147,7 @@ function EmptyPacks() {
 function PacksSkeleton() {
   return (
     <div aria-label="Carregando pacotes">
-      <div className="h-40 animate-pulse rounded-[1.75rem] bg-[#111B21]/8" />
-      <div className="mt-8 h-10 w-56 animate-pulse rounded-full bg-[#111B21]/8" />
+      <div className="h-10 w-56 animate-pulse rounded-full bg-[#111B21]/8" />
       <div className="mt-6 h-40 animate-pulse rounded-[1.75rem] bg-[#111B21]/8" />
       <ul className="mt-14 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (

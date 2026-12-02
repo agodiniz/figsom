@@ -21,6 +21,7 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/sti
     const changed = await setStickerPrivate(user.id, id, visibility === "privada")
     if (!changed) return json({ error: "Figurinha não encontrada." }, 404)
     revalidatePath("/")
+    revalidatePath("/feed")
     return json({ id, visibility })
   } catch (error) {
     return packFailure(error, "change sticker visibility")

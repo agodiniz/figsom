@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import { redirect } from "next/navigation"
-import { AccountTabs } from "@/components/account/account-tabs"
 import { GalleryMessage, GallerySkeleton } from "@/components/gallery/gallery-state"
 import { MyStickerGrid } from "@/components/stickers/my-sticker-grid"
 import { getCurrentUser } from "@/lib/auth"
@@ -15,7 +14,6 @@ export const metadata: Metadata = {
 export default function FigurinhasPage() {
   return (
     <div className="py-6">
-      <AccountTabs current="/figurinhas" />
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Minhas figurinhas</h1>
       <p className="mt-2 max-w-xl text-[#111B21]/70">
         As figurinhas que você criou conectado. As públicas aparecem no feed; as privadas, só aqui e nos seus pacotes.

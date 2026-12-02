@@ -125,7 +125,7 @@ export function SaveToPack({ stickerId, title, trigger }: { stickerId: string; t
     }
   }
 
-  const back = encodeURIComponent(pathname === "/" ? `/#figurinha-${stickerId}` : pathname)
+  const back = encodeURIComponent(pathname === "/feed" ? `/feed#figurinha-${stickerId}` : pathname)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

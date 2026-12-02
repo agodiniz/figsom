@@ -5,7 +5,7 @@ export function whatsappFile(blob: Blob) {
 }
 
 export function galleryStickerUrl(id: string) {
-  return `${location.origin}/#figurinha-${id}`
+  return `${location.origin}/feed#figurinha-${id}`
 }
 
 export function whatsappFallbackText(galleryUrl?: string | null) {

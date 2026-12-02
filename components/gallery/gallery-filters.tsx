@@ -13,7 +13,7 @@ export function galleryHref(search: string, category: string | null) {
   if (search.trim()) params.set("q", search.trim())
   if (category) params.set("categoria", category)
   const query = params.toString()
-  return query ? `/?${query}` : "/"
+  return query ? `/feed?${query}` : "/feed"
 }
 
 /**

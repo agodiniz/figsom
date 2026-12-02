@@ -38,7 +38,7 @@ const STEPS: Step[] = [
     icon: SendIcon,
     title: ["Receba no WhatsApp", "com o som original"],
     text: `Nosso número te manda a figurinha pronta para salvar. São ${freeStickersLabel()} por dia; depois, 1 crédito cada.`,
-    href: "/#feed",
+    href: "/feed",
     cta: "Ver exemplos",
     ctaIcon: ClapIcon,
   },

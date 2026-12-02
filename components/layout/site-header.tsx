@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { ClapIcon } from "@/components/icons/clap"
+import { NAV_ITEMS } from "@/components/layout/nav-items"
 
 export function SiteHeader() {
   const pathname = usePathname()
@@ -21,19 +22,36 @@ export function SiteHeader() {
           <Logo />
           <Wordmark className="truncate text-base sm:text-lg" />
         </Link>
+        <nav aria-label="Principal" className="ml-4 hidden items-center gap-1 lg:flex">
+          {NAV_ITEMS.map((item) => {
+            const active = item.match(pathname)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`inline-flex h-10 items-center rounded-full px-3.5 text-sm font-semibold transition-colors ${
+                  active ? "bg-[#D9F7C8] text-[#103928]" : "text-[#111B21]/70 hover:bg-[#111B21]/5 hover:text-[#111B21]"
+                }`}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <CreditBadge />
           <AccountButton />
           {creating ? (
-            <Button asChild variant="outline" className="h-11 px-4">
-              <Link href="/">
+            <Button asChild variant="outline" className="h-11 px-4 lg:hidden">
+              <Link href="/feed">
                 Feed
                 <AnimatedIcon icon={ClapIcon} size={16} />
               </Link>
             </Button>
           ) : (
-            // No celular, criar fica no hero e na barra de baixo; o topo fica só com a marca e o avatar.
-            <Button asChild className="hidden h-11 px-5 sm:inline-flex">
+            // No celular, criar fica na barra de baixo; o topo fica só com a marca, o saldo e o avatar.
+            <Button asChild className="hidden h-11 px-5 lg:inline-flex">
               <Link href="/criar">
                 Criar figurinha
                 <AnimatedIcon icon={AudioLinesIcon} size={16} />

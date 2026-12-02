@@ -140,7 +140,7 @@ eventos do Modo Teste, e `POST /v2/transparents/simulate-payment?id=<pix_char_�
 
 ## Busca e categorias
 
-O feed tem busca pelo nome e filtro por categoria, guardados na URL (`/?q=risada&categoria=memes`), então
+O feed fica em `/feed`, com busca pelo nome e filtro por categoria guardados na URL (`/feed?q=risada&categoria=memes`), então
 dá para compartilhar uma busca. A busca ignora acento e maiúsculas. As categorias são fixas, ficam em
 `lib/categories.ts` e na regra `stickers_category_check` de `sql/002_categories.sql`: ao mudar uma, mude a
 outra (um teste confere). Quem publica é obrigado a escolher a categoria no editor (as figurinhas antigas ficam sem). `npm run migrate`

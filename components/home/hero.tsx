@@ -31,7 +31,7 @@ export function Hero() {
             </Link>
           </Button>
           <Button asChild variant="outline" className="h-12 w-full px-6 text-base sm:w-auto">
-            <Link href="#feed">
+            <Link href="/feed">
               Ver o feed
               <AnimatedIcon icon={ClapIcon} />
             </Link>

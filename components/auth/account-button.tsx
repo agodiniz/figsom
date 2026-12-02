@@ -2,13 +2,12 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
+import { DropdownMenu } from "radix-ui"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { LogoutIcon } from "@/components/icons/logout"
 import { UserIcon } from "@/components/icons/user"
 import { authClient } from "@/lib/auth-client"
-import { cn } from "@/lib/utils"
 
 /** Até duas iniciais do nome ("Ana Souza" → "AS"); sem nome, a primeira letra do e-mail. */
 function initials(name: string | null | undefined, email: string) {
@@ -19,8 +18,7 @@ function initials(name: string | null | undefined, email: string) {
 
 /**
  * No cabeçalho, o lugar da conta é um avatar. Visitante vê o avatar vazio (e "Entrar" no desktop);
- * quem entrou vê a foto ou as iniciais, que levam aos pacotes (onde também ficam o e-mail, o "Sair" e a aba
- * das figurinhas criadas).
+ * quem entrou vê a foto ou as iniciais, que abrem o menu com o e-mail e o "Sair".
  */
 export function AccountButton() {
   const { data, isPending } = authClient.useSession()
@@ -43,27 +41,10 @@ export function AccountButton() {
       </Link>
     )
   }
-  const { user } = data
-  const active = pathname.startsWith("/pacotes") || pathname.startsWith("/figurinhas")
-  return (
-    <Link
-      href="/pacotes"
-      aria-label={`Minhas figurinhas e pacotes (${user.name || user.email})`}
-      title="Minhas figurinhas e pacotes"
-      aria-current={pathname === "/pacotes" ? "page" : undefined}
-      className="grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-[#111B21]/5 focus-visible:ring-3 focus-visible:ring-[#25D366]/50"
-    >
-      <Avatar className={cn("size-9", active && "ring-2 ring-[#25D366] ring-offset-2 ring-offset-[#FCF5EB]")}>
-        {user.image ? <AvatarImage src={user.image} alt="" /> : null}
-        <AvatarFallback className="bg-[#103928] text-sm font-semibold text-white">
-          {initials(user.name, user.email)}
-        </AvatarFallback>
-      </Avatar>
-    </Link>
-  )
+  return <AccountMenu user={data.user} />
 }
 
-export function SignOutButton() {
+function AccountMenu({ user }: { user: { name: string; email: string; image?: string | null } }) {
   const router = useRouter()
   async function signOut() {
     await authClient.signOut().catch(() => undefined)
@@ -71,9 +52,43 @@ export function SignOutButton() {
     router.refresh()
   }
   return (
-    <Button type="button" variant="ghost" className="h-11 px-4" onClick={signOut}>
-      <AnimatedIcon icon={LogoutIcon} size={16} />
-      Sair
-    </Button>
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        <button
+          type="button"
+          aria-label={`Minha conta (${user.name || user.email})`}
+          title="Minha conta"
+          className="group/account grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-[#111B21]/5 focus-visible:ring-3 focus-visible:ring-[#25D366]/50"
+        >
+          <Avatar className="size-9 group-data-[state=open]/account:ring-2 group-data-[state=open]/account:ring-[#25D366] group-data-[state=open]/account:ring-offset-2 group-data-[state=open]/account:ring-offset-[#FCF5EB]">
+            {user.image ? <AvatarImage src={user.image} alt="" /> : null}
+            <AvatarFallback className="bg-[#103928] text-sm font-semibold text-white">
+              {initials(user.name, user.email)}
+            </AvatarFallback>
+          </Avatar>
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={8}
+          collisionPadding={12}
+          className="z-50 w-64 rounded-3xl bg-white p-2 text-[#111B21] shadow-[0_18px_40px_-18px_rgba(17,27,33,0.5)] ring-1 ring-[#111B21]/8"
+        >
+          <DropdownMenu.Label className="px-3 py-2">
+            {user.name ? <span className="block truncate font-semibold">{user.name}</span> : null}
+            <span className="block truncate text-sm font-normal text-[#111B21]/60">{user.email}</span>
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator className="my-1 h-px bg-[#111B21]/8" />
+          <DropdownMenu.Item
+            onSelect={() => void signOut()}
+            className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+          >
+            <AnimatedIcon icon={LogoutIcon} size={18} trigger="[role='menuitem']" />
+            Sair
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   )
 }

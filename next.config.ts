@@ -59,6 +59,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // O extrato passou a morar na Carteira, e o feed saiu da home (buscas compartilhadas continuam valendo).
+  async redirects() {
+    return [
+      { source: "/creditos/extrato", destination: "/carteira", permanent: true },
+      { source: "/", has: [{ type: "query", key: "q" }], destination: "/feed", permanent: true },
+      { source: "/", has: [{ type: "query", key: "categoria" }], destination: "/feed", permanent: true },
+    ]
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },

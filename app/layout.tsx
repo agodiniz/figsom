@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
+import { BackHome } from "@/components/layout/back-home"
+import { BottomNav } from "@/components/layout/bottom-nav"
 import { FloatingActions } from "@/components/layout/floating-actions"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
@@ -42,10 +44,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4">{children}</main>
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4">
+            <BackHome />
+            {children}
+          </main>
         </div>
         <SiteFooter />
         <FloatingActions />
+        <BottomNav />
         <CookieConsentLoader />
         <Toaster position="top-center" />
       </body>
