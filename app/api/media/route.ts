@@ -31,7 +31,7 @@ export async function GET(request: Request) {
 
   try {
     const rows = await sql`
-      SELECT id, "videoUrl", "thumbnailUrl", "whatsappUrl"
+      SELECT id, "videoUrl", "thumbnailUrl", "whatsappUrl", "isPrivate"
       FROM stickers
       WHERE "videoUrl" = ${target.toString()}
          OR "thumbnailUrl" = ${target.toString()}
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
       LIMIT 1
     `
     const row = rows[0] as
-      | { id: string; videoUrl: string; thumbnailUrl: string; whatsappUrl: string | null }
+      | { id: string; videoUrl: string; thumbnailUrl: string; whatsappUrl: string | null; isPrivate: boolean }
       | undefined
     if (!row) return new NextResponse("Mídia não encontrada.", { status: 404 })
 
@@ -69,7 +69,7 @@ export async function GET(request: Request) {
     const headers: Record<string, string> = {
       "Content-Type": isVideo ? "video/mp4" : "image/jpeg",
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": `${row.isPrivate ? "private" : "public"}, max-age=86400`,
       "Accept-Ranges": "bytes",
       "X-Content-Type-Options": "nosniff",
     }

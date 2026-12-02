@@ -30,11 +30,13 @@ export default function PrivacidadePage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="2. Figurinhas publicadas">
+      <LegalSection title="2. Figurinhas criadas no site">
         <p>
           Ao exportar, guardamos a figurinha final (a versão de até 8 segundos e, quando o trecho passa de 5
-          segundos, a versão cortada para o WhatsApp), a capa, a duração, a categoria, um título opcional e a data.
-          Esses arquivos ficam públicos no feed. A figurinha não fica ligada a quem enviou.
+          segundos, a versão cortada para o WhatsApp), a capa, a duração, a categoria, um título opcional, a data e se
+          ela é pública ou privada. A pública aparece no feed. A privada fica fora do feed e da busca, mas não é
+          protegida por senha: quem tiver o código ou o endereço do arquivo, ou o código de um pacote com ela,
+          consegue abrir. A figurinha não fica ligada a quem enviou.
         </p>
       </LegalSection>
 
@@ -105,7 +107,7 @@ export default function PrivacidadePage() {
 
       <LegalSection title="8. Por quanto tempo">
         <LegalList>
-          <li>Figurinhas publicadas: enquanto estiverem no feed.</li>
+          <li>Figurinhas públicas: enquanto estiverem no feed. Privadas: até você pedir a remoção.</li>
           <li>Dados da conta, pacotes e extrato: enquanto a conta existir.</li>
           <li>Registros de compra: pelo prazo que a lei fiscal e o Código de Defesa do Consumidor pedem.</li>
           <li>Número de WhatsApp sem conta, cota e limite de pedidos: só em memória, sem gravação.</li>

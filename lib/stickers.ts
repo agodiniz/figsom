@@ -14,6 +14,7 @@ type StickerRow = {
   duration: number | string
   createdAt: string | Date
   category?: string | null
+  isPrivate?: boolean | null
   sortKey?: string
 }
 
@@ -73,7 +74,8 @@ export async function listStickers(
         SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
           md5(id || ${seed}::text) COLLATE "C" AS "sortKey"
         FROM stickers
-        WHERE (${filters.category}::text IS NULL OR category = ${filters.category})
+        WHERE NOT "isPrivate"
+          AND (${filters.category}::text IS NULL OR category = ${filters.category})
           AND (
             ${pattern}::text IS NULL
             OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) LIKE ${pattern}
@@ -116,5 +118,6 @@ export function mapSticker(row: StickerRow): Sticker {
     duration: Number(row.duration),
     createdAt: Number.isNaN(created.getTime()) ? new Date(0).toISOString() : created.toISOString(),
     category: row.category ?? null,
+    isPrivate: row.isPrivate === true,
   }
 }

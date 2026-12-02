@@ -85,7 +85,7 @@ export async function getPack(userId: string, packId: string): Promise<PackWithS
   `) as PackRow[]
   if (!packs[0]) return null
   const rows = await sql`
-    SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s.duration, s."createdAt", s.category
+    SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s.duration, s."createdAt", s.category, s."isPrivate"
     FROM pack_stickers fs
     JOIN stickers s ON s.id = fs."stickerId"
     WHERE fs."packId" = ${packId}

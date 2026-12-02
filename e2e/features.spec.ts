@@ -23,6 +23,7 @@ test("categoria é obrigatória, vai na publicação e o editor volta vazio", as
   await expect(page.getByRole("button", { name: "Fazer outra" })).toBeVisible({ timeout: 150_000 })
   await expect.poll(() => sent.length).toBe(1)
   expect(sent[0]?.category).toBe("futebol")
+  expect(sent[0]?.visibility).toBe("publica")
 
   await page.getByRole("link", { name: "Feed" }).click()
   await page.waitForURL("**/")

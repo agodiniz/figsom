@@ -6,6 +6,7 @@ import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
 import { isCategory, normalizeSearch } from "@/lib/categories"
 import { listStickers } from "@/lib/stickers"
+import { parseVisibility } from "@/lib/visibility"
 import { validateSticker } from "@/lib/validate-sticker"
 import { DURATION_TOLERANCE_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES } from "@/lib/constants"
 import { WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
@@ -134,6 +135,11 @@ export async function POST(request: Request) {
       { status: 400 },
     )
   }
+  const visibility = parseVisibility(form.get("visibility"))
+  if (!visibility) {
+    return NextResponse.json({ error: "Escolha se a figurinha é pública ou privada." }, { status: 400 })
+  }
+  const isPrivate = visibility === "privada"
   const id = crypto.randomUUID()
   const auth = blobAuth()
   const sql = getSql()
@@ -180,18 +186,21 @@ export async function POST(request: Request) {
     })
     thumbnailUrl = thumbBlob.url
     await sql`
-      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category)
-      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category})
+      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate")
+      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate})
     `
-    try {
-      revalidatePath("/")
-    } catch (error) {
-      console.error("revalidate failed", safeErrorMessage(error))
+    if (!isPrivate) {
+      try {
+        revalidatePath("/")
+      } catch (error) {
+        console.error("revalidate failed", safeErrorMessage(error))
+      }
     }
     return NextResponse.json({
       id,
       title,
       category,
+      isPrivate,
       thumbnailUrl,
       videoUrl,
       whatsappUrl,

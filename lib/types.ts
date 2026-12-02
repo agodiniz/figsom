@@ -7,6 +7,7 @@ export type Sticker = {
   duration: number
   createdAt: string
   category: string | null
+  isPrivate: boolean
 }
 
 export type GalleryFilters = {

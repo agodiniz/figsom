@@ -21,7 +21,7 @@ import type { Sticker } from "@/lib/types"
  * desmontado e libera o decodificador). Em aparelho fraco ou rede econômica, a prévia não toca sozinha:
  * só ao tocar, já com som. Embaixo, a barra de ícones: mandar no WhatsApp (abre o bot com a figurinha),
  * compartilhar o link e salvar num pacote. `packAction` troca o último ícone (dentro de um pacote, vira
- * "tirar do pacote").
+ * "tirar do pacote"). Figurinha privada só aparece em pacote: ganha o selo e perde o link do feed.
  */
 export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAction?: (actionClass: string) => ReactNode }) {
   const cardRef = useRef<HTMLElement>(null)
@@ -180,6 +180,7 @@ export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAct
           >
             <AnimatedIcon key={String(sound)} icon={sound ? VolumeOnIcon : VolumeOffIcon} size={16} autoplay />
             {formatClock(sticker.duration)}
+            {sticker.isPrivate ? <span>· Privada</span> : null}
           </span>
           <span className="-mx-2.5 -mb-2.5 truncate bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 pb-2.5 text-[13px] font-semibold text-white">
             {title}
@@ -187,7 +188,7 @@ export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAct
         </button>
       </div>
 
-      <div className="grid grid-cols-3 border-t border-[#111B21]/8">
+      <div className={`grid ${sticker.isPrivate ? "grid-cols-2" : "grid-cols-3"} border-t border-[#111B21]/8`}>
         {botHref ? (
           <a
             href={botHref}
@@ -203,9 +204,11 @@ export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAct
         ) : (
           <SendDialog sticker={sticker} title={title} poster={poster} />
         )}
-        <button type="button" onClick={shareLink} aria-label={`Compartilhar o link de ${title}`} title="Compartilhar link" className={actionClass}>
-          <AnimatedIcon icon={LinkIcon} />
-        </button>
+        {sticker.isPrivate ? null : (
+          <button type="button" onClick={shareLink} aria-label={`Compartilhar o link de ${title}`} title="Compartilhar link" className={actionClass}>
+            <AnimatedIcon icon={LinkIcon} />
+          </button>
+        )}
         {packAction ? packAction(actionClass) : <SaveToPackIcon stickerId={sticker.id} title={title} className={actionClass} />}
       </div>
     </article>

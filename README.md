@@ -95,10 +95,10 @@ editor, **Salvar no pacote** aparece depois de publicar. Em `/pacotes` ficam os 
 `/pacotes/<id>` dá para renomear, apagar, tirar figurinhas e tocar em **Receber o pacote no WhatsApp**,
 que abre o bot com o código `PACOTE-<id>`. O bot manda as figurinhas do pacote uma depois da outra.
 
-Limites: 50 pacotes por conta e 30 figurinhas por pacote (o mesmo teto do pacote no WhatsApp). Um pacote só
-junta figurinhas publicadas no feed. Apagar um pacote não apaga as figurinhas. As tabelas `packs` e
-`pack_stickers` estão em `sql/004_packs.sql`. O código `PACOTE-<id>` não é secreto: quem tiver o link recebe
-as figurinhas, que já são públicas no feed.
+Limites: 50 pacotes por conta e 30 figurinhas por pacote (o mesmo teto do pacote no WhatsApp). Um pacote
+junta figurinhas do feed e as privadas de quem criou. Apagar um pacote não apaga as figurinhas. As tabelas `packs` e
+`pack_stickers` estão em `sql/004_packs.sql`. Quem tiver o código `PACOTE-<id>` recebe as
+figurinhas do pacote, inclusive as privadas.
 
 ## Créditos por Pix (Asaas ou AbacatePay)
 
@@ -145,6 +145,14 @@ dá para compartilhar uma busca. A busca ignora acento e maiúsculas. As categor
 `lib/categories.ts` e na regra `stickers_category_check` de `sql/002_categories.sql`: ao mudar uma, mude a
 outra (um teste confere). Quem publica é obrigado a escolher a categoria no editor (as figurinhas antigas ficam sem). `npm run migrate`
 aplica todos os arquivos de `sql/` em ordem. Rode antes do deploy, porque o feed lê a coluna `category`.
+
+## Figurinhas públicas e privadas
+
+No editor, **Quem pode ver** escolhe entre pública (padrão) e privada. A privada (`isPrivate`, em
+`sql/011_private_stickers.sql`) não entra no feed nem na busca. Como criar não pede conta, ela não tem dono:
+quem tem o código `FIG-<id>` (um UUID) ou o endereço do arquivo no Blob consegue abrir. Para achar de novo, a
+pessoa salva num pacote, onde o card mostra **Privada** e não oferece o link do feed. Rode `npm run migrate`
+antes do deploy, porque o feed lê essa coluna.
 
 ## Vídeo por link
 

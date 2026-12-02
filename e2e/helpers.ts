@@ -10,13 +10,13 @@ export const FAKE_STICKER_ID = "00000000-0000-4000-8000-000000000000"
  * não colocarem figurinhas na galeria pública. Guarda o que foi enviado para conferir.
  */
 export async function mockPublish(page: Page) {
-  const sent: { category: string | null; title: string | null }[] = []
+  const sent: { category: string | null; title: string | null; visibility: string | null }[] = []
   await page.route("**/api/stickers", async (route) => {
     if (route.request().method() !== "POST") return route.continue()
     const body = route.request().postDataBuffer()?.toString("latin1") ?? ""
     const field = (name: string) =>
       new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`).exec(body)?.[1] ?? null
-    sent.push({ category: field("category"), title: field("title") })
+    sent.push({ category: field("category"), title: field("title"), visibility: field("visibility") })
     await route.fulfill({ json: { id: FAKE_STICKER_ID } })
   })
   return sent

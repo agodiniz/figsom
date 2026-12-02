@@ -42,8 +42,9 @@ export default function TermosPage() {
 
       <LegalSection title="3. O que você publica">
         <p>
-          Ao exportar no site, a figurinha final e a capa são publicadas no feed, que é público. A figurinha não
-          fica ligada ao seu nome. Você só deve usar vídeos que tem direito de usar e garante que a publicação não
+          Ao exportar no site, você escolhe se a figurinha é pública ou privada. A pública vai com a capa para o
+          feed, que todo mundo vê. A privada fica fora do feed e da busca, mas chega a quem tiver o código ou o
+          endereço dela, ou o código de um pacote com ela. A figurinha não fica ligada ao seu nome. Você só deve usar vídeos que tem direito de usar e garante que a publicação não
           viola direitos de outras pessoas.
         </p>
         <p>Não é permitido publicar ou pedir figurinhas com:</p>
@@ -55,8 +56,8 @@ export default function TermosPage() {
           <li>golpes, propaganda enganosa ou qualquer coisa ilegal.</li>
         </LegalList>
         <p>
-          Ao publicar, você nos dá uma licença gratuita, não exclusiva e mundial para guardar, exibir no feed e
-          enviar a figurinha pelo WhatsApp a quem pedir, enquanto ela estiver no ar. Podemos remover qualquer
+          Ao publicar, você nos dá uma licença gratuita, não exclusiva e mundial para guardar, exibir no feed
+          (só as públicas) e enviar a figurinha pelo WhatsApp a quem pedir, enquanto ela estiver no ar. Podemos remover qualquer
           figurinha que descumpra estes Termos ou que receba uma reclamação fundamentada, sem aviso prévio.
         </p>
       </LegalSection>

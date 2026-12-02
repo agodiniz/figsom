@@ -312,3 +312,11 @@ test("cursor do feed guarda a semente da mistura e recusa lixo", async () => {
   assert.equal(decodeCursor(Buffer.from(JSON.stringify([seed, "zz", "x"])).toString("base64url")), null)
   assert.equal(decodeCursor(Buffer.from(JSON.stringify(["x';--", key, "x"])).toString("base64url")), null)
 })
+
+test("visibilidade: sem campo é pública, valor desconhecido é recusado", async () => {
+  const { parseVisibility } = await import("../lib/visibility")
+  assert.equal(parseVisibility(null), "publica")
+  assert.equal(parseVisibility("publica"), "publica")
+  assert.equal(parseVisibility("privada"), "privada")
+  assert.equal(parseVisibility("secreta"), null)
+})

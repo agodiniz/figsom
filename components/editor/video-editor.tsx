@@ -17,6 +17,7 @@ import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
 import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export-sticker"
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
+import type { Visibility } from "@/lib/visibility"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { SaveToPack } from "@/components/packs/save-to-pack"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
@@ -37,6 +38,11 @@ type PublishState =
   | { status: "published"; id: string }
   | { status: "unavailable"; message: string }
   | { status: "failed"; message: string }
+
+const VISIBILITY_OPTIONS: { value: Visibility; label: string; hint: string }[] = [
+  { value: "publica", label: "Pública", hint: "Aparece no feed e na busca para todo mundo." },
+  { value: "privada", label: "Privada", hint: "Fica fora do feed e da busca. Você recebe pelo WhatsApp." },
+]
 
 /**
  * Cada clique em "Criar figurinha" começa vazio. Com cacheComponents o Next guarda a página no
@@ -69,6 +75,7 @@ function Editor() {
   const [title, setTitle] = useState("")
   const [category, setCategory] = useState<string | null>(null)
   const [categoryMissing, setCategoryMissing] = useState(false)
+  const [visibility, setVisibility] = useState<Visibility>("publica")
   const categoryRef = useRef<HTMLFieldSetElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const doneRef = useRef<HTMLElement>(null)
@@ -140,6 +147,7 @@ function Editor() {
       setTitle("")
       setCategory(null)
       setCategoryMissing(false)
+      setVisibility("publica")
       setPhase("edit")
       const heavyPhone =
         isIOSDevice() || file.size > 40 * 1024 * 1024 || next.width * next.height > 1280 * 720
@@ -289,6 +297,7 @@ function Editor() {
     form.append("thumbnail", new File([thumb], "capa.jpg", { type: "image/jpeg" }))
     if (title.trim()) form.append("title", title.trim())
     if (category) form.append("category", category)
+    form.append("visibility", visibility)
     try {
       const response = await uploadWithProgress("/api/stickers", form, (progress) =>
         setPublish((state) => (state.status === "publishing" ? { status: "publishing", progress } : state)),
@@ -334,6 +343,8 @@ function Editor() {
     setError(null)
     setStatus("")
   }
+
+  const isPrivate = visibility === "privada"
 
   if (phase === "pick" || !source) {
     return (
@@ -408,11 +419,11 @@ function Editor() {
             controls
             className="aspect-square w-full rounded-[1.75rem] bg-[#111B21]"
           />
-          <PublishChip state={publish} />
+          <PublishChip state={publish} isPrivate={isPrivate} />
         </div>
         <div className="grid content-start gap-3">
           <h2 className="text-xl font-semibold">Figurinha pronta</h2>
-          <PublishStatus state={publish} onRetry={retryPublish} />
+          <PublishStatus state={publish} isPrivate={isPrivate} onRetry={retryPublish} />
           <ReceiveAction publish={publish} downloadHref={whatsappUrl ?? resultUrl} />
           <Button type="button" variant="outline" className="h-14 bg-white text-base" onClick={reset}>
             Fazer outra
@@ -539,9 +550,36 @@ function Editor() {
             </p>
           ) : null}
         </fieldset>
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Quem pode ver</legend>
+          <div className="grid gap-2 sm:grid-cols-2" data-testid="visibility-picker">
+            {VISIBILITY_OPTIONS.map((option) => {
+              const selected = visibility === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={phase === "exporting"}
+                  onClick={() => setVisibility(option.value)}
+                  className={`touch-manipulation rounded-2xl border px-4 py-3 text-left transition-colors ${
+                    selected
+                      ? "border-[#25D366]/50 bg-[#E6FFDA] text-[#103928]"
+                      : "border-[#111B21]/15 bg-white text-[#111B21] hover:border-[#008069]/50"
+                  }`}
+                >
+                  <span className="block text-sm font-semibold">{option.label}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed opacity-70">{option.hint}</span>
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
         <p className="text-sm leading-relaxed text-[#111B21]/70">
-          O corte acontece neste aparelho e o vídeo original não fica salvo. Ao exportar, a figurinha entra no feed
-          pública, com o trecho inteiro (até 8 segundos). No WhatsApp, ela chega com no máximo 5 segundos.
+          O corte acontece neste aparelho e o vídeo original não fica salvo.{" "}
+          {isPrivate
+            ? "Ao exportar, a figurinha fica guardada fora do feed. Para achá-la depois, salve num pacote. No WhatsApp, ela chega com no máximo 5 segundos."
+            : "Ao exportar, a figurinha entra no feed pública, com o trecho inteiro (até 8 segundos). No WhatsApp, ela chega com no máximo 5 segundos."}
         </p>
         <div className="hidden lg:block">
           <Button
@@ -576,7 +614,7 @@ function Editor() {
 }
 
 /** Status da publicação no feed, com o envio em porcentagem e o que muda quando termina. */
-function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () => void }) {
+function PublishStatus({ state, isPrivate, onRetry }: { state: PublishState; isPrivate: boolean; onRetry: () => void }) {
   if (state.status === "idle") return null
   if (state.status === "publishing") {
     const sending = state.progress < 1
@@ -586,7 +624,13 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
         <div className="flex items-center gap-2.5">
           <Spinner className="text-[#008069]" />
           <p className="flex-1 text-sm font-semibold">
-            {sending ? "Publicando no feed…" : "Quase lá, salvando no feed…"}
+            {isPrivate
+              ? sending
+                ? "Enviando a figurinha…"
+                : "Quase lá, salvando…"
+              : sending
+                ? "Publicando no feed…"
+                : "Quase lá, salvando no feed…"}
           </p>
           {sending && percent > 0 ? <span className="text-sm text-[#111B21]/60 tabular-nums">{percent}%</span> : null}
         </div>
@@ -597,7 +641,7 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
           />
         </div>
         <p className="mt-2 text-xs leading-relaxed text-[#111B21]/60">
-          Assim que publicar, o botão do WhatsApp libera.
+          Assim que {isPrivate ? "salvar" : "publicar"}, o botão do WhatsApp libera.
         </p>
       </div>
     )
@@ -610,7 +654,9 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
         className="flex items-center gap-2.5 rounded-2xl bg-[#E6FFDA] p-4 text-[#103928]"
       >
         <AnimatedIcon icon={ClapIcon} autoplay className="text-[#008069]" />
-        <p className="flex-1 text-sm font-semibold">Publicada. Já está no feed.</p>
+        <p className="flex-1 text-sm font-semibold">
+          {isPrivate ? "Salva como privada. Não aparece no feed." : "Publicada. Já está no feed."}
+        </p>
         <SaveToPack
           stickerId={state.id}
           title="Sua figurinha"
@@ -620,9 +666,11 @@ function PublishStatus({ state, onRetry }: { state: PublishState; onRetry: () =>
             </button>
           }
         />
-        <Link href={`/#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
-          Ver
-        </Link>
+        {isPrivate ? null : (
+          <Link href={`/#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
+            Ver
+          </Link>
+        )}
       </div>
     )
   }
@@ -689,7 +737,7 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
 }
 
 /** Selo sobre o vídeo pronto: no celular, o quadro de status fica abaixo da dobra. */
-function PublishChip({ state }: { state: PublishState }) {
+function PublishChip({ state, isPrivate }: { state: PublishState; isPrivate: boolean }) {
   if (state.status !== "publishing" && state.status !== "published") return null
   const done = state.status === "published"
   return (
@@ -702,12 +750,13 @@ function PublishChip({ state }: { state: PublishState }) {
       {done ? (
         <>
           <AnimatedIcon icon={ClapIcon} size={16} autoplay />
-          No feed
+          {isPrivate ? "Privada" : "No feed"}
         </>
       ) : (
         <>
           <Spinner size={16} />
-          Publicando{state.progress > 0 && state.progress < 1 ? ` ${Math.round(state.progress * 100)}%` : "…"}
+          {isPrivate ? "Salvando" : "Publicando"}
+          {state.progress > 0 && state.progress < 1 ? ` ${Math.round(state.progress * 100)}%` : "…"}
         </>
       )}
     </span>
