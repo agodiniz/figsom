@@ -49,7 +49,7 @@ export async function downloadSource(url: string): Promise<Buffer> {
 
 export type PackSource = { id: string; name: string; stickers: StickerSource[] };
 
-/** Pacote com as figurinhas na ordem em que foram guardadas. Undefined se não existe ou está vazio. */
+/** Pacote com as figurinhas na ordem em que foram guardadas. Undefined se não existe ou está vazio. Privada de outra pessoa não entra. */
 export function createPackLookup(databaseUrl: string, maxStickers = 30) {
   const sql = neon(databaseUrl);
   return async function findPack(id: string): Promise<PackSource | undefined> {
@@ -58,7 +58,7 @@ export function createPackLookup(databaseUrl: string, maxStickers = 30) {
       FROM packs p
       JOIN pack_stickers ps ON ps."packId" = p.id
       JOIN stickers s ON s.id = ps."stickerId"
-      WHERE p.id = ${id}
+      WHERE p.id = ${id} AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = p."userId")
       ORDER BY ps."addedAt" ASC
       LIMIT ${maxStickers}
     `) as { name: string; id: string; title: string | null; whatsappUrl: string | null; videoUrl: string }[];

@@ -149,10 +149,14 @@ aplica todos os arquivos de `sql/` em ordem. Rode antes do deploy, porque o feed
 ## Figurinhas públicas e privadas
 
 No editor, **Quem pode ver** escolhe entre pública (padrão) e privada. A privada (`isPrivate`, em
-`sql/011_private_stickers.sql`) não entra no feed nem na busca. Como criar não pede conta, ela não tem dono:
-quem tem o código `FIG-<id>` (um UUID) ou o endereço do arquivo no Blob consegue abrir. Para achar de novo, a
-pessoa salva num pacote, onde o card mostra **Privada** e não oferece o link do feed. Rode `npm run migrate`
-antes do deploy, porque o feed lê essa coluna.
+`sql/011_private_stickers.sql`) não entra no feed nem na busca. Ela não tem senha: quem tem o código `FIG-<id>`
+(um UUID) ou o endereço do arquivo no Blob consegue abrir.
+
+Quem cria conectado vira dono (`userId`, em `sql/012_sticker_owner.sql`) e acha tudo em `/figurinhas`
+(**Minhas figurinhas**), com filtro e o botão que troca entre pública e privada
+(`PATCH /api/stickers/<id>` com `{ "visibility": "privada" }`). Figurinha privada com dono some dos pacotes das
+outras pessoas, no site e no bot, e volta se virar pública. Criada sem conta, a figurinha não tem dono: não
+aparece em `/figurinhas` nem muda de visibilidade. Rode `npm run migrate` antes do deploy do site e do bot.
 
 ## Vídeo por link
 

@@ -17,7 +17,7 @@ export function SiteFooter() {
               </p>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-white/75">
-              Seu vídeo vira figurinha com áudio e chega pelo WhatsApp. O original não fica salvo, só a figurinha final, que vai para o feed.
+              Seu vídeo vira figurinha com áudio e chega pelo WhatsApp. O original não fica salvo, só a figurinha final, que vai para o feed ou fica privada.
             </p>
           </div>
           <Button

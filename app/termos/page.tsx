@@ -44,7 +44,8 @@ export default function TermosPage() {
         <p>
           Ao exportar no site, você escolhe se a figurinha é pública ou privada. A pública vai com a capa para o
           feed, que todo mundo vê. A privada fica fora do feed e da busca, mas chega a quem tiver o código ou o
-          endereço dela, ou o código de um pacote com ela. A figurinha não fica ligada ao seu nome. Você só deve usar vídeos que tem direito de usar e garante que a publicação não
+          endereço dela, ou o código de um pacote com ela. Se você estiver conectado, a figurinha fica em
+          Minhas figurinhas, onde só você pode trocar entre pública e privada. O seu nome não aparece nela. Você só deve usar vídeos que tem direito de usar e garante que a publicação não
           viola direitos de outras pessoas.
         </p>
         <p>Não é permitido publicar ou pedir figurinhas com:</p>

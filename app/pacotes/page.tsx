@@ -6,6 +6,7 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { ClapIcon } from "@/components/icons/clap"
 import { SendIcon } from "@/components/icons/send"
+import { AccountTabs } from "@/components/account/account-tabs"
 import { SignOutButton } from "@/components/auth/account-button"
 import { CreditWallet } from "@/components/credits/credit-wallet"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
@@ -24,6 +25,7 @@ export const metadata: Metadata = {
 export default function PacotesPage() {
   return (
     <div className="py-6">
+      <AccountTabs current="/pacotes" />
       <Suspense fallback={<PacksSkeleton />}>
         <PackList />
       </Suspense>

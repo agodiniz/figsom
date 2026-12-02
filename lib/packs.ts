@@ -3,7 +3,10 @@ import { MAX_PACKS_PER_USER, MAX_STICKERS_PER_PACK } from "@/lib/pack-rules"
 import { mapSticker } from "@/lib/stickers"
 import type { Sticker } from "@/lib/types"
 
-/** Pacotes de um usuário. Toda função recebe o id do dono e filtra por ele. */
+/**
+ * Pacotes de um usuário. Toda função recebe o id do dono e filtra por ele. Figurinha privada com dono só
+ * aparece nos pacotes dele: se virar privada, some dos pacotes dos outros (e volta se virar pública).
+ */
 
 export type Pack = {
   id: string
@@ -52,11 +55,15 @@ function mapPack(row: PackRow): Pack {
 export async function listPacks(userId: string): Promise<Pack[]> {
   const rows = await db()`
     SELECT f.id, f.name, f."createdAt",
-      (SELECT count(*) FROM pack_stickers fs WHERE fs."packId" = f.id) AS count,
+      (
+        SELECT count(*) FROM pack_stickers fs
+        JOIN stickers s ON s.id = fs."stickerId"
+        WHERE fs."packId" = f.id AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = f."userId")
+      ) AS count,
       ARRAY(
         SELECT s."thumbnailUrl" FROM pack_stickers fs
         JOIN stickers s ON s.id = fs."stickerId"
-        WHERE fs."packId" = f.id
+        WHERE fs."packId" = f.id AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = f."userId")
         ORDER BY fs."addedAt" DESC
         LIMIT 4
       ) AS covers
@@ -88,7 +95,7 @@ export async function getPack(userId: string, packId: string): Promise<PackWithS
     SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s.duration, s."createdAt", s.category, s."isPrivate"
     FROM pack_stickers fs
     JOIN stickers s ON s.id = fs."stickerId"
-    WHERE fs."packId" = ${packId}
+    WHERE fs."packId" = ${packId} AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = ${userId})
     ORDER BY fs."addedAt" ASC
   `
   const stickers = (rows as Parameters<typeof mapSticker>[0][]).map(mapSticker)
@@ -131,7 +138,10 @@ export async function addStickerToPack(userId: string, packId: string, stickerId
   const owned = (await sql`
     SELECT
       EXISTS (SELECT 1 FROM packs WHERE id = ${packId} AND "userId" = ${userId}) AS pack,
-      EXISTS (SELECT 1 FROM stickers WHERE id = ${stickerId}) AS sticker
+      EXISTS (
+        SELECT 1 FROM stickers s
+        WHERE s.id = ${stickerId} AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = ${userId})
+      ) AS sticker
   `) as { pack: boolean; sticker: boolean }[]
   if (!owned[0]?.pack) throw new PackError("Pacote não encontrado.", 404)
   if (!owned[0]?.sticker) throw new PackError("Figurinha não encontrada.", 404)

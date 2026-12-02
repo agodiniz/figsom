@@ -36,15 +36,20 @@ export default function PrivacidadePage() {
           segundos, a versão cortada para o WhatsApp), a capa, a duração, a categoria, um título opcional, a data e se
           ela é pública ou privada. A pública aparece no feed. A privada fica fora do feed e da busca, mas não é
           protegida por senha: quem tiver o código ou o endereço do arquivo, ou o código de um pacote com ela,
-          consegue abrir. A figurinha não fica ligada a quem enviou.
+          consegue abrir. Trocar de pública para privada não apaga cópias que já foram recebidas.
+        </p>
+        <p>
+          Se você estiver conectado ao criar, a figurinha fica ligada à sua conta, para aparecer em Minhas
+          figurinhas. O seu nome não aparece nela. Sem conta, ela não fica ligada a ninguém. Se a conta for
+          apagada, essa ligação some.
         </p>
       </LegalSection>
 
       <LegalSection title="3. Conta">
         <p>
-          A conta é opcional e serve para comprar créditos e montar pacotes. No cadastro, guardamos nome, e-mail,
+          A conta é opcional e serve para comprar créditos, montar pacotes e guardar as figurinhas que você criou. No cadastro, guardamos nome, e-mail,
           celular, idade e a senha (só em forma de hash, nunca em texto aberto). Cada sessão registra o endereço IP
-          e o navegador usados para entrar, para proteger a conta. Seus pacotes, pedidos de crédito e o extrato
+          e o navegador usados para entrar, para proteger a conta. Suas figurinhas, seus pacotes, pedidos de crédito e o extrato
           ficam ligados à conta.
         </p>
       </LegalSection>

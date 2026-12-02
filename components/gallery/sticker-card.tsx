@@ -21,9 +21,18 @@ import type { Sticker } from "@/lib/types"
  * desmontado e libera o decodificador). Em aparelho fraco ou rede econômica, a prévia não toca sozinha:
  * só ao tocar, já com som. Embaixo, a barra de ícones: mandar no WhatsApp (abre o bot com a figurinha),
  * compartilhar o link e salvar num pacote. `packAction` troca o último ícone (dentro de um pacote, vira
- * "tirar do pacote"). Figurinha privada só aparece em pacote: ganha o selo e perde o link do feed.
+ * "tirar do pacote"). Figurinha privada ganha o selo e perde o link do feed. `footer` é uma linha extra
+ * embaixo da barra.
  */
-export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAction?: (actionClass: string) => ReactNode }) {
+export function StickerCard({
+  sticker,
+  packAction,
+  footer,
+}: {
+  sticker: Sticker
+  packAction?: (actionClass: string) => ReactNode
+  footer?: ReactNode
+}) {
   const cardRef = useRef<HTMLElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [near, setNear] = useState(false)
@@ -211,6 +220,7 @@ export function StickerCard({ sticker, packAction }: { sticker: Sticker; packAct
         )}
         {packAction ? packAction(actionClass) : <SaveToPackIcon stickerId={sticker.id} title={title} className={actionClass} />}
       </div>
+      {footer}
     </article>
   )
 }

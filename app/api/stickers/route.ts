@@ -1,6 +1,7 @@
 import { del, put } from "@vercel/blob"
 import { NextResponse } from "next/server"
 import { io, revalidatePath } from "next/cache"
+import { getCurrentUser } from "@/lib/auth"
 import { blobAuth, blobConfigured, getSql } from "@/lib/db"
 import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
@@ -140,6 +141,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Escolha se a figurinha é pública ou privada." }, { status: 400 })
   }
   const isPrivate = visibility === "privada"
+  // Criar não pede conta; quem está conectado vira dono e acha a figurinha em "Minhas figurinhas".
+  const user = await getCurrentUser(request.headers)
   const id = crypto.randomUUID()
   const auth = blobAuth()
   const sql = getSql()
@@ -186,8 +189,8 @@ export async function POST(request: Request) {
     })
     thumbnailUrl = thumbBlob.url
     await sql`
-      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate")
-      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate})
+      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId")
+      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null})
     `
     if (!isPrivate) {
       try {

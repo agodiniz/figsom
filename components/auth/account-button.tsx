@@ -19,7 +19,8 @@ function initials(name: string | null | undefined, email: string) {
 
 /**
  * No cabeçalho, o lugar da conta é um avatar. Visitante vê o avatar vazio (e "Entrar" no desktop);
- * quem entrou vê a foto ou as iniciais, que levam aos pacotes (onde também ficam o e-mail e o "Sair").
+ * quem entrou vê a foto ou as iniciais, que levam aos pacotes (onde também ficam o e-mail, o "Sair" e a aba
+ * das figurinhas criadas).
  */
 export function AccountButton() {
   const { data, isPending } = authClient.useSession()
@@ -43,13 +44,13 @@ export function AccountButton() {
     )
   }
   const { user } = data
-  const active = pathname.startsWith("/pacotes")
+  const active = pathname.startsWith("/pacotes") || pathname.startsWith("/figurinhas")
   return (
     <Link
       href="/pacotes"
-      aria-label={`Meus pacotes (${user.name || user.email})`}
-      title="Meus pacotes"
-      aria-current={active ? "page" : undefined}
+      aria-label={`Minhas figurinhas e pacotes (${user.name || user.email})`}
+      title="Minhas figurinhas e pacotes"
+      aria-current={pathname === "/pacotes" ? "page" : undefined}
       className="grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-[#111B21]/5 focus-visible:ring-3 focus-visible:ring-[#25D366]/50"
     >
       <Avatar className={cn("size-9", active && "ring-2 ring-[#25D366] ring-offset-2 ring-offset-[#FCF5EB]")}>

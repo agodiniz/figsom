@@ -17,6 +17,7 @@ import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
 import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export-sticker"
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
+import { authClient } from "@/lib/auth-client"
 import type { Visibility } from "@/lib/visibility"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { SaveToPack } from "@/components/packs/save-to-pack"
@@ -55,6 +56,7 @@ export function VideoEditor() {
 }
 
 function Editor() {
+  const { data: session, isPending: sessionPending } = authClient.useSession()
   const inputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const capturingRef = useRef(false)
@@ -345,6 +347,12 @@ function Editor() {
   }
 
   const isPrivate = visibility === "privada"
+  const signedIn = Boolean(session)
+  const keepHint = signedIn
+    ? "Ela fica guardada em Minhas figurinhas, onde dá para trocar entre pública e privada."
+    : isPrivate
+      ? "Você não está conectado: para achá-la depois, entre antes de criar ou salve num pacote."
+      : "Você não está conectado: entre antes de criar para guardá-la em Minhas figurinhas."
 
   if (phase === "pick" || !source) {
     return (
@@ -394,6 +402,17 @@ function Editor() {
             <span className="block text-sm text-[#111B21]/60">MP4, MOV ou WebM, até 100 MB. Também dá para arrastar.</span>
           </span>
         </label>
+        {sessionPending || signedIn ? null : (
+          <p className="mt-4 text-sm text-[#111B21]/70">
+            <Link
+              href="/entrar?volta=%2Fcriar"
+              className="font-semibold text-[#008069] underline-offset-4 hover:underline"
+            >
+              Entre
+            </Link>{" "}
+            antes de criar para guardar tudo em Minhas figurinhas.
+          </p>
+        )}
         {error ? (
           <p role="alert" className="mt-4 text-sm font-medium text-[#9b1c1c]">
             {error}
@@ -423,7 +442,7 @@ function Editor() {
         </div>
         <div className="grid content-start gap-3">
           <h2 className="text-xl font-semibold">Figurinha pronta</h2>
-          <PublishStatus state={publish} isPrivate={isPrivate} onRetry={retryPublish} />
+          <PublishStatus state={publish} isPrivate={isPrivate} signedIn={signedIn} onRetry={retryPublish} />
           <ReceiveAction publish={publish} downloadHref={whatsappUrl ?? resultUrl} />
           <Button type="button" variant="outline" className="h-14 bg-white text-base" onClick={reset}>
             Fazer outra
@@ -578,8 +597,9 @@ function Editor() {
         <p className="text-sm leading-relaxed text-[#111B21]/70">
           O corte acontece neste aparelho e o vídeo original não fica salvo.{" "}
           {isPrivate
-            ? "Ao exportar, a figurinha fica guardada fora do feed. Para achá-la depois, salve num pacote. No WhatsApp, ela chega com no máximo 5 segundos."
-            : "Ao exportar, a figurinha entra no feed pública, com o trecho inteiro (até 8 segundos). No WhatsApp, ela chega com no máximo 5 segundos."}
+            ? "Ao exportar, a figurinha fica fora do feed e da busca. No WhatsApp, ela chega com no máximo 5 segundos."
+            : "Ao exportar, a figurinha entra no feed pública, com o trecho inteiro (até 8 segundos). No WhatsApp, ela chega com no máximo 5 segundos."}{" "}
+          {sessionPending ? null : keepHint}
         </p>
         <div className="hidden lg:block">
           <Button
@@ -614,7 +634,17 @@ function Editor() {
 }
 
 /** Status da publicação no feed, com o envio em porcentagem e o que muda quando termina. */
-function PublishStatus({ state, isPrivate, onRetry }: { state: PublishState; isPrivate: boolean; onRetry: () => void }) {
+function PublishStatus({
+  state,
+  isPrivate,
+  signedIn,
+  onRetry,
+}: {
+  state: PublishState
+  isPrivate: boolean
+  signedIn: boolean
+  onRetry: () => void
+}) {
   if (state.status === "idle") return null
   if (state.status === "publishing") {
     const sending = state.progress < 1
@@ -651,7 +681,7 @@ function PublishStatus({ state, isPrivate, onRetry }: { state: PublishState; isP
       <div
         data-testid="publish-status"
         aria-live="polite"
-        className="flex items-center gap-2.5 rounded-2xl bg-[#E6FFDA] p-4 text-[#103928]"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#E6FFDA] p-4 text-[#103928]"
       >
         <AnimatedIcon icon={ClapIcon} autoplay className="text-[#008069]" />
         <p className="flex-1 text-sm font-semibold">
@@ -666,6 +696,11 @@ function PublishStatus({ state, isPrivate, onRetry }: { state: PublishState; isP
             </button>
           }
         />
+        {signedIn ? (
+          <Link href="/figurinhas" className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
+            Minhas figurinhas
+          </Link>
+        ) : null}
         {isPrivate ? null : (
           <Link href={`/#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
             Ver

@@ -10,9 +10,12 @@ export function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } })
 }
 
-export async function requireUser(request: Request): Promise<CurrentUser | NextResponse> {
+export async function requireUser(
+  request: Request,
+  message = "Entre na sua conta para usar os pacotes.",
+): Promise<CurrentUser | NextResponse> {
   const user = await getCurrentUser(request.headers)
-  if (!user) return json({ error: "Entre na sua conta para usar os pacotes." }, 401)
+  if (!user) return json({ error: message }, 401)
   return user
 }
 
