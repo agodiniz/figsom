@@ -8,7 +8,6 @@ import { Logo, Wordmark } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
-import { ClapIcon } from "@/components/icons/clap"
 import { NAV_ITEMS } from "@/components/layout/nav-items"
 
 export function SiteHeader() {
@@ -42,14 +41,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <CreditBadge />
           <AccountButton />
-          {creating ? (
-            <Button asChild variant="outline" className="h-11 px-4 lg:hidden">
-              <Link href="/feed">
-                Feed
-                <AnimatedIcon icon={ClapIcon} size={16} />
-              </Link>
-            </Button>
-          ) : (
+          {creating ? null : (
             // No celular, criar fica na barra de baixo; o topo fica só com a marca, o saldo e o avatar.
             <Button asChild className="hidden h-11 px-5 lg:inline-flex">
               <Link href="/criar">

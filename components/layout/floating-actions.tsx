@@ -6,8 +6,8 @@ import { ArrowUpIcon } from "@/components/icons/arrow-up"
 import { useScrolled } from "@/hooks/use-scrolled"
 import { cn } from "@/lib/utils"
 
-/** Fora do editor e das telas de login, onde a barra cobriria o botão de enviar no celular. */
-export function hasFloatingBar(pathname: string) {
+/** Fora do editor e das telas de login, onde o botão cobriria o de enviar no celular. */
+function hasFloatingBar(pathname: string) {
   return !(pathname.startsWith("/criar") || pathname === "/entrar" || pathname === "/cadastro")
 }
 

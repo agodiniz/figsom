@@ -4,23 +4,23 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
-import { hasFloatingBar } from "@/components/layout/floating-actions"
 import { NAV_ITEMS } from "@/components/layout/nav-items"
 
 /**
- * Navegação do celular: dois destinos de cada lado e "Criar" no meio, ao alcance do polegar. Some no editor e
- * no login, onde cobriria o botão principal. No desktop, os links ficam no topo. O respiro mínimo embaixo livra
- * os nomes da barra nativa do iPhone mesmo quando a área segura vem zerada.
+ * Navegação do celular: dois destinos de cada lado e "Criar" no meio, ao alcance do polegar. Some no login,
+ * onde cobriria o botão de enviar. No editor, o botão de exportar fica logo acima dela. No desktop, os links ficam
+ * no topo.
  */
 export function BottomNav() {
   const pathname = usePathname()
-  if (!hasFloatingBar(pathname)) return null
+  if (pathname === "/entrar" || pathname === "/cadastro") return null
+  const creating = pathname.startsWith("/criar")
   return (
     <nav
       aria-label="Principal"
       data-testid="bottom-nav"
       className="fixed inset-x-0 z-40 border-t border-[#111B21]/10 bg-[#FCF5EB]/95 backdrop-blur-md lg:hidden"
-      style={{ bottom: "var(--cookie-offset, 0px)", paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+      style={{ bottom: "var(--cookie-offset, 0px)", paddingBottom: "var(--bottom-nav-space)" }}
     >
       <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">
         {NAV_ITEMS.slice(0, 2).map((item) => (
@@ -29,6 +29,13 @@ export function BottomNav() {
         <li>
           <Link
             href="/criar"
+            aria-current={creating ? "page" : undefined}
+            onClick={(event) => {
+              // Navegar de novo para /criar esvaziaria o editor e perderia o vídeo em andamento.
+              if (!creating) return
+              event.preventDefault()
+              window.scrollTo({ top: 0, behavior: "smooth" })
+            }}
             className="relative flex h-full touch-manipulation flex-col items-center justify-end gap-1 pb-2 text-[11px] font-bold text-[#103928] outline-none focus-visible:underline"
           >
             {/* O centro do círculo fica sobre a linha de cima da barra. */}

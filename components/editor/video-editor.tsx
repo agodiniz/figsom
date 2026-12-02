@@ -456,7 +456,7 @@ function Editor() {
   const heavy = source.file.size > 40 * 1024 * 1024 || isIOSDevice()
 
   return (
-    <section className="mt-6 grid gap-6 pb-[calc(7.5rem+var(--cookie-offset,0px))] lg:grid-cols-[minmax(0,440px)_1fr] lg:items-start lg:pb-0">
+    <section className="mt-6 grid gap-6 pb-[calc(10rem+var(--cookie-offset,0px))] lg:grid-cols-[minmax(0,440px)_1fr] lg:items-start lg:pb-0">
       <CropStage
         src={source.url}
         videoRef={videoRef}
@@ -615,9 +615,11 @@ function Editor() {
           Trocar vídeo
         </Button>
       </div>
+      {/* Fica acima da barra de navegação; o espaço embaixo é do círculo "Criar", que sobe além dela. */}
       <div
-        className="fixed inset-x-0 z-30 border-t border-black/5 bg-[#FCF5EB]/95 p-3 backdrop-blur lg:hidden"
-        style={{ bottom: "var(--cookie-offset, 0px)", paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+        data-export-bar=""
+        className="fixed inset-x-0 z-30 border-t border-black/5 bg-[#FCF5EB]/95 p-3 pb-9 backdrop-blur lg:hidden"
+        style={{ bottom: "calc(var(--bottom-nav-height) + var(--cookie-offset, 0px))" }}
       >
         <Button
           type="button"

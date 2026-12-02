@@ -83,6 +83,9 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 1rem;
+  /* Altura da barra de navegação do celular. O mínimo livra os nomes da barra nativa do iPhone. */
+  --bottom-nav-space: max(1.25rem, env(safe-area-inset-bottom));
+  --bottom-nav-height: calc(4rem + 1px + var(--bottom-nav-space));
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);

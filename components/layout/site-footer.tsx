@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 export function SiteFooter() {
   return (
     <footer className="bg-[#111B21] text-white">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-10 pb-28 lg:pb-10">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-10 pb-28 in-[body:has([data-export-bar])]:pb-52 lg:pb-10 lg:in-[body:has([data-export-bar])]:pb-10">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-md">
             <div className="flex items-center gap-2">

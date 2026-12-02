@@ -45,6 +45,9 @@ test("mobile shell, cookies, legal pages and editor", async ({ page }, testInfo)
   await input.setInputFiles("e2e/fixtures/sample.mp4")
   await expect(page.getByTestId("crop-stage")).toBeVisible()
   await expect(page.getByTestId("trim-bar")).toBeVisible()
+  // O corte começa em 4,9 s; o aviso dos 5 s só aparece quando o trecho passa disso.
+  const end = page.getByRole("button", { name: "Fim do trecho" })
+  for (let step = 0; step < 5; step++) await end.press("ArrowRight")
   await expect(page.getByTestId("whatsapp-hint")).toContainText("5")
   await shot("editor")
 
