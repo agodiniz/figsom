@@ -9,7 +9,7 @@ import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
 import { LinkIcon } from "@/components/icons/link"
 import { SaveToPackIcon } from "@/components/packs/save-to-pack"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { formatClock } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
@@ -227,9 +227,18 @@ export function StickerCard({
 
 /** Sem o número do bot configurado, o ícone abre as outras formas de mandar (criar no WhatsApp, vídeo, arquivo). */
 function SendDialog({ sticker, title, poster }: { sticker: Sticker; title: string; poster: string }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Dialog>
-      <DialogTrigger asChild>
+    <ResponsiveSheet
+      open={open}
+      onOpenChange={setOpen}
+      title={title}
+      description="Como você quer mandar no WhatsApp?"
+      media={
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={poster} alt="" className="size-14 shrink-0 rounded-2xl bg-[#111B21] object-cover" />
+      }
+      trigger={
         <button
           type="button"
           data-testid="send-sticker"
@@ -239,30 +248,20 @@ function SendDialog({ sticker, title, poster }: { sticker: Sticker; title: strin
         >
           <WhatsappIcon className={sendIconClass} />
         </button>
-      </DialogTrigger>
-      <DialogContent className="top-auto bottom-0 max-w-full translate-y-0 gap-5 rounded-t-[2rem] rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:top-1/2 sm:bottom-auto sm:max-w-md sm:-translate-y-1/2 sm:rounded-[2rem] sm:p-6">
-        <span className="mx-auto -mt-1 block h-1 w-10 rounded-full bg-[#111B21]/15 sm:hidden" aria-hidden="true" />
-        <DialogHeader className="flex-row items-center gap-3 pr-8 text-left">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={poster} alt="" className="size-14 shrink-0 rounded-2xl bg-[#111B21] object-cover" />
-          <div className="min-w-0">
-            <DialogTitle className="truncate text-lg font-bold">{title}</DialogTitle>
-            <DialogDescription>Como você quer mandar no WhatsApp?</DialogDescription>
-          </div>
-        </DialogHeader>
-        <WhatsappSendButton
-          remoteUrl={mediaPath(sticker.whatsappUrl)}
-          downloadHref={mediaPath(sticker.whatsappUrl, true)}
-          downloadName={`figurinha-com-audio-${sticker.id}-whatsapp.mp4`}
-          stickerId={sticker.id}
-        />
-        {sticker.duration > 5 ? (
-          <p className="-mt-2 text-center text-xs text-[#111B21]/55">
-            No WhatsApp vão os 5 segundos iniciais, vídeo e som juntos.
-          </p>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+      }
+    >
+      <WhatsappSendButton
+        remoteUrl={mediaPath(sticker.whatsappUrl)}
+        downloadHref={mediaPath(sticker.whatsappUrl, true)}
+        downloadName={`figurinha-com-audio-${sticker.id}-whatsapp.mp4`}
+        stickerId={sticker.id}
+      />
+      {sticker.duration > 5 ? (
+        <p className="-mt-2 text-center text-xs text-[#111B21]/55">
+          No WhatsApp vão os 5 segundos iniciais, vídeo e som juntos.
+        </p>
+      ) : null}
+    </ResponsiveSheet>
   )
 }
 

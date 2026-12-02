@@ -42,7 +42,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${figtree.variable} h-full antialiased`}>
+    <html lang="pt-BR" data-theme="light" className={`${figtree.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
         <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}

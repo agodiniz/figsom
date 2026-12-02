@@ -1,5 +1,6 @@
 "use client"
 
+import { Glass } from "glisse"
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon, ZoomInIcon, ZoomOutIcon } from "@/components/icons/custom"
@@ -153,6 +154,7 @@ export function CropStage({
       >
         <video
           ref={videoRef}
+          data-glisse-backdrop=""
           src={src}
           playsInline
           autoPlay
@@ -169,25 +171,37 @@ export function CropStage({
           onPause={() => setPlaying(false)}
         />
         <div className="pointer-events-none absolute inset-3 rounded-[1.2rem] ring-2 ring-white/85" />
-        <button
-          type="button"
+        <Glass
+          interactive
           onPointerDown={(event) => event.stopPropagation()}
-          onClick={toggle}
-          aria-label={playing ? "Pausar prévia" : "Tocar prévia"}
-          className="absolute bottom-4 left-4 z-10 grid size-12 place-items-center rounded-full bg-white text-[#111B21] shadow-md"
+          className="z-10 size-12"
+          style={{ position: "absolute", bottom: 16, left: 16, borderRadius: "50%" }}
         >
-          <AnimatedIcon key={String(playing)} icon={playing ? PauseIcon : PlayIcon} className={playing ? undefined : "translate-x-px"} />
-        </button>
-        <button
-          type="button"
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={playing ? "Pausar prévia" : "Tocar prévia"}
+            className="grid size-full place-items-center rounded-full text-[#111B21]"
+          >
+            <AnimatedIcon key={String(playing)} icon={playing ? PauseIcon : PlayIcon} className={playing ? undefined : "translate-x-px"} />
+          </button>
+        </Glass>
+        <Glass
+          interactive
           onPointerDown={(event) => event.stopPropagation()}
-          onClick={onToggleMuted}
-          aria-label={muted ? "Ativar som" : "Silenciar prévia"}
-          aria-pressed={!muted}
-          className="absolute right-4 bottom-4 z-10 grid size-12 place-items-center rounded-full bg-white text-[#111B21] shadow-md"
+          className="z-10 size-12"
+          style={{ position: "absolute", bottom: 16, right: 16, borderRadius: "50%" }}
         >
-          <AnimatedIcon key={String(muted)} icon={muted ? VolumeOffIcon : VolumeOnIcon} autoplay />
-        </button>
+          <button
+            type="button"
+            onClick={onToggleMuted}
+            aria-label={muted ? "Ativar som" : "Silenciar prévia"}
+            aria-pressed={!muted}
+            className="grid size-full place-items-center rounded-full text-[#111B21]"
+          >
+            <AnimatedIcon key={String(muted)} icon={muted ? VolumeOffIcon : VolumeOnIcon} autoplay />
+          </button>
+        </Glass>
         {busy ? (
           <div
             className="absolute inset-0 z-20 flex flex-col justify-end gap-3 bg-[#111B21]/70 p-5 text-white backdrop-blur-[2px]"
