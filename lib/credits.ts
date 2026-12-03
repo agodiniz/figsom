@@ -159,29 +159,77 @@ export type StatementEntry = {
   note: string | null
 }
 
-export const STATEMENT_PAGE_SIZE = 100
+export const STATEMENT_PAGE_SIZE = 30
 
-/** Últimos lançamentos de crédito do usuário, do mais novo para o mais antigo. */
-export async function creditStatement(userId: string, limit = STATEMENT_PAGE_SIZE): Promise<StatementEntry[]> {
-  const rows = await db()`
+export type StatementPage = {
+  entries: StatementEntry[]
+  /** Cursor para a próxima página ("antes" deste lançamento), ou null quando acabou. */
+  next: string | null
+}
+
+/**
+ * Cursor da página: momento exato (microssegundos, que o Date do JavaScript perderia) e id do último lançamento
+ * mostrado. "2026-12-03T14:05:09.123456Z_812".
+ */
+const CURSOR = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)_(\d{1,18})$/
+
+export function parseStatementCursor(value: string | null | undefined): { at: string; id: string } | null {
+  const match = value ? CURSOR.exec(value) : null
+  return match ? { at: match[1], id: match[2] } : null
+}
+
+/**
+ * Lançamentos de crédito do usuário, do mais novo para o mais antigo, uma página por vez. Paginação por cursor
+ * (não por OFFSET): um lançamento novo no meio do caminho não repete nem pula linhas. Usa o índice
+ * credit_ledger_user_created_idx (sql/008_credit_ledger_detail.sql).
+ */
+export async function creditStatement(
+  userId: string,
+  { before, limit = STATEMENT_PAGE_SIZE }: { before?: string | null; limit?: number } = {},
+): Promise<StatementPage> {
+  const cursor = parseStatementCursor(before)
+  const sql = db()
+  const rows = await sql`
     SELECT l.id::text AS id, l.delta, l.reason, l."createdAt", o."amountCents", l."stickerId",
-           s.title AS "stickerTitle", s."thumbnailUrl", l.note
+           s.title AS "stickerTitle", s."thumbnailUrl", l.note,
+           to_char(l."createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
     FROM credit_ledger l
     LEFT JOIN credit_orders o ON o.id = l."orderId"
     LEFT JOIN stickers s ON s.id = l."stickerId"
     WHERE l."userId" = ${userId}
+      AND (${cursor === null} OR (l."createdAt", l.id) < (${cursor?.at ?? null}::timestamptz, ${cursor?.id ?? null}::bigint))
     ORDER BY l."createdAt" DESC, l.id DESC
-    LIMIT ${limit}
+    LIMIT ${limit + 1}
   `
-  return rows.map((row) => ({
-    id: String(row.id),
-    delta: Number(row.delta),
-    reason: row.reason as StatementEntry["reason"],
-    createdAt: new Date(row.createdAt as string).toISOString(),
-    amountCents: row.amountCents === null ? null : Number(row.amountCents),
-    stickerId: (row.stickerId as string | null) ?? null,
-    stickerTitle: (row.stickerTitle as string | null) ?? null,
-    thumbnailUrl: (row.thumbnailUrl as string | null) ?? null,
-    note: (row.note as string | null) ?? null,
-  }))
+  const page = rows.slice(0, limit)
+  const last = page.at(-1)
+  return {
+    entries: page.map((row) => ({
+      id: String(row.id),
+      delta: Number(row.delta),
+      reason: row.reason as StatementEntry["reason"],
+      createdAt: new Date(row.createdAt as string).toISOString(),
+      amountCents: row.amountCents === null ? null : Number(row.amountCents),
+      stickerId: (row.stickerId as string | null) ?? null,
+      stickerTitle: (row.stickerTitle as string | null) ?? null,
+      thumbnailUrl: (row.thumbnailUrl as string | null) ?? null,
+      note: (row.note as string | null) ?? null,
+    })),
+    next: rows.length > limit && last ? `${last.cursor_at}_${last.id}` : null,
+  }
+}
+
+export type StatementSummary = { added: number; used: number; free: number }
+
+/** Totais do extrato inteiro, não só da página carregada. */
+export async function creditSummary(userId: string): Promise<StatementSummary> {
+  const rows = await db()`
+    SELECT COALESCE(SUM(delta) FILTER (WHERE delta > 0), 0) AS added,
+           COALESCE(-SUM(delta) FILTER (WHERE reason = 'sticker'), 0) AS used,
+           COUNT(*) FILTER (WHERE reason = 'free') AS free
+    FROM credit_ledger
+    WHERE "userId" = ${userId}
+  `
+  const row = rows[0] ?? {}
+  return { added: Number(row.added ?? 0), used: Number(row.used ?? 0), free: Number(row.free ?? 0) }
 }
