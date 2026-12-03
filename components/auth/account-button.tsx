@@ -3,11 +3,14 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { DropdownMenu } from "radix-ui"
+import { useSyncExternalStore } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { DownloadIcon } from "@/components/icons/download"
 import { LogoutIcon } from "@/components/icons/logout"
 import { UserIcon } from "@/components/icons/user"
 import { authClient } from "@/lib/auth-client"
+import { openInstall, readInstallOffer, subscribeInstall, type InstallMode } from "@/lib/install"
 
 /** Até duas iniciais do nome ("Ana Souza" → "AS"); sem nome, a primeira letra do e-mail. */
 function initials(name: string | null | undefined, email: string) {
@@ -46,6 +49,7 @@ export function AccountButton() {
 
 function AccountMenu({ user }: { user: { name: string; email: string; image?: string | null } }) {
   const router = useRouter()
+  const installOffer = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallOffer, () => "none")
   async function signOut() {
     await authClient.signOut().catch(() => undefined)
     // Apaga as páginas e figurinhas da conta guardadas para uso sem internet.
@@ -82,6 +86,16 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
             <span className="block truncate text-sm font-normal text-[#111B21]/60">{user.email}</span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="my-1 h-px bg-[#111B21]/8" />
+          {installOffer === "none" ? null : (
+            <DropdownMenu.Item
+              data-testid="account-install"
+              onSelect={openInstall}
+              className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+            >
+              <AnimatedIcon icon={DownloadIcon} size={18} trigger="[role='menuitem']" />
+              {installOffer === "ios" ? "Adicionar à tela de início" : "Instalar o app"}
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item
             onSelect={() => void signOut()}
             className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
