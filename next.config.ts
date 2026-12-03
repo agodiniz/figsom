@@ -35,6 +35,9 @@ const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
 ]
 
+// PostHog: /ingest repassa para a região escolhida (us ou eu), ver instrumentation-client.ts.
+const posthogRegion = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
+
 if (process.env.VERCEL === "1") {
   securityHeaders.push({
     key: "Strict-Transport-Security",
@@ -46,6 +49,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // O PostHog chama /ingest/... com barra no fim; sem isto o Next redirecionaria e quebraria o envio.
+  skipTrailingSlashRedirect: true,
   // O binário do yt-dlp (baixado no build) vai junto com a rota que busca vídeo por link.
   outputFileTracingIncludes: {
     "/api/link-video": ["./bin/yt-dlp"],
@@ -69,6 +74,13 @@ const nextConfig: NextConfig = {
       { source: "/creditos/extrato", destination: "/carteira", permanent: true },
       { source: "/", has: [{ type: "query", key: "q" }], destination: "/feed", permanent: true },
       { source: "/", has: [{ type: "query", key: "categoria" }], destination: "/feed", permanent: true },
+    ]
+  },
+  async rewrites() {
+    return [
+      { source: "/ingest/static/:path*", destination: `https://${posthogRegion}-assets.i.posthog.com/static/:path*` },
+      { source: "/ingest/array/:path*", destination: `https://${posthogRegion}-assets.i.posthog.com/array/:path*` },
+      { source: "/ingest/:path*", destination: `https://${posthogRegion}.i.posthog.com/:path*` },
     ]
   },
   async headers() {
