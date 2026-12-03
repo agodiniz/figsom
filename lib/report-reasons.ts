@@ -14,5 +14,11 @@ export function isReportReason(value: unknown): value is ReportReason {
   return REPORT_REASONS.some((reason) => reason.id === value)
 }
 
-/** Denúncias de pessoas diferentes que tiram a figurinha do ar até a revisão. Motivo grave tira na primeira. */
+/** Denúncias de pessoas diferentes que tiram a figurinha do ar até a revisão (lib/reports.ts). */
 export const HIDE_AFTER_REPORTS = 3
+
+/** Com motivo grave bastam estas pessoas diferentes. Uma só basta quando é conta confiável. */
+export const HIDE_AFTER_SEVERE_REPORTS = 2
+
+/** Conta confiável: e-mail confirmado e criada há mais destes dias. */
+export const TRUSTED_ACCOUNT_DAYS = 7

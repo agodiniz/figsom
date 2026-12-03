@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto"
 import nodemailer, { type Transporter } from "nodemailer"
 import { safeErrorMessage } from "@/lib/sanitize"
+import { sharedRateLimit } from "@/lib/shared-rate-limit"
 
 /**
  * E-mails da conta (confirmação e nova senha). Dois jeitos de enviar:
@@ -8,6 +10,11 @@ import { safeErrorMessage } from "@/lib/sanitize"
  * - Resend: RESEND_API_KEY e EMAIL_FROM de um domínio verificado no Resend.
  * O Gmail tem preferência. Sem nenhum dos dois, o login segue sem confirmar e-mail e "Esqueci a senha"
  * avisa que não está disponível.
+ *
+ * Tetos, para ninguém usar o site para encher a caixa de outra pessoa nem gastar a cota do Gmail:
+ * EMAILS_PER_ADDRESS_HOUR e EMAILS_PER_ADDRESS_DAY por destinatário, EMAIL_DAILY_LIMIT no total (padrão 450,
+ * abaixo dos ~500 do Gmail). Passou do teto, o e-mail não sai e fica só o registro no log.
+ * Avisos de moderação vão para MODERATION_EMAIL (ou, sem ele, para o próprio SMTP_USER).
  */
 
 const SENDER_NAME = "Figurinhas com áudio"
@@ -75,6 +82,53 @@ async function send(input: { to: string; subject: string; html: string; text: st
   }
 }
 
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
+const EMAILS_PER_ADDRESS_HOUR = 3
+const EMAILS_PER_ADDRESS_DAY = 8
+const MODERATION_ALERTS_PER_DAY = 40
+
+function dailyLimit() {
+  const value = Number(process.env.EMAIL_DAILY_LIMIT)
+  return Number.isFinite(value) && value > 0 ? value : 450
+}
+
+/** Confere os tetos antes de mandar. O endereço entra no banco só como hash. */
+async function allowSend(to: string) {
+  const who = createHash("sha256").update(to.trim().toLowerCase()).digest("hex").slice(0, 24)
+  if (!(await sharedRateLimit(`email-to:${who}`, EMAILS_PER_ADDRESS_HOUR, HOUR)).ok) {
+    throw new EmailError("Muitos e-mails para o mesmo endereço; este não saiu.")
+  }
+  if (!(await sharedRateLimit(`email-to-day:${who}`, EMAILS_PER_ADDRESS_DAY, DAY)).ok) {
+    throw new EmailError("Teto diário do endereço; este não saiu.")
+  }
+  if (!(await sharedRateLimit("email-day", dailyLimit(), DAY)).ok) {
+    throw new EmailError("Teto diário de e-mails do site atingido; este não saiu.")
+  }
+}
+
+function moderationAddress() {
+  return process.env.MODERATION_EMAIL?.trim() || smtpSettings()?.user || null
+}
+
+/** Aviso para quem modera (denúncia grave, figurinha fora do ar, pedido de remoção). Nunca derruba o pedido. */
+export async function sendModerationAlert(subject: string, lines: string[]) {
+  const to = moderationAddress()
+  if (!to || !emailConfigured()) return
+  try {
+    if (!(await sharedRateLimit("moderation-alert-day", MODERATION_ALERTS_PER_DAY, DAY)).ok) return
+    const text = lines.join("\n")
+    await send({
+      to,
+      subject: `[Moderação] ${subject}`,
+      text,
+      html: `<pre style="font-family:Arial,Helvetica,sans-serif;font-size:14px;white-space:pre-wrap">${escapeHtml(text)}</pre>`,
+    })
+  } catch (error) {
+    console.error("moderation alert failed", safeErrorMessage(error))
+  }
+}
+
 function layout(title: string, paragraphs: string[], action: { label: string; url: string }, footer: string) {
   const url = escapeHtml(action.url)
   return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#F0F2F5;font-family:Arial,Helvetica,sans-serif;color:#111B21">
@@ -92,6 +146,7 @@ ${paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.
 export async function sendVerificationEmail(user: { email: string; name?: string | null }, url: string) {
   const name = escapeHtml(firstName(user.name))
   try {
+    await allowSend(user.email)
     await send({
       to: user.email,
       subject: "Confirme seu e-mail · Figurinhas com áudio",
@@ -112,6 +167,7 @@ export async function sendVerificationEmail(user: { email: string; name?: string
 export async function sendResetPasswordEmail(user: { email: string; name?: string | null }, url: string) {
   const name = escapeHtml(firstName(user.name))
   try {
+    await allowSend(user.email)
     await send({
       to: user.email,
       subject: "Criar uma nova senha · Figurinhas com áudio",

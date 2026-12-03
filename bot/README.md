@@ -93,6 +93,9 @@ Use o mesmo `FREE_PER_DAY` no bot e no site.
 - Até `MAX_PER_SENDER` figurinhas por chat a cada 10 minutos (padrão 6), uma por vez por chat, e no máximo
   `MAX_PENDING` pedidos na fila (padrão 20). Pacotes: até `MAX_PACKS_PER_SENDER` por chat a cada 10 minutos
   (padrão 3), com no máximo 30 figurinhas cada. Um pacote ocupa a fila até terminar.
+- Tetos contra banimento por disparo em massa: `MAX_STICKERS_PER_DAY` figurinhas (padrão 60) e
+  `MAX_PACKS_PER_DAY` pacotes (padrão 10) por chat a cada 24 horas, e `MAX_SENDS_PER_HOUR` pedidos aceitos pelo
+  bot inteiro por hora (padrão 400).
 - Links: só vídeos públicos que a pessoa tenha direito de usar. O vídeo baixado passa por uma pasta temporária e é apagado depois da conversão.
 - Mensagem sem código nem link recebe uma explicação curta, no máximo uma vez por hora por chat.
 - Não grava números nem conversas. Os limites ficam em memória e somem ao reiniciar. Os logs mostram só

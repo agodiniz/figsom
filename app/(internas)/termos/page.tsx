@@ -61,6 +61,14 @@ export default function TermosPage() {
           (só as públicas) e enviar a figurinha pelo WhatsApp a quem pedir, enquanto ela estiver no ar. Podemos remover qualquer
           figurinha que descumpra estes Termos ou que receba uma reclamação fundamentada, sem aviso prévio.
         </p>
+        <p>
+          Para denunciar, use a bandeirinha no canto da figurinha ou a página{" "}
+          <Link href="/remocao" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+            Pedir remoção de conteúdo
+          </Link>
+          . Guardamos o IP, a data e a hora de cada publicação por 6 meses, como pede o Marco Civil da Internet, e só
+          entregamos esses dados com ordem judicial.
+        </p>
       </LegalSection>
 
       <LegalSection title="4. Figurinhas grátis e créditos">

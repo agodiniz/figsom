@@ -3,7 +3,8 @@ import { NextResponse } from "next/server"
 import { io, revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { blobAuth, blobConfigured, getSql } from "@/lib/db"
-import { clientKey, rateLimit } from "@/lib/rate-limit"
+import { blockBots } from "@/lib/bot-check"
+import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log"
 import { limitRequest } from "@/lib/shared-rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
 import { isCategory, normalizeSearch } from "@/lib/categories"
@@ -16,17 +17,26 @@ import { WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
 
 export const maxDuration = 60
 
+/** Publicações por IP. Sem conta é menos: é onde o abuso anônimo aparece primeiro. */
+const PUBLISH_LIMITS = {
+  account: { perTenMinutes: 8, perDay: 40 },
+  anonymous: { perTenMinutes: 4, perDay: 15 },
+}
+
 const BODY_LIMIT = MAX_PUBLISH_VIDEO_BYTES * 2 + MAX_PUBLISH_THUMB_BYTES + 64_000
 
 export async function GET(request: Request) {
   await io()
-  const limit = rateLimit(clientKey(request, "gallery"), 120, 60 * 1000)
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: "Calma aí. Espera um pouco antes de atualizar o feed." },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
-    )
-  }
+  // Contra quem tenta copiar o acervo inteiro: limite que vale para todas as instâncias e BotID.
+  const blocked =
+    (await limitRequest(request, "gallery", 60, 60 * 1000, {
+      message: "Calma aí. Espera um pouco antes de atualizar o feed.",
+    })) ??
+    (await limitRequest(request, "gallery-hour", 600, 60 * 60 * 1000, {
+      message: "Calma aí. Espera um pouco antes de atualizar o feed.",
+    })) ??
+    (await blockBots())
+  if (blocked) return blocked
   const params = new URL(request.url).searchParams
   const category = params.get("categoria")
   const gallery = await listStickers({
@@ -39,14 +49,20 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   await io()
-  // Publicar não pede conta: o limite por IP vale para todas as instâncias, e há um teto diário.
+  // Publicar não pede conta, mas sem conta o limite é menor. O limite por IP vale para todas as
+  // instâncias, há um teto diário e robô não publica (BotID).
+  const user = await getCurrentUser(request.headers)
+  const limits = user ? PUBLISH_LIMITS.account : PUBLISH_LIMITS.anonymous
   const limited =
-    (await limitRequest(request, "publish", 8, 10 * 60 * 1000, {
+    (await limitRequest(request, "publish", limits.perTenMinutes, 10 * 60 * 1000, {
       message: "Calma aí. Espera um pouco antes de publicar de novo.",
     })) ??
-    (await limitRequest(request, "publish-day", 40, 24 * 60 * 60 * 1000, {
-      message: "Você já publicou muitas figurinhas hoje. Volta amanhã.",
-    }))
+    (await limitRequest(request, "publish-day", limits.perDay, 24 * 60 * 60 * 1000, {
+      message: user
+        ? "Você já publicou muitas figurinhas hoje. Volta amanhã."
+        : "Você já publicou muitas figurinhas hoje. Entre na sua conta para publicar mais.",
+    })) ??
+    (await blockBots())
   if (limited) return limited
 
   const contentLength = Number(request.headers.get("content-length") || "0")
@@ -152,7 +168,6 @@ export async function POST(request: Request) {
   }
   const sourceHash = submission ? `envio:${submission}` : null
   // Criar não pede conta; quem está conectado vira dono e acha a figurinha em "Minhas figurinhas".
-  const user = await getCurrentUser(request.headers)
   const id = crypto.randomUUID()
   const auth = blobAuth()
   const sql = getSql()
@@ -209,9 +224,10 @@ export async function POST(request: Request) {
     })
     thumbnailUrl = thumbBlob.url
     await sql`
-      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId", "sourceHash")
-      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash})
+      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId", "sourceHash", "publisherIp")
+      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)})
     `
+    forgetOldPublisherAddresses(sql)
     if (!isPrivate) {
       try {
         revalidatePath("/")

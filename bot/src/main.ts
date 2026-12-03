@@ -62,6 +62,15 @@ const findPack = createPackLookup(DATABASE_URL);
 const queue = new JobQueue(MAX_PENDING);
 const stickerLimiter = new SenderLimiter(MAX_PER_SENDER, 10 * 60_000);
 const packLimiter = new SenderLimiter(MAX_PACKS_PER_SENDER, 10 * 60_000);
+/**
+ * Tetos do dia por número e do bot inteiro por hora: muita figurinha saindo do mesmo número em pouco tempo
+ * parece disparo em massa, e o WhatsApp bane o número do bot.
+ */
+const DAY_MS = 24 * 60 * 60_000;
+const dailyStickerLimiter = new SenderLimiter(Number(process.env.MAX_STICKERS_PER_DAY || 60), DAY_MS);
+const dailyPackLimiter = new SenderLimiter(Number(process.env.MAX_PACKS_PER_DAY || 10), DAY_MS);
+const botHourLimiter = new SenderLimiter(Number(process.env.MAX_SENDS_PER_HOUR || 400), 60 * 60_000);
+const ALL = 'bot';
 /** Aviso de limite: no máximo um por número a cada hora. */
 const limitNotice = new SenderLimiter(1, 60 * 60_000);
 const cache = new LruCache<ConvertedSticker>(40);
@@ -292,7 +301,7 @@ async function onMessage(message: WAMessage): Promise<void> {
   }
   const packId = parsePackCode(text);
   if (packId) {
-    if (!packLimiter.take(jid)) {
+    if (!packLimiter.take(jid) || !dailyPackLimiter.take(jid) || !botHourLimiter.take(ALL)) {
       if (limitNotice.take(jid)) await say(jid, PACK_LIMIT_TEXT);
       return;
     }
@@ -310,7 +319,7 @@ async function onMessage(message: WAMessage): Promise<void> {
   const prepare = id ? fromSite(id) : linkRequest ? fromLink(linkRequest) : undefined;
   // Sem código FIG-/PACOTE- nem link de vídeo: conversa comum, o bot fica quieto.
   if (!prepare) return;
-  if (!stickerLimiter.take(jid)) {
+  if (!stickerLimiter.take(jid) || !dailyStickerLimiter.take(jid) || !botHourLimiter.take(ALL)) {
     if (limitNotice.take(jid)) await say(jid, LIMIT_TEXT);
     return;
   }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { io } from "next/cache"
 import { unstable_rethrow } from "next/navigation"
 import { getSql } from "@/lib/db"
-import { clientKey, rateLimit } from "@/lib/rate-limit"
+import { limitRequest } from "@/lib/shared-rate-limit"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { isPublicBlobUrl } from "@/lib/media-url"
 import { isJpeg, isMp4 } from "@/lib/mp4"
@@ -12,13 +12,12 @@ const MAX_MEDIA_BYTES = 8 * 1024 * 1024
 
 export async function GET(request: Request) {
   await io()
-  const limit = rateLimit(clientKey(request, "media"), 900, 60 * 1000)
-  if (!limit.ok) {
-    return new NextResponse("Muitos pedidos.", {
-      status: 429,
-      headers: { "Retry-After": String(limit.retryAfter) },
-    })
-  }
+  // Cada pedido baixa até 8 MB do Blob e repassa: o limite vale para todas as instâncias (lib/shared-rate-limit.ts).
+  // A galeria usa o Blob direto; isto aqui é a reserva e o "baixar", então o teto pode ser baixo.
+  const limited =
+    (await limitRequest(request, "media", 120, 60 * 1000, { message: "Muitos pedidos." })) ??
+    (await limitRequest(request, "media-hour", 1500, 60 * 60 * 1000, { message: "Muitos pedidos." }))
+  if (limited) return limited
 
   const raw = new URL(request.url).searchParams.get("url")
   const download = new URL(request.url).searchParams.get("download") === "1"

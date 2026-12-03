@@ -1,9 +1,12 @@
 import { betterAuth } from "better-auth"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import { nextCookies } from "better-auth/next-js"
+import { captcha } from "better-auth/plugins"
 import { headers } from "next/headers"
 import { unstable_rethrow } from "next/navigation"
 import { Pool } from "pg"
+import { botVerdict } from "@/lib/bot-check"
+import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
 import { emailConfigured, sendResetPasswordEmail, sendVerificationEmail } from "@/lib/email"
 import { safeErrorMessage } from "@/lib/sanitize"
@@ -154,7 +157,15 @@ function createAuth(url: string) {
       // Na Vercel o IP do cliente vem em x-real-ip (o x-forwarded-for pode trazer mais de um salto).
       ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] },
     },
-    plugins: [nextCookies()],
+    plugins: [
+      // Robô não cria conta, não chuta senha e não dispara e-mail (Vercel BotID, lib/bot-check.ts).
+      captcha({
+        provider: "vercel-botid",
+        endpoints: BOT_PROTECTED_AUTH_PATHS,
+        checkBotId: async () => ({ isBot: (await botVerdict()).isBot }),
+      }),
+      nextCookies(),
+    ],
   })
 }
 

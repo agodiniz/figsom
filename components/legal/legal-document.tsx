@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 /** Data da versão em vigor dos Termos, da Política de Privacidade e das Preferências de cookies. */
-export const LEGAL_UPDATED_AT = "2 de dezembro de 2026"
+export const LEGAL_UPDATED_AT = "3 de dezembro de 2026"
 
 export function LegalDocument({
   title,

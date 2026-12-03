@@ -215,8 +215,14 @@ aparece em `/figurinhas` nem muda de visibilidade. Rode `npm run migrate` antes 
 
 Todo card tem **Denunciar** (bandeirinha no canto), com ou sem conta (`POST /api/stickers/<id>/denunciar`,
 [lib/reports.ts](lib/reports.ts)). Uma denúncia por pessoa por figurinha. A figurinha sai do ar (`hiddenAt`, em
-`sql/016_sticker_reports.sql`) na primeira denúncia de **crime ou abuso de criança** ou com 3 denúncias de pessoas
-diferentes. Fora do ar, ela some do feed, da busca, dos pacotes, do `/api/media` e do bot; o dono ainda vê em
+`sql/016_sticker_reports.sql`) quando:
+
+- uma conta confiável (e-mail confirmado, criada há mais de 7 dias) denuncia **crime ou abuso de criança**;
+- 2 pessoas diferentes dão esse motivo grave (sem conta, cada IP conta como uma pessoa); ou
+- 3 pessoas diferentes denunciam, por qualquer motivo.
+
+Assim uma pessoa sozinha, trocando de IP, não derruba o feed. Denúncia grave e figurinha fora do ar mandam aviso
+para `MODERATION_EMAIL` (sem ele, para o próprio `SMTP_USER`), no máximo 40 por dia. Fora do ar, ela some do feed, da busca, dos pacotes, do `/api/media` e do bot; o dono ainda vê em
 **Minhas figurinhas**, com o aviso. O arquivo continua no Blob para revisão.
 
 Revisar no Neon:
@@ -234,6 +240,28 @@ DELETE FROM sticker_reports WHERE "stickerId" = '<id>';
 -- Procedente: apague também os arquivos no painel do Blob (stickers/<id>.mp4, -wa.mp4 e .jpg)
 DELETE FROM stickers WHERE id = '<id>';
 ```
+
+Pedidos de remoção da página [/remocao](app/(internas)/remocao/page.tsx) ficam em `removal_requests`
+(`sql/018_abuse_protection.sql`) e também mandam aviso por e-mail:
+
+```sql
+SELECT * FROM removal_requests WHERE "resolvedAt" IS NULL ORDER BY "createdAt";
+UPDATE removal_requests SET "resolvedAt" = NOW() WHERE id = '<id>';
+```
+
+Cada publicação guarda o IP de quem enviou em `stickers."publisherIp"` (Marco Civil, art. 15). O site apaga o IP
+depois de 6 meses ([lib/publish-log.ts](lib/publish-log.ts)). Só entregue com ordem judicial.
+
+### Proteção contra robôs e abuso
+
+- **Vercel BotID** ([lib/bot-check.ts](lib/bot-check.ts), rotas em [lib/bot-routes.ts](lib/bot-routes.ts)): desafio
+  invisível em cadastro, login, "Esqueci a senha", publicar, denunciar, link de vídeo, pedido de remoção e na
+  listagem do feed. Sem chave. Se a checagem falhar, o pedido passa e os limites por IP seguem valendo. A análise
+  mais forte (Deep Analysis) liga no painel da Vercel, em Firewall.
+- **Limites no banco** (valem para todas as instâncias): feed, `/api/media`, publicar (sem conta: 4 a cada 10 min
+  e 15 por dia; com conta: 8 e 40), denunciar, link de vídeo e remoção.
+- **E-mails**: até 3 por hora e 8 por dia para o mesmo endereço, e `EMAIL_DAILY_LIMIT` no total (padrão 450,
+  abaixo dos ~500 do Gmail).
 
 Conteúdo de abuso sexual infantil deve ser denunciado à SaferNet (https://new.safernet.org.br/denuncie) e as
 evidências preservadas antes de apagar.

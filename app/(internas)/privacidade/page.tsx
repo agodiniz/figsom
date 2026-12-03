@@ -43,6 +43,11 @@ export default function PrivacidadePage() {
           figurinhas. O seu nome não aparece nela. Sem conta, ela não fica ligada a ninguém. Se a conta for
           apagada, essa ligação some.
         </p>
+        <p>
+          Com ou sem conta, cada publicação guarda o endereço IP de onde ela foi enviada, junto com a data e a hora.
+          É o registro que o Marco Civil da Internet (Lei 12.965/2014, art. 15) obriga o site a manter por 6 meses,
+          e só é entregue a autoridades com ordem judicial. Depois desse prazo, apagamos o IP.
+        </p>
       </LegalSection>
 
       <LegalSection title="3. Conta">
@@ -83,8 +88,12 @@ export default function PrivacidadePage() {
             WhatsApp): execução de contrato.
           </li>
           <li>
-            <strong>Segurança e prevenção de abuso</strong> (registro de sessões, limite de pedidos): legítimo
-            interesse.
+            <strong>Segurança e prevenção de abuso</strong> (registro de sessões, limite de pedidos, verificação
+            de robôs): legítimo interesse.
+          </li>
+          <li>
+            <strong>Registro de quem publicou</strong> (IP, data e hora): cumprimento de obrigação legal (Marco
+            Civil da Internet, art. 15).
           </li>
           <li>
             <strong>Registros de compra</strong> (pedido, valor e status do Pix): cumprimento de obrigação legal.
@@ -99,7 +108,10 @@ export default function PrivacidadePage() {
       <LegalSection title="7. Com quem compartilhamos">
         <p>Só com quem precisa deles para o serviço funcionar:</p>
         <LegalList>
-          <li>Vercel, que hospeda o site e guarda os arquivos das figurinhas;</li>
+          <li>
+            Vercel, que hospeda o site, guarda os arquivos das figurinhas e confere, no cadastro, no login e ao
+            publicar ou denunciar, se quem usa é uma pessoa ou um robô (Vercel BotID);
+          </li>
           <li>Neon, que hospeda o banco de dados;</li>
           <li>Asaas, que processa o Pix;</li>
           <li>o servidor que mantém o nosso número de WhatsApp ligado, e o próprio WhatsApp, por onde a figurinha é entregue.</li>
@@ -116,6 +128,8 @@ export default function PrivacidadePage() {
           <li>Dados da conta, pacotes e extrato: enquanto a conta existir.</li>
           <li>Registros de compra: pelo prazo que a lei fiscal e o Código de Defesa do Consumidor pedem.</li>
           <li>Número de WhatsApp sem conta, cota e limite de pedidos: só em memória, sem gravação.</li>
+          <li>IP de quem publicou uma figurinha: 6 meses, depois apagado.</li>
+          <li>Pedidos de remoção de conteúdo: pelo tempo de resolver o pedido e de responder a eventual processo.</li>
         </LegalList>
       </LegalSection>
 
@@ -133,7 +147,8 @@ export default function PrivacidadePage() {
       <LegalSection title="10. Segurança">
         <p>
           O site só funciona por conexão segura (HTTPS), senhas são guardadas em hash e o limite de pedidos usa um
-          resumo do endereço IP, sem guardar o endereço em texto aberto. Nenhum sistema é infalível; se houver um
+          resumo do endereço IP, sem guardar o endereço em texto aberto (a exceção é o registro de publicação, no prazo
+          do item 8). Nenhum sistema é infalível; se houver um
           incidente que afete você, avisamos pelos dados de contato da conta.
         </p>
       </LegalSection>

@@ -3,6 +3,7 @@ import { io } from "next/cache"
 import { unstable_rethrow } from "next/navigation"
 import { MAX_UPLOAD_BYTES } from "@/lib/constants"
 import { findLinkVideos, LINK_USER_AGENT, LinkVideoError, type LinkCandidate } from "@/lib/link-video"
+import { blockBots } from "@/lib/bot-check"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { limitRequest } from "@/lib/shared-rate-limit"
 import { safeFetch } from "@/lib/safe-fetch"
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
     message: "Muitos links seguidos. Espera uns minutos e tenta de novo.",
   })
   if (limited) return limited
+  const bot = await blockBots()
+  if (bot) return bot
 
   const body = (await request.json().catch(() => null)) as { url?: unknown } | null
   const link = typeof body?.url === "string" && body.url.length <= 2048 ? parseVideoLink(body.url) : null

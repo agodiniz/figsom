@@ -18,6 +18,7 @@ const AUTH_ERRORS: Record<string, string> = {
   INVALID_EMAIL: "Esse e-mail não parece válido.",
   EMAIL_NOT_VERIFIED: "Confirme seu e-mail para entrar. Mandamos o link de novo: confira a caixa de entrada e o spam.",
   INVALID_TOKEN: "Esse link expirou ou já foi usado. Peça outro.",
+  VERIFICATION_FAILED: "Não deu para confirmar que é você. Recarrega a página e tenta de novo.",
 }
 
 export function authErrorMessage(error: { code?: string; status?: number; message?: string } | null | undefined) {

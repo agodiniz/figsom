@@ -41,6 +41,9 @@ export function SiteFooter() {
           <Link href="/cookies" className="text-sm font-medium text-white underline-offset-4 hover:underline">
             Preferências de cookies
           </Link>
+          <Link href="/remocao" className="text-sm font-medium text-white underline-offset-4 hover:underline">
+            Pedir remoção de conteúdo
+          </Link>
           <InstallButton />
         </nav>
         <p className="text-xs leading-relaxed text-white/60">
