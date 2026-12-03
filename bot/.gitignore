@@ -1,4 +1,5 @@
 node_modules/
 sessao/
+sessao-*/
 .env
 bin/

@@ -106,10 +106,13 @@ Um arquivo baixado não vira figurinha com som: o WhatsApp não aceita importar 
 abre `wa.me/<número>` com o código `FIG-<id>` escrito. O bot também aceita um link de TikTok, Instagram ou
 YouTube mandado direto no WhatsApp.
 
-O bot grava a hora em `bot_status` (`sql/013_bot_status.sql`) a cada minuto enquanto está conectado. Três minutos sem
-sinal, ou nenhum sinal, e o site avisa que o número está fora do ar e troca **Receber no WhatsApp** por baixar. Volta
-sozinho com o bot. Rode `npm run migrate` e atualize o bot antes de religá-lo. Um número bloqueado que continue conectado
-não é detectado.
+Cada cópia do bot grava o próprio número e a hora em `bot_numbers` (`sql/020_bot_numbers.sql`) a cada minuto enquanto
+está conectada. O site (`/api/bot`) abre a conversa com o número no ar de menor `BOT_PRIORITY`: o principal, ou o
+reserva quando o principal fica três minutos sem sinal (veja [Número reserva](bot/README.md#número-reserva)).
+`NEXT_PUBLIC_FIGSOM_BOT_NUMBER` liga o recurso e é o número usado até a primeira consulta ou com o banco fora. Sem
+nenhum número no ar, o site avisa que o WhatsApp está fora do ar e troca **Receber no WhatsApp** por baixar. Volta
+sozinho com o bot. Rode `npm run migrate` e atualize o bot antes de religá-lo. Um número bloqueado que continue
+conectado não é detectado.
 
 ## Conta e pacotes de figurinhas
 

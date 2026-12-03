@@ -1,7 +1,7 @@
 import { createHash, randomInt } from "node:crypto"
 import { getSql } from "@/lib/db"
 import { PackError } from "@/lib/packs"
-import { botNumber } from "@/lib/whatsapp-bot"
+import { activeBotNumber } from "@/lib/bot-health"
 import { PHONE_CODE_PREFIX, phoneConfirmText } from "@/lib/phone-code"
 
 /**
@@ -42,7 +42,7 @@ export async function phoneStatus(userId: string): Promise<PhoneStatus> {
 
 /** Gera (ou troca) o código pendente da conta e devolve o link do WhatsApp com a mensagem pronta. */
 export async function startPhoneConfirmation(userId: string) {
-  const number = botNumber()
+  const number = await activeBotNumber()
   if (!number) throw new PackError("O WhatsApp do bot ainda não está configurado.", 503)
   const code = newPhoneCode()
   const expiresAt = new Date(Date.now() + PHONE_CODE_MINUTES * 60_000)

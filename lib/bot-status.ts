@@ -1,8 +1,10 @@
-import { botNumber } from "@/lib/whatsapp-bot"
+import { botNumber, normalizeBotNumber } from "@/lib/whatsapp-bot"
 
 const CHECK_EVERY_MS = 60_000
 const listeners = new Set<() => void>()
 let down = false
+/** Número no ar. Começa com o da variável de ambiente e troca para o reserva quando /api/bot manda. */
+let number = botNumber()
 let last = 0
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -12,10 +14,15 @@ async function check() {
   try {
     const response = await fetch("/api/bot")
     if (!response.ok) return
-    const { online } = (await response.json()) as { online: boolean | null }
+    const data = (await response.json()) as { online: boolean | null; number?: string | null }
     // null: o servidor não conseguiu saber. Fica o último estado.
-    if (online === null || down === !online) return
-    down = !online
+    if (data.online === null) return
+    const nextDown = !data.online
+    // Fora do ar fica o último número; no ar, vale o que o servidor mandou.
+    const nextNumber = data.online ? (normalizeBotNumber(data.number) ?? number) : number
+    if (nextDown === down && nextNumber === number) return
+    down = nextDown
+    number = nextNumber
     for (const notify of listeners) notify()
   } catch {
     // Sem rede: fica o último estado.
@@ -41,4 +48,8 @@ export function subscribeBotStatus(notify: () => void) {
 
 export function isBotDown() {
   return down
+}
+
+export function currentBotNumber() {
+  return number
 }

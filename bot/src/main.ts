@@ -30,7 +30,7 @@ import {
   SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
 } from './request.ts';
 import { Billing, createWallet, DailyQuota, needsWatermark, phoneFromJid, type ChargeDetail } from './credits.ts';
-import { createHeartbeat } from './heartbeat.ts';
+import { botNumberFromId, createHeartbeat, parsePriority } from './heartbeat.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
@@ -45,6 +45,8 @@ const MAX_PENDING = Number(process.env.MAX_PENDING || 20);
 /** Pacotes por chat a cada 10 minutos. Cada pacote tem até 30 figurinhas. */
 const MAX_PACKS_PER_SENDER = Number(process.env.MAX_PACKS_PER_SENDER || 3);
 /** Figurinhas com som grátis por número por dia. Depois, 1 crédito da conta do site por figurinha. */
+/** 0 = número principal; 1 = reserva, que o site só usa quando o principal está fora do ar. */
+const BOT_PRIORITY = parsePriority(process.env.BOT_PRIORITY);
 const FREE_PER_DAY = Math.max(0, Number(process.env.FREE_PER_DAY ?? 3));
 /** Pausa entre as figurinhas de um pacote, para não parecer disparo em massa. */
 const PACK_GAP_MS = 1_500;
@@ -86,7 +88,9 @@ const wallet = createWallet(DATABASE_URL);
 const billing = new Billing(new DailyQuota(FREE_PER_DAY), wallet, (message) => logError(message));
 /** Confirmações de WhatsApp por chat a cada 10 minutos: o código tem 50 bits, mas não custa barrar chute. */
 const confirmLimiter = new SenderLimiter(5, 10 * 60_000);
-const heartbeat = createHeartbeat(DATABASE_URL, (message) => logError(message));
+const heartbeat = createHeartbeat(DATABASE_URL, () => botNumberFromId(socket?.user?.id), BOT_PRIORITY, (message) =>
+  logError(message),
+);
 const traceLog = createTraceLog(DATABASE_URL);
 
 let socket: WASocket;
@@ -467,7 +471,7 @@ async function connect(): Promise<void> {
     if (connection === 'open') {
       reconnectAttempt = 0;
       heartbeat.start();
-      log('Bot conectado.');
+      log(`Bot conectado (prioridade ${BOT_PRIORITY}).`);
     }
     if (connection === 'close' && !stopping && socket === current) {
       heartbeat.stop();

@@ -66,6 +66,28 @@ O bot mantém uma conexão aberta o tempo todo, então **não roda na Vercel**. 
 Para o primeiro QR, rode `npm start` com o terminal visível ou conecte uma vez localmente e copie a pasta
 `sessao` para o servidor.
 
+## Número reserva
+
+Dá para ter mais de um número. Cada um roda numa **cópia própria do bot**, com `AUTH_DIR` próprio (cada pasta é a
+sessão de um chip; nunca compartilhe a mesma pasta entre cópias) e o mesmo `DATABASE_URL`. A cada minuto, cada
+cópia grava em `bot_numbers` (`sql/020_bot_numbers.sql`) o próprio número, lido da sessão, e `BOT_PRIORITY`.
+
+- `BOT_PRIORITY=0` no principal, `BOT_PRIORITY=1` no reserva.
+- O site abre `wa.me/` com o número no ar de menor prioridade. Se o principal fica 3 minutos sem dar sinal (caiu,
+  foi desconectado ou o WhatsApp recusou com 403), os botões passam a abrir o reserva, sem novo deploy. Quando o
+  principal volta, os botões voltam para ele.
+- Deixe o reserva **ligado e pareado** o tempo todo: assim ele não precisa de QR na hora do aperto e o chip vai
+  ganhando histórico. Ele só recebe pedidos quando o principal está fora do ar (ou de quem salvou o contato dele).
+- Limites, cota grátis do dia e cache ficam na memória de cada cópia. Quem usar os dois números no mesmo dia
+  ganha os limites dos dois. Para quem tem conta, as figurinhas grátis já contam no banco e não dobram.
+- Um número bloqueado que continua conectado não é detectado, então o site continua mandando as pessoas para ele.
+  Nesse caso, pare essa cópia: em 3 minutos o site passa para o reserva.
+
+Para subir o reserva: no servidor, crie outra cópia do serviço a partir da pasta `bot/`, com um disco persistente
+próprio para `AUTH_DIR`, `BOT_PRIORITY=1` e as mesmas outras variáveis. No primeiro `npm start`, leia o QR com o
+celular do chip reserva (ou conecte uma vez localmente com `AUTH_DIR=./sessao-reserva BOT_PRIORITY=1 npm start` e
+copie a pasta para o servidor).
+
 ## Créditos
 
 Cada número recebe `FREE_PER_DAY` figurinhas com som grátis por dia (padrão 3, vira à meia-noite de Brasília).

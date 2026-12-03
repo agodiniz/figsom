@@ -10,7 +10,7 @@ import { PackStickerGrid } from "@/components/packs/pack-sticker-grid"
 import { getCurrentUser } from "@/lib/auth"
 import { isUuid } from "@/lib/pack-rules"
 import { getPack } from "@/lib/packs"
-import { botNumber, packChatHref } from "@/lib/whatsapp-bot"
+import { botNumber } from "@/lib/whatsapp-bot"
 
 // Página privada e dinâmica: o cabeçalho lê o caminho, então ela renderiza na hora do pedido.
 export const instant = false
@@ -44,7 +44,6 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
         id={pack.id}
         name={pack.name}
         count={pack.stickers.length}
-        whatsappHref={pack.stickers.length > 0 ? packChatHref(pack.id, pack.name) : null}
         botReady={Boolean(botNumber())}
       />
       {pack.stickers.length === 0 ? (
