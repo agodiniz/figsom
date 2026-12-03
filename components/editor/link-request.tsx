@@ -20,8 +20,8 @@ const NOT_A_LINK = "Esse não parece um link de vídeo do TikTok ou do Instagram
  * (/api/link-video) e o editor recebe o arquivo como se fosse um upload.
  *
  * Colar é o gesto que mais trava. Por isso: colar um link válido já começa a busca, Ctrl+V em
- * qualquer lugar da página funciona e, no Android, o botão Colar só abre o teclado no campo
- * (o teclado mostra o link copiado; ler a área de transferência lá abre um pedido de permissão).
+ * qualquer lugar da página funciona e o botão Colar lê a área de transferência na hora. Só quando
+ * o navegador não deixa ler (sem a API, permissão negada) o botão abre o teclado no campo.
  */
 export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<void> | void; busy: boolean }) {
   const inputId = useId()
@@ -91,7 +91,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
 
   async function onPasteButton() {
     setError(null)
-    if (/Android/i.test(navigator.userAgent) || !navigator.clipboard?.readText) {
+    if (!navigator.clipboard?.readText || (await clipboardReadDenied())) {
       openKeyboard()
       return
     }
@@ -249,6 +249,16 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
       <p className="text-xs text-[#111B21]/50">Só vídeos públicos. Use apenas vídeos que você tenha direito de usar.</p>
     </form>
   )
+}
+
+/** Permissão de leitura já negada: perguntar de novo não adianta, vai direto para o teclado. */
+async function clipboardReadDenied() {
+  try {
+    const status = await navigator.permissions.query({ name: "clipboard-read" as PermissionName })
+    return status.state === "denied"
+  } catch {
+    return false
+  }
 }
 
 async function readWithProgress(response: Response, onProgress: (percent: number) => void) {

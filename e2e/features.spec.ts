@@ -90,7 +90,7 @@ test("link de vídeo abre no mesmo editor de corte e enquadramento", async ({ pa
 })
 
 test("botão Colar lê a área de transferência", async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-chromium", "só o Chromium deixa o teste liberar a área de transferência")
+  test.skip(!testInfo.project.name.endsWith("chromium"), "só o Chromium deixa o teste liberar a área de transferência")
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   const video = readFileSync(SAMPLE)
   await page.route("**/api/link-video", (route) => route.fulfill({ body: video, contentType: "video/mp4" }))
@@ -101,7 +101,7 @@ test("botão Colar lê a área de transferência", async ({ page, context }, tes
   await expect(page.getByTestId("crop-stage")).toBeVisible()
 })
 
-test("colar o link no campo já busca o vídeo; no Android o botão abre o teclado", async ({ page }, testInfo) => {
+test("colar o link no campo já busca o vídeo; sem permissão o botão abre o teclado", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-chromium", "Android é o caso do teclado")
   const video = readFileSync(SAMPLE)
   await page.route("**/api/link-video", (route) => route.fulfill({ body: video, contentType: "video/mp4" }))
