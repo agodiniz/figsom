@@ -111,8 +111,8 @@ está conectada. O site (`/api/bot`) abre a conversa com o número no ar de meno
 reserva quando o principal fica três minutos sem sinal (veja [Número reserva](bot/README.md#número-reserva)).
 `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` liga o recurso e é o número usado até a primeira consulta ou com o banco fora. Sem
 nenhum número no ar, o site avisa que o WhatsApp está fora do ar e troca **Receber no WhatsApp** por baixar. Volta
-sozinho com o bot. Rode `npm run migrate` e atualize o bot antes de religá-lo. Um número bloqueado que continue
-conectado não é detectado.
+sozinho com o bot. Rode `npm run migrate` e atualize o bot antes de religá-lo. Um número cujas respostas param de
+chegar (bloqueado ou restrito, mas conectado) grava `healthy = false` e sai da escolha até voltar a entregar.
 
 ## Conta e pacotes de figurinhas
 

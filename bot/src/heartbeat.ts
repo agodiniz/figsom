@@ -1,8 +1,8 @@
 /**
- * Sinal de vida para o site (tabela bot_numbers, sql/020_bot_numbers.sql). Enquanto a conexão com o WhatsApp está
- * aberta, grava o número do bot, a prioridade e a hora a cada minuto. O site manda as pessoas para o número no ar de
- * menor prioridade; se nenhum gravar, avisa que o WhatsApp está fora do ar. Também grava bot_status (013), que as
- * versões antigas do site leem.
+ * Sinal de vida para o site (tabela bot_numbers, sql/020 e 021). Enquanto a conexão com o WhatsApp está aberta, grava
+ * o número do bot, a prioridade, se as respostas estão chegando (send-health.ts) e a hora, a cada minuto. O site manda
+ * as pessoas para o número no ar e saudável de menor prioridade; se nenhum gravar, avisa que o WhatsApp está fora do
+ * ar. Também grava bot_status (013), que as versões antigas do site leem, só enquanto o número está saudável.
  */
 import { neon } from '@neondatabase/serverless';
 
@@ -25,6 +25,11 @@ export class Heartbeat {
   stop(): void {
     clearInterval(this.timer);
     this.timer = undefined;
+  }
+
+  /** Grava agora, sem esperar o próximo minuto (o número ficou saudável ou deixou de ficar). */
+  now(): void {
+    if (this.timer) void this.beat();
   }
 
   private async beat(): Promise<void> {
@@ -52,17 +57,19 @@ export function createHeartbeat(
   databaseUrl: string,
   self: () => string | null,
   priority: number,
+  healthy: () => boolean,
   onError: (message: string) => void,
 ): Heartbeat {
   const sql = neon(databaseUrl);
   return new Heartbeat(async () => {
+    const ok = healthy();
     // bot_status primeiro: se sql/020 ainda não foi aplicado, o site antigo continua vendo o bot no ar.
-    await sql`INSERT INTO bot_status (id, "seenAt") VALUES (1, NOW()) ON CONFLICT (id) DO UPDATE SET "seenAt" = NOW()`;
+    if (ok) await sql`INSERT INTO bot_status (id, "seenAt") VALUES (1, NOW()) ON CONFLICT (id) DO UPDATE SET "seenAt" = NOW()`;
     const number = self();
     if (!number) throw new Error('número do bot desconhecido');
     await sql`
-      INSERT INTO bot_numbers (number, priority, "seenAt") VALUES (${number}, ${priority}, NOW())
-      ON CONFLICT (number) DO UPDATE SET priority = EXCLUDED.priority, "seenAt" = NOW()
+      INSERT INTO bot_numbers (number, priority, healthy, "seenAt") VALUES (${number}, ${priority}, ${ok}, NOW())
+      ON CONFLICT (number) DO UPDATE SET priority = EXCLUDED.priority, healthy = EXCLUDED.healthy, "seenAt" = NOW()
     `;
   }, onError);
 }

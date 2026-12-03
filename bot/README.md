@@ -78,10 +78,14 @@ cópia grava em `bot_numbers` (`sql/020_bot_numbers.sql`) o próprio número, li
   principal volta, os botões voltam para ele.
 - Deixe o reserva **ligado e pareado** o tempo todo: assim ele não precisa de QR na hora do aperto e o chip vai
   ganhando histórico. Ele só recebe pedidos quando o principal está fora do ar (ou de quem salvou o contato dele).
-- Limites, cota grátis do dia e cache ficam na memória de cada cópia. Quem usar os dois números no mesmo dia
-  ganha os limites dos dois. Para quem tem conta, as figurinhas grátis já contam no banco e não dobram.
-- Um número bloqueado que continua conectado não é detectado, então o site continua mandando as pessoas para ele.
-  Nesse caso, pare essa cópia: em 3 minutos o site passa para o reserva.
+- Limites por pessoa e cota grátis do dia valem para os dois números juntos: ficam em `bot_hits`
+  (`sql/021_bot_shared_limits.sql`), com o número só como hash (`src/shared-limits.ts`). Se o banco falhar, cada
+  cópia usa o limite da própria memória até ele voltar. O teto `MAX_SENDS_PER_HOUR` continua sendo de cada número.
+- **Número bloqueado que continua conectado** (`src/send-health.ts`): o bot confere se as respostas chegam a quem
+  pediu (dois tiques). Três conversas seguidas sem entrega em 3 minutos (ou com erro de envio), ou o WhatsApp
+  avisando que a conta está restrita, e o número grava `healthy = false`: o site passa para o reserva na hora. O log
+  mostra o motivo. Depois de 30 minutos o número volta em teste: a primeira entrega confirmada o mantém, uma falha o
+  tira de novo. Entrega atrasada que chegar antes disso também traz o número de volta.
 
 Para subir o reserva: no servidor, crie outra cópia do serviço a partir da pasta `bot/`, com um disco persistente
 próprio para `AUTH_DIR`, `BOT_PRIORITY=1` e as mesmas outras variáveis. No primeiro `npm start`, leia o QR com o
@@ -103,7 +107,7 @@ Use o mesmo `FREE_PER_DAY` no bot e no site.
   conta com este número).
 - Pacote: cobra figurinha por figurinha e para quando a cota e o saldo acabam, avisando quantas foram.
 - Se o banco falhar ao descontar, a figurinha já entregue sai de graça e o erro vai para o log.
-- A cota fica em memória, como os outros limites, e zera se o bot reiniciar.
+- A cota fica no banco, como os outros limites por pessoa, e vale para os dois números (veja Número reserva).
 - O celular do cadastro não é verificado. Se duas contas têm o mesmo número, vale a de maior saldo.
 
 ## Selo e código de rastreio
@@ -139,8 +143,8 @@ Use o mesmo `FREE_PER_DAY` no bot e no site.
   bot inteiro por hora (padrão 400).
 - Links: só vídeos públicos que a pessoa tenha direito de usar. O vídeo baixado passa por uma pasta temporária e é apagado depois da conversão.
 - Mensagem sem código nem link recebe uma explicação curta, no máximo uma vez por hora por chat.
-- Não grava conversas nem o número em texto aberto (só o hash do rastreio, acima). Os limites ficam em memória
-  e somem ao reiniciar. Os logs mostram só resultado e tempo.
+- Não grava conversas nem o número em texto aberto (só o hash do rastreio, acima). Os limites por pessoa e a cota
+  grátis guardam o hash do número em `bot_hits`, apagado depois de 2 dias. Os logs mostram só resultado e tempo.
 - As 40 últimas figurinhas convertidas ficam em memória, para não converter de novo.
 
 ## Créditos
