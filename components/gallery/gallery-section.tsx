@@ -1,7 +1,9 @@
-import { GalleryFilters } from "@/components/gallery/gallery-filters"
-import { GalleryGrid } from "@/components/gallery/gallery-grid"
+import { headers } from "next/headers"
+import { redirect } from "next/navigation"
+import { FeedExplore } from "@/components/feed/feed-explore"
+import { FeedSearch } from "@/components/feed/feed-search"
 import { GalleryMessage } from "@/components/gallery/gallery-state"
-import { categoryLabel, isCategory, normalizeSearch } from "@/lib/categories"
+import { searchFilters } from "@/lib/search-link"
 import { listStickers } from "@/lib/stickers"
 
 export type GallerySearchParams = Promise<{ [key: string]: string | string[] | undefined }>
@@ -12,13 +14,14 @@ function first(value: string | string[] | undefined) {
 
 export async function GallerySection({ searchParams }: { searchParams: GallerySearchParams }) {
   const params = await searchParams
-  const rawSearch = first(params.q) ?? ""
-  const rawCategory = first(params.categoria)
-  const category = isCategory(rawCategory) ? rawCategory : null
-  const search = normalizeSearch(rawSearch)
-  const filtering = Boolean(search || category)
+  const query = (first(params.q) ?? "").trim().slice(0, 300)
+  const host = (await headers()).get("host")?.replace(/:\d+$/, "")
+  const { search, sourceLink, stickerId } = searchFilters(query, host)
+  // Link de uma figurinha nossa colado na busca (ou compartilhado como /feed?q=...): abre a figurinha.
+  if (stickerId) redirect(`/feed/${stickerId}`)
+  const filtering = Boolean(search || sourceLink)
 
-  const result = await listStickers({ search, category })
+  const result = await listStickers({ search, sourceLink, category: null })
   if (result.error) {
     return (
       <GalleryMessage
@@ -46,29 +49,23 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
     )
   }
 
-  const where = [
-    search ? `com “${rawSearch.trim().slice(0, 60)}” no nome` : null,
-    category ? `em ${categoryLabel(category)}` : null,
-  ]
-    .filter(Boolean)
-    .join(" ")
-
   return (
     <>
-      <GalleryFilters search={rawSearch.slice(0, 60)} category={category} />
       {result.stickers.length === 0 ? (
-        <GalleryMessage
-          title={`Nenhuma figurinha ${where}.`}
-          body="Tenta outro nome ou outra categoria. Ou cria uma nova."
-          action
-        />
+        <>
+          <FeedSearch query={query} />
+          <GalleryMessage
+            title={sourceLink ? "Nenhuma figurinha feita com esse link." : `Nenhuma figurinha com “${query.slice(0, 60)}” no nome.`}
+            body={sourceLink ? "Que tal criar uma com esse vídeo? Cola o link na hora de criar." : "Tenta outro nome. Ou cria uma nova."}
+            action
+          />
+        </>
       ) : (
-        <GalleryGrid
-          key={`${search ?? ""}|${category ?? ""}|${result.stickers[0]?.id ?? ""}`}
+        <FeedExplore
+          key={`${query}|${result.stickers[0]?.id ?? ""}`}
           stickers={result.stickers}
           nextCursor={result.nextCursor}
-          search={search}
-          category={category}
+          query={query}
         />
       )}
     </>

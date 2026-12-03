@@ -7,7 +7,8 @@ import { blockBots } from "@/lib/bot-check"
 import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log"
 import { limitRequest } from "@/lib/shared-rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
-import { isCategory, normalizeSearch } from "@/lib/categories"
+import { isCategory } from "@/lib/categories"
+import { searchFilters } from "@/lib/search-link"
 import { isUuid } from "@/lib/pack-rules"
 import { listStickers } from "@/lib/stickers"
 import { parseVisibility } from "@/lib/visibility"
@@ -39,8 +40,10 @@ export async function GET(request: Request) {
   if (blocked) return blocked
   const params = new URL(request.url).searchParams
   const category = params.get("categoria")
+  const { search, sourceLink } = searchFilters(params.get("q"), new URL(request.url).hostname)
   const gallery = await listStickers({
-    search: normalizeSearch(params.get("q")),
+    search,
+    sourceLink,
     category: isCategory(category) ? category : null,
     cursor: params.get("cursor"),
   })

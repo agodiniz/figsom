@@ -10,10 +10,12 @@ test("bot fora do ar: avisa, troca o envio por baixar e volta sozinho", async ({
   const notice = page.getByTestId("bot-notice")
   await expect(notice).toContainText("fora do ar")
   await page.screenshot({ path: `${shots}/bot_feed_${info.project.name}.png` })
-  const send = page.getByTestId("send-sticker").first()
-  if (await send.count()) {
-    await send.click()
-    await expect(page.getByRole("dialog")).toContainText("Nosso número está fora do ar")
+  const tile = page.getByTestId("feed-tile").first()
+  if (await tile.count()) {
+    await tile.click()
+    await page.getByTestId("feed-watch").getByTestId("send-sticker").first().click()
+    await expect(page.getByRole("dialog").last()).toContainText("Nosso número está fora do ar")
+    await page.keyboard.press("Escape")
     await page.keyboard.press("Escape")
   }
 

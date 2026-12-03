@@ -17,6 +17,7 @@ type StickerRow = {
   isPrivate?: boolean | null
   hiddenAt?: string | Date | null
   sortKey?: string
+  sendCount?: number | string | null
 }
 
 /** Figurinhas por página do feed (divisível por 2, 3 e 4 colunas). */
@@ -70,22 +71,33 @@ export async function listStickers(
     const cursor = decodeCursor(filters.cursor)
     // Um cursor inválido recomeça do zero com outra mistura, em vez de dar erro.
     const seed = cursor?.seed ?? newFeedSeed()
+    // A contagem de envios fica por fora da página já cortada: só conta as figurinhas que vão aparecer.
     const rows = (await sql`
-      SELECT * FROM (
-        SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
-          md5(id || ${seed}::text) COLLATE "C" AS "sortKey"
-        FROM stickers
-        WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
-          AND (${filters.category}::text IS NULL OR category = ${filters.category})
-          AND (
-            ${pattern}::text IS NULL
-            OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) LIKE ${pattern}
-          )
-      ) AS feed
-      WHERE ${cursor?.key ?? null}::text IS NULL
-        OR ("sortKey", id COLLATE "C") > (${cursor?.key ?? null}::text COLLATE "C", ${cursor?.id ?? null}::text COLLATE "C")
+      SELECT page.*,
+        (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = page.id) AS "sendCount"
+      FROM (
+        SELECT * FROM (
+          SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
+            md5(id || ${seed}::text) COLLATE "C" AS "sortKey"
+          FROM stickers
+          WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
+            AND (${filters.category}::text IS NULL OR category = ${filters.category})
+            AND (
+              ${filters.sourceLink ?? null}::text IS NULL
+              OR rtrim(regexp_replace(regexp_replace(lower(coalesce("sourceUrl", '')), '[?#].*$', ''), '^(https?://)?(www[.]|m[.])?', ''), '/')
+                = ${filters.sourceLink ?? null}
+            )
+            AND (
+              ${pattern}::text IS NULL
+              OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) LIKE ${pattern}
+            )
+        ) AS feed
+        WHERE ${cursor?.key ?? null}::text IS NULL
+          OR ("sortKey", id COLLATE "C") > (${cursor?.key ?? null}::text COLLATE "C", ${cursor?.id ?? null}::text COLLATE "C")
+        ORDER BY "sortKey", id COLLATE "C"
+        LIMIT ${limit + 1}
+      ) AS page
       ORDER BY "sortKey", id COLLATE "C"
-      LIMIT ${limit + 1}
     `) as StickerRow[]
     const page = rows.slice(0, limit)
     const last = page.at(-1)
@@ -107,6 +119,27 @@ export async function listStickers(
   }
 }
 
+/** Uma figurinha do feed público, para /feed/[id]. Privada, fora do ar ou inexistente: null. */
+export async function getPublicSticker(id: string): Promise<Sticker | null> {
+  await io()
+  const sql = getSql()
+  if (!sql) return null
+  try {
+    const rows = (await sql`
+      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
+        (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = stickers.id) AS "sendCount"
+      FROM stickers
+      WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
+      LIMIT 1
+    `) as StickerRow[]
+    return rows[0] ? mapSticker(rows[0]) : null
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error("getPublicSticker failed", safeErrorMessage(error))
+    return null
+  }
+}
+
 export function mapSticker(row: StickerRow): Sticker {
   const created =
     row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt)
@@ -121,5 +154,6 @@ export function mapSticker(row: StickerRow): Sticker {
     category: row.category ?? null,
     isPrivate: row.isPrivate === true,
     ...(row.hiddenAt ? { isHidden: true } : {}),
+    ...(row.sendCount != null ? { sendCount: Number(row.sendCount) || 0 } : {}),
   }
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { ClapIcon } from "@/components/icons/clap"
+import { CompassIcon } from "@/components/icons/custom"
 import { Button } from "@/components/ui/button"
 import { authClient } from "@/lib/auth-client"
 
@@ -15,7 +15,7 @@ export function FeedLink() {
       <Button asChild variant="outline" className="h-12 px-6 text-base">
         <Link href="/feed">
           Ver todas no feed
-          <AnimatedIcon icon={ClapIcon} />
+          <AnimatedIcon icon={CompassIcon} />
         </Link>
       </Button>
     </div>

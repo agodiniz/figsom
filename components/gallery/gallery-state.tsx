@@ -1,7 +1,24 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 
-export function GallerySkeleton() {
+export function GallerySkeleton({ dense = false }: { dense?: boolean }) {
+  if (dense) {
+    return (
+      <div aria-hidden="true">
+        <div className="mb-2 py-2">
+          <div className="h-10 animate-pulse rounded-full bg-black/5 sm:max-w-sm" />
+        </div>
+        <ul className="-mx-4 grid grid-flow-row-dense grid-cols-3 gap-0.5 sm:mx-0 sm:gap-1 lg:grid-cols-6">
+          {Array.from({ length: 18 }, (_, index) => (
+            <li
+              key={index}
+              className={`aspect-square animate-pulse bg-black/5 ${index === 0 ? "col-span-2 row-span-2" : index === 6 ? "col-span-2 col-start-2 row-span-2 lg:col-span-1 lg:col-start-auto lg:row-span-1" : index === 9 ? "lg:col-span-2 lg:col-start-5 lg:row-span-2" : ""}`}
+            />
+          ))}
+        </ul>
+      </div>
+    )
+  }
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" aria-hidden="true">
       {Array.from({ length: 8 }, (_, index) => (

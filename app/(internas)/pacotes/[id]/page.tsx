@@ -4,7 +4,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
-import { ClapIcon } from "@/components/icons/clap"
+import { CompassIcon } from "@/components/icons/custom"
 import { WhatsappConfirmHint } from "@/components/account/whatsapp-confirm-hint"
 import { PackHeader } from "@/components/packs/pack-header"
 import { PackStickerGrid } from "@/components/packs/pack-sticker-grid"
@@ -63,7 +63,7 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
             className="mt-3 inline-flex h-11 items-center gap-1.5 rounded-full bg-[#25D366] px-5 text-sm font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
           >
             Escolher figurinhas no feed
-            <AnimatedIcon icon={ClapIcon} size={16} />
+            <AnimatedIcon icon={CompassIcon} size={16} />
           </Link>
         </div>
       ) : (

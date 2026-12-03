@@ -34,12 +34,27 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 /**
  * Guarda a figurinha em um ou mais pacotes do usuário. Sem login, explica e leva para entrar.
- * `trigger` é o botão que abre o diálogo.
+ * `trigger` é o botão que abre o diálogo. Com `open` e `onOpenChange`, quem chama também abre (toque duplo no
+ * modo Assistir).
  */
-export function SaveToPack({ stickerId, title, trigger }: { stickerId: string; title: string; trigger: ReactNode }) {
+export function SaveToPack({
+  stickerId,
+  title,
+  trigger,
+  open: controlledOpen,
+  onOpenChange: controlledChange,
+}: {
+  stickerId: string
+  title: string
+  trigger: ReactNode
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}) {
   const { data: session } = authClient.useSession()
   const pathname = usePathname()
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = controlledOpen ?? ownOpen
+  const setOpen = controlledChange ?? setOwnOpen
   const [packs, setPacks] = useState<PackSummary[] | null>(null)
   const [inside, setInside] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState<string | null>(null)
@@ -125,7 +140,7 @@ export function SaveToPack({ stickerId, title, trigger }: { stickerId: string; t
     }
   }
 
-  const back = encodeURIComponent(pathname === "/feed" ? `/feed#figurinha-${stickerId}` : pathname)
+  const back = encodeURIComponent(pathname === "/feed" ? `/feed/${stickerId}` : pathname)
 
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange} trigger={trigger} title="Salvar no pacote" description={title}>

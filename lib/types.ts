@@ -10,6 +10,8 @@ export type Sticker = {
   isPrivate: boolean
   /** Saiu do ar por denúncia. Só o dono vê (em "Minhas figurinhas"). */
   isHidden?: boolean
+  /** Quantas vezes foi mandada pelo nosso WhatsApp (o bot guarda 6 meses). Só no feed público. */
+  sendCount?: number
 }
 
 export type GalleryFilters = {
@@ -17,6 +19,8 @@ export type GalleryFilters = {
   category: string | null
   /** Cursor opaco devolvido em `nextCursor` da página anterior. */
   cursor?: string | null
+  /** Link do vídeo de origem, já normalizado (normalizeLink). */
+  sourceLink?: string | null
 }
 
 export type GalleryResult = {

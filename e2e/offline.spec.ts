@@ -61,7 +61,7 @@ test("sem internet: abre as pÃ¡ginas, cria a figurinha e publica quando a conexÃ
     await page.goto(path)
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible()
     await expect(page.getByTestId("offline-notice")).toBeVisible()
-    const cover = page.locator("article img").first()
+    const cover = page.locator("article img, [data-testid=feed-tile] img").first()
     if (await cover.count()) {
       await cover.scrollIntoViewIfNeeded()
       await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)

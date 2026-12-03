@@ -4,7 +4,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
-import { ClapIcon } from "@/components/icons/clap"
+import { CompassIcon } from "@/components/icons/custom"
 import { SendIcon } from "@/components/icons/send"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { CreatePackForm } from "@/components/packs/create-pack-form"
@@ -104,7 +104,7 @@ async function PackList() {
 
 const EMPTY_STEPS = [
   { icon: BookmarkPlusIcon, text: "Crie um pacote com o nome que quiser." },
-  { icon: ClapIcon, text: "No feed, toque em salvar no pacote." },
+  { icon: CompassIcon, text: "No feed, toque em salvar no pacote." },
   { icon: SendIcon, text: "Receba todas de uma vez no WhatsApp." },
 ]
 
@@ -138,7 +138,7 @@ function EmptyPacks() {
         className="mt-5 inline-flex h-11 items-center gap-1.5 rounded-full border border-[#111B21] px-5 text-sm font-semibold transition-colors hover:bg-[#111B21]/5"
       >
         Explorar o feed
-        <AnimatedIcon icon={ClapIcon} size={16} />
+        <AnimatedIcon icon={CompassIcon} size={16} />
       </Link>
     </div>
   )

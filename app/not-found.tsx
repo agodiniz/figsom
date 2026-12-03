@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { ClapIcon } from "@/components/icons/clap"
+import { CompassIcon } from "@/components/icons/custom"
 import { Button } from "@/components/ui/button"
 
 export default function NotFound() {
@@ -13,7 +13,7 @@ export default function NotFound() {
       <Button asChild className="mt-6 h-11">
         <Link href="/">
           Ir para o feed
-          <AnimatedIcon icon={ClapIcon} size={16} />
+          <AnimatedIcon icon={CompassIcon} size={16} />
         </Link>
       </Button>
     </div>

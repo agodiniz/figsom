@@ -11,6 +11,13 @@ Seu vídeo vira figurinha com som. Criar e baixar não pede conta. O vídeo orig
 - Botões em pílula (`rounded-full`), cards com cantos grandes.
 - O rodapé avisa que o projeto não é afiliado ao WhatsApp nem à Meta. Mantenha esse aviso.
 
+O feed ([components/feed](components/feed)) segue o Explorar do Instagram: busca no topo (nome ou link, em `?q=`) e um
+mosaico de capas em 3 colunas, com destaques 2×2 que tocam mudos, carregando sozinho ao rolar. Link de uma figurinha
+nossa colado na busca abre a figurinha; outro link procura pelo vídeo de origem (`sourceUrl`). Tocar numa capa abre o
+modo **Assistir**: uma figurinha por tela, rolando na vertical, com o som ligado para a sessão depois do primeiro
+toque. Toque duplo salva no pacote; segurar a capa abre uma prévia. Cada figurinha tem o endereço `/feed/<id>`, que é o
+link compartilhado.
+
 O feed toca o corte inteiro, de até **8 segundos**. **Baixar para WhatsApp** entrega no máximo **5 segundos**, vídeo e áudio juntos, a partir do início do trecho. Figurinha com som feita de vídeo no WhatsApp guarda no máximo 5 segundos de áudio (O Globo, 27 nov 2026). Se o trecho já tem 5 segundos ou menos, um arquivo serve para os dois.
 
 ## Rodar

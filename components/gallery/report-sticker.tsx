@@ -1,14 +1,32 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { Spinner } from "@/components/icons/spinner"
 import { Button } from "@/components/ui/button"
 import { ResponsiveSheet, sheetToast } from "@/components/ui/responsive-sheet"
 import { REPORT_REASONS, type ReportReason } from "@/lib/report-reasons"
 
-/** Bandeirinha no canto da figurinha: abre os motivos e manda a denúncia. */
-export function ReportButton({ stickerId, title, poster }: { stickerId: string; title: string; poster: string }) {
+const cornerClass =
+  "absolute top-2 right-2 z-10 grid size-9 touch-manipulation place-items-center rounded-full bg-black/55 text-white/90 outline-none transition-colors hover:bg-black/70 focus-visible:ring-4 focus-visible:ring-[#25D366]"
+
+/**
+ * Bandeirinha no canto da figurinha: abre os motivos e manda a denúncia. `className` e `children` trocam o visual
+ * do botão (no modo Assistir ele fica no trilho de ações, com legenda).
+ */
+export function ReportButton({
+  stickerId,
+  title,
+  poster,
+  className = cornerClass,
+  children,
+}: {
+  stickerId: string
+  title: string
+  poster: string
+  className?: string
+  children?: ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [sending, setSending] = useState(false)
@@ -52,12 +70,9 @@ export function ReportButton({ stickerId, title, poster }: { stickerId: string; 
           type="button"
           aria-label={`Denunciar ${title}`}
           title="Denunciar"
-          className="absolute top-2 right-2 z-10 grid size-9 touch-manipulation place-items-center rounded-full bg-black/55 text-white/90 outline-none transition-colors hover:bg-black/70 focus-visible:ring-4 focus-visible:ring-[#25D366]"
+          className={className}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 22V4" />
-            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1" />
-          </svg>
+          {children ?? <FlagIcon className="size-4" />}
         </button>
       }
     >
@@ -88,5 +103,14 @@ export function ReportButton({ stickerId, title, poster }: { stickerId: string; 
         A figurinha sai do ar enquanto a gente revisa quando o motivo é grave ou quando várias pessoas denunciam.
       </p>
     </ResponsiveSheet>
+  )
+}
+
+export function FlagIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 22V4" />
+      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1" />
+    </svg>
   )
 }

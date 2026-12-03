@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { toast } from "sonner"
 import { Logo } from "@/components/brand/logo"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
@@ -15,7 +14,7 @@ import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { formatClock } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
-import { galleryStickerUrl } from "@/lib/whatsapp-share"
+import { shareSticker } from "@/lib/share-sticker"
 import type { Sticker } from "@/lib/types"
 
 /**
@@ -132,23 +131,7 @@ export function StickerCard({
     }
   }
 
-  async function shareLink() {
-    const url = galleryStickerUrl(sticker.id)
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, text: "Olha essa figurinha com áudio", url })
-        return
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success("Link copiado.")
-    } catch {
-      toast.error("Não deu para copiar o link.")
-    }
-  }
+  const shareLink = () => shareSticker(sticker.id, title)
 
   return (
     <article
@@ -243,8 +226,23 @@ export function StickerCard({
   )
 }
 
-/** Sem o bot (não configurado ou fora do ar), o ícone abre as outras formas de mandar (criar no WhatsApp, vídeo, arquivo). */
-function SendDialog({ sticker, title, poster }: { sticker: Sticker; title: string; poster: string }) {
+/**
+ * Sem o bot (não configurado ou fora do ar), o ícone abre as outras formas de mandar (criar no WhatsApp, vídeo, arquivo).
+ * `className` e `children` trocam o visual do botão (no modo Assistir ele é redondo e tem legenda).
+ */
+export function SendDialog({
+  sticker,
+  title,
+  poster,
+  className = actionClass,
+  children,
+}: {
+  sticker: Sticker
+  title: string
+  poster: string
+  className?: string
+  children?: ReactNode
+}) {
   const [open, setOpen] = useState(false)
   return (
     <ResponsiveSheet
@@ -262,9 +260,9 @@ function SendDialog({ sticker, title, poster }: { sticker: Sticker; title: strin
           data-testid="send-sticker"
           aria-label={`Mandar ${title} no WhatsApp`}
           title="Mandar no WhatsApp"
-          className={`group/send ${actionClass}`}
+          className={`group/send ${className}`}
         >
-          <WhatsappIcon className={sendIconClass} />
+          {children ?? <WhatsappIcon className={sendIconClass} />}
         </button>
       }
     >
@@ -287,7 +285,7 @@ function SendDialog({ sticker, title, poster }: { sticker: Sticker; title: strin
  * Prévia automática só onde aguenta: vários vídeos tocando juntos travam celular fraco e gastam dados.
  * Sem a prévia, a capa fica parada e o vídeo toca ao tocar no card.
  */
-function canAutoplayPreviews() {
+export function canAutoplayPreviews() {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false
   const nav = navigator as Navigator & {
     deviceMemory?: number

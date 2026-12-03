@@ -1,0 +1,48 @@
+import type { Metadata } from "next"
+import { Suspense } from "react"
+import { notFound } from "next/navigation"
+import { FeedWatchPage } from "@/components/feed/feed-watch-page"
+import { getPublicSticker, listStickers } from "@/lib/stickers"
+
+// Rota dinâmica: o cabeçalho lê o caminho, então ela renderiza na hora do pedido (como /pacotes/[id]).
+export const instant = false
+
+/** Ids de figurinha: UUID hoje; aceita o formato antigo sem deixar passar lixo. */
+const STICKER_ID = /^[A-Za-z0-9-]{8,64}$/
+
+export async function generateMetadata({ params }: PageProps<"/feed/[id]">): Promise<Metadata> {
+  const { id } = await params
+  const sticker = STICKER_ID.test(id) ? await getPublicSticker(id) : null
+  if (!sticker) return { title: "Figurinha não encontrada · Figurinhas com áudio", robots: { index: false } }
+  const title = sticker.title || "Figurinha com áudio"
+  const description = "Figurinha com som para ouvir, receber no WhatsApp ou salvar num pacote."
+  return {
+    title: `${title} · Figurinhas com áudio`,
+    description,
+    alternates: { canonical: `/feed/${sticker.id}` },
+    // A capa quadrada aparece na prévia do link no WhatsApp.
+    openGraph: { title, description, images: [{ url: sticker.thumbnailUrl, width: 512, height: 512, alt: title }] },
+    twitter: { card: "summary", title, description, images: [sticker.thumbnailUrl] },
+  }
+}
+
+/**
+ * Endereço próprio de cada figurinha: abre o modo Assistir nela e segue para o resto do feed. É o link que o
+ * "Enviar link" compartilha.
+ */
+export default function FeedStickerPage({ params }: PageProps<"/feed/[id]">) {
+  return (
+    <Suspense fallback={<div className="fixed inset-0 z-[70] bg-black" aria-busy="true" />}>
+      <StickerWatch params={params} />
+    </Suspense>
+  )
+}
+
+async function StickerWatch({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  if (!STICKER_ID.test(id)) notFound()
+  const [sticker, page] = await Promise.all([getPublicSticker(id), listStickers()])
+  if (!sticker) notFound()
+  const rest = page.stickers.filter((item) => item.id !== sticker.id)
+  return <FeedWatchPage stickers={[sticker, ...rest]} nextCursor={page.nextCursor} />
+}

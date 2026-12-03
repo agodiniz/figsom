@@ -391,3 +391,19 @@ test("write routes refuse other sites and non-JSON bodies", async () => {
   const json = new Request(url, { method: "POST", headers: { "content-type": "application/json" }, body: '{"name":"x"}' })
   assert.deepEqual(await readJson(json), { name: "x" })
 })
+
+test("busca do feed separa nome, link de figurinha nossa e link de origem", async () => {
+  const { parseSearch, searchFilters, normalizeLink } = await import("../lib/search-link")
+  const id = "8f0e1c2a-1111-2222-3333-444455556666"
+  assert.deepEqual(parseSearch("gato bravo", "figsom.app"), { kind: "name", text: "gato bravo" })
+  assert.deepEqual(parseSearch(`https://figsom.app/feed/${id}`, "figsom.app"), { kind: "sticker", id })
+  assert.deepEqual(parseSearch(`https://www.figsom.app/feed#figurinha-${id}`, "figsom.app"), { kind: "sticker", id })
+  // /feed/<id> de outro site não abre figurinha nossa: vira busca pelo vídeo de origem.
+  assert.equal(parseSearch(`https://outro.site/feed/${id}`, "figsom.app").kind, "source")
+  assert.deepEqual(parseSearch("https://www.tiktok.com/@x/video/123?is_from=abc"), {
+    kind: "source",
+    link: "tiktok.com/@x/video/123",
+  })
+  assert.equal(normalizeLink("HTTPS://m.Example.com/a/b/#x"), "example.com/a/b")
+  assert.deepEqual(searchFilters("Bom  Dia"), { search: "bom dia", sourceLink: null, stickerId: null })
+})

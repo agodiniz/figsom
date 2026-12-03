@@ -3,7 +3,7 @@ import Link from "next/link"
 import { GroupChat, GroupChatWithStickers } from "@/components/home/group-chat"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
-import { ClapIcon } from "@/components/icons/clap"
+import { CompassIcon } from "@/components/icons/custom"
 import { Button } from "@/components/ui/button"
 import { freeStickersLabel } from "@/lib/free-quota"
 
@@ -33,7 +33,7 @@ export function Hero() {
           <Button asChild variant="outline" className="h-12 w-full px-6 text-base sm:w-auto">
             <Link href="/feed">
               Ver o feed
-              <AnimatedIcon icon={ClapIcon} />
+              <AnimatedIcon icon={CompassIcon} />
             </Link>
           </Button>
         </div>

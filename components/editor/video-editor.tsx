@@ -6,7 +6,7 @@ import Link from "next/link"
 import { WhatsappConfirmHint } from "@/components/account/whatsapp-confirm-hint"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ClapIcon } from "@/components/icons/clap"
-import { CircleAlertIcon } from "@/components/icons/custom"
+import { CircleAlertIcon, CompassIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { Spinner } from "@/components/icons/spinner"
 import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
@@ -739,7 +739,7 @@ function PublishStatus({
           </Link>
         ) : null}
         {isPrivate ? null : (
-          <Link href={`/feed#figurinha-${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
+          <Link href={`/feed/${state.id}`} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
             Ver
           </Link>
         )}
@@ -852,7 +852,7 @@ function PublishChip({ state, isPrivate }: { state: PublishState; isPrivate: boo
     >
       {done ? (
         <>
-          <AnimatedIcon icon={ClapIcon} size={16} autoplay />
+          <AnimatedIcon icon={CompassIcon} size={16} autoplay />
           {isPrivate ? "Privada" : "No feed"}
         </>
       ) : (

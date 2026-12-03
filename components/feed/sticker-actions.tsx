@@ -1,0 +1,123 @@
+"use client"
+
+import type { ReactNode } from "react"
+import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
+import { SendDialog } from "@/components/gallery/sticker-card"
+import { FlagIcon, ReportButton } from "@/components/gallery/report-sticker"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
+import { SendIcon } from "@/components/icons/send"
+import { SaveToPack } from "@/components/packs/save-to-pack"
+import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
+import { shareSticker } from "@/lib/share-sticker"
+import { soundStickerChatHref } from "@/lib/whatsapp-bot"
+import type { Sticker } from "@/lib/types"
+
+type Layout = "rail" | "row"
+
+/**
+ * Ações da figurinha no modo Assistir ("rail": coluna à direita, sobre o vídeo escuro) e na prévia do toque longo
+ * ("row": linha num cartão claro). WhatsApp é a principal: maior e verde. `saveOpen` deixa o toque duplo abrir o
+ * "Salvar no pacote".
+ */
+export function StickerActions({
+  sticker,
+  poster,
+  layout,
+  saveOpen,
+  onSaveOpenChange,
+}: {
+  sticker: Sticker
+  poster: string
+  layout: Layout
+  saveOpen?: boolean
+  onSaveOpenChange?: (open: boolean) => void
+}) {
+  const title = sticker.title || "Figurinha"
+  const botDown = useBotDown()
+  const botNumber = useBotNumber()
+  const botHref = botDown ? null : soundStickerChatHref(sticker.id, botNumber)
+  const rail = layout === "rail"
+  const item = rail ? railItem : rowItem
+  const bubble = rail ? railBubble : rowBubble
+  const whatsappBubble = `${bubble} ${rail ? "size-14" : ""} !bg-[#25D366] !text-[#103928] shadow-lg shadow-black/20`
+
+  const whatsappContent = (
+    <>
+      <span className={whatsappBubble}>
+        <WhatsappIcon className="size-7 text-[#103928] transition-transform duration-200 group-hover/send:scale-110 group-active/send:scale-95" />
+      </span>
+      <Caption>WhatsApp</Caption>
+    </>
+  )
+
+  return (
+    <div className={rail ? "flex flex-col items-center gap-4" : "grid grid-cols-4 gap-1"} data-testid="sticker-actions">
+      {botHref ? (
+        <a
+          href={botHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="send-sticker"
+          aria-label={`Receber ${title} com som no WhatsApp`}
+          className={`group/send ${item}`}
+        >
+          {whatsappContent}
+        </a>
+      ) : (
+        <SendDialog sticker={sticker} title={title} poster={poster} className={item}>
+          {whatsappContent}
+        </SendDialog>
+      )}
+
+      <SaveToPack
+        stickerId={sticker.id}
+        title={title}
+        open={saveOpen}
+        onOpenChange={onSaveOpenChange}
+        trigger={
+          <button type="button" aria-label={`Salvar ${title} num pacote`} className={item}>
+            <span className={bubble}>
+              <AnimatedIcon icon={BookmarkPlusIcon} size={rail ? 24 : 20} />
+            </span>
+            <Caption>Salvar</Caption>
+          </button>
+        }
+      />
+
+      <button
+        type="button"
+        onClick={() => void shareSticker(sticker.id, title)}
+        aria-label={`Compartilhar o link de ${title}`}
+        className={item}
+      >
+        <span className={bubble}>
+          <AnimatedIcon icon={SendIcon} size={rail ? 24 : 20} />
+        </span>
+        <Caption>Enviar link</Caption>
+      </button>
+
+      <ReportButton stickerId={sticker.id} title={title} poster={poster} className={item}>
+        <span className={bubble}>
+          <FlagIcon className={rail ? "size-5" : "size-[18px]"} />
+        </span>
+        <Caption>Denunciar</Caption>
+      </ReportButton>
+    </div>
+  )
+}
+
+function Caption({ children }: { children: ReactNode }) {
+  return <span className="text-[11px] leading-none font-semibold whitespace-nowrap">{children}</span>
+}
+
+const focusRing = "outline-none focus-visible:[&>span:first-child]:ring-4 focus-visible:[&>span:first-child]:ring-[#25D366]"
+
+const railItem = `flex touch-manipulation flex-col items-center gap-1.5 text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.6)] ${focusRing}`
+
+const railBubble =
+  "grid size-12 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/15 backdrop-blur-md transition-transform active:scale-90"
+
+const rowItem = `flex touch-manipulation flex-col items-center gap-1.5 rounded-2xl py-2 text-[#111B21]/80 transition-colors hover:bg-[#111B21]/5 ${focusRing}`
+
+const rowBubble = "grid size-11 place-items-center rounded-full bg-[#111B21]/6 transition-transform active:scale-90"

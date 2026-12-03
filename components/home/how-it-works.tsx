@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { AnimatedIcon, type IconComponent } from "@/components/icons/animated-icon"
-import { ClapIcon } from "@/components/icons/clap"
+import { CompassIcon } from "@/components/icons/custom"
 import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { ScissorsIcon } from "@/components/icons/custom"
 import { Link2Icon } from "@/components/icons/link-2"
@@ -40,7 +40,7 @@ const STEPS: Step[] = [
     text: `Nosso número te manda a figurinha pronta para salvar. São ${freeStickersLabel()} por dia; depois, 1 crédito cada.`,
     href: "/feed",
     cta: "Ver exemplos",
-    ctaIcon: ClapIcon,
+    ctaIcon: CompassIcon,
   },
 ]
 

@@ -33,28 +33,55 @@ test("categoria é obrigatória, vai na publicação e o editor volta vazio", as
   await expect(page.getByRole("button", { name: "Fazer outra" })).toHaveCount(0)
 })
 
-test("busca pelo nome e categoria ficam na URL", async ({ page }) => {
+test("busca pelo nome ou pelo link fica na URL", async ({ page }) => {
   await page.goto("/feed")
   await page.getByRole("button", { name: "Só o essencial" }).click()
   const search = page.getByTestId("gallery-search")
   const message = page.getByRole("heading", { name: /feed|Nenhuma figurinha/i, level: 3 })
   await expect(search.or(message).first()).toBeVisible()
-  test.skip((await search.count()) === 0, "feed vazio ou sem banco: os filtros não aparecem")
+  test.skip((await search.count()) === 0, "feed vazio ou sem banco: a busca não aparece")
 
   await search.fill("nada-com-esse-nome-zzz")
   await page.waitForURL(/q=nada-com-esse-nome-zzz/)
   await expect(page.getByText(/Nenhuma figurinha com “nada-com-esse-nome-zzz” no nome/)).toBeVisible()
 
-  const memes = page.getByTestId("gallery-categories").getByRole("button", { name: "Memes" })
-  await memes.click()
-  await page.waitForURL(/categoria=memes/)
-  await expect(memes).toHaveAttribute("aria-pressed", "true")
-  expect(page.url()).toContain("q=nada-com-esse-nome-zzz")
+  await page.getByTestId("gallery-search").fill("https://www.tiktok.com/@ninguem/video/1?x=1")
+  await page.waitForURL(/q=https/)
+  await expect(page.getByText("Nenhuma figurinha feita com esse link.")).toBeVisible()
 
   await page.getByRole("button", { name: "Limpar busca" }).click()
-  await page.waitForURL((url) => !url.searchParams.has("q"))
-  await page.getByTestId("gallery-categories").getByRole("button", { name: "Todas" }).click()
   await page.waitForURL((url) => url.search === "")
+})
+
+test("tocar numa capa abre o modo Assistir com endereço próprio; Esc volta para a grade", async ({ page }) => {
+  await page.goto("/feed")
+  await page.getByRole("button", { name: "Só o essencial" }).click()
+  const tile = page.getByTestId("feed-tile").first()
+  const message = page.getByRole("heading", { name: /feed|Nenhuma figurinha/i, level: 3 })
+  await expect(tile.or(message).first()).toBeVisible()
+  test.skip((await tile.count()) === 0, "feed vazio ou sem banco")
+
+  await tile.click()
+  const watch = page.getByTestId("feed-watch")
+  await expect(watch).toBeVisible()
+  await page.waitForURL(/\/feed\/[^/?#]+$/)
+  const first = new URL(page.url()).pathname
+  await expect(watch.getByTestId("sticker-actions").first()).toBeVisible()
+
+  await page.keyboard.press("ArrowDown")
+  if ((await page.getByTestId("feed-tile").count()) > 1) {
+    await expect.poll(() => new URL(page.url()).pathname).not.toBe(first)
+  }
+
+  await page.keyboard.press("Escape")
+  await expect(watch).toHaveCount(0)
+  await page.waitForURL((url) => url.pathname === "/feed")
+
+  // O endereço próprio abre direto no modo Assistir.
+  await page.goto(first)
+  await expect(page.getByTestId("feed-watch")).toBeVisible()
+  await page.getByRole("button", { name: "Fechar e voltar para a grade" }).click()
+  await page.waitForURL((url) => url.pathname === "/feed")
 })
 
 test("link de vídeo abre no mesmo editor de corte e enquadramento", async ({ page }) => {

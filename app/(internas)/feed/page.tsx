@@ -10,12 +10,11 @@ export const metadata: Metadata = {
 
 export default function FeedPage({ searchParams }: { searchParams: GallerySearchParams }) {
   return (
-    <section className="py-6" aria-labelledby="feed">
-      <h1 id="feed" className="text-3xl font-bold tracking-tight sm:text-4xl">
+    <section className="pt-2 pb-6" aria-labelledby="feed">
+      <h1 id="feed" className="sr-only">
         Feed
       </h1>
-      <p className="mt-2 mb-4 text-[#111B21]/70">Toque para ouvir. Receba no WhatsApp ou salve num pacote.</p>
-      <Suspense fallback={<GallerySkeleton />}>
+      <Suspense fallback={<GallerySkeleton dense />}>
         <GallerySection searchParams={searchParams} />
       </Suspense>
     </section>

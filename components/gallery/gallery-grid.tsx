@@ -1,13 +1,13 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
 import { StickerCard } from "@/components/gallery/sticker-card"
+import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { authClient } from "@/lib/auth-client"
-import type { GalleryResult, Sticker } from "@/lib/types"
+import type { Sticker } from "@/lib/types"
 
 /**
- * Grid da galeria: a primeira página vem do servidor; o botão "Carregar mais" busca a próxima em
- * /api/stickers com o mesmo filtro.
+ * Grid de cards da home: a primeira página vem do servidor; o botão "Carregar mais" busca a próxima em
+ * /api/stickers. O /feed usa a grade densa com o modo Assistir (components/feed).
  */
 export function GalleryGrid({
   stickers: initial,
@@ -25,37 +25,12 @@ export function GalleryGrid({
 }) {
   const { data: session, isPending } = authClient.useSession()
   const canLoadMore = !loadMoreForGuestsOnly || (!isPending && !session)
-  const [stickers, setStickers] = useState(initial)
-  const [cursor, setCursor] = useState(initialCursor)
-  const [loading, setLoading] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const busy = useRef(false)
-
-  const loadMore = useCallback(async () => {
-    if (!cursor || busy.current) return
-    busy.current = true
-    setLoading(true)
-    setFailed(false)
-    try {
-      const params = new URLSearchParams({ cursor })
-      if (search) params.set("q", search)
-      if (category) params.set("categoria", category)
-      const response = await fetch(`/api/stickers?${params.toString()}`)
-      if (!response.ok) throw new Error(String(response.status))
-      const page = (await response.json()) as GalleryResult
-      if (page.error) throw new Error(page.error)
-      setStickers((current) => {
-        const seen = new Set(current.map((sticker) => sticker.id))
-        return [...current, ...page.stickers.filter((sticker) => !seen.has(sticker.id))]
-      })
-      setCursor(page.nextCursor)
-    } catch {
-      setFailed(true)
-    } finally {
-      busy.current = false
-      setLoading(false)
-    }
-  }, [cursor, search, category])
+  const { stickers, cursor, loading, failed, loadMore } = useStickerPages({
+    stickers: initial,
+    nextCursor: initialCursor,
+    search,
+    category,
+  })
 
   return (
     <>
