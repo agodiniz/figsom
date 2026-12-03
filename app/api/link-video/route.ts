@@ -5,12 +5,12 @@ import { MAX_UPLOAD_BYTES } from "@/lib/constants"
 import { findLinkVideos, LINK_USER_AGENT, LinkVideoError, type LinkCandidate } from "@/lib/link-video"
 import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage } from "@/lib/sanitize"
-import { parseVideoLink, VIDEO_PLATFORM_NAME } from "@/lib/whatsapp-bot"
+import { parseVideoLink, pausedPlatformMessage, SITE_PAUSED_PLATFORMS, VIDEO_PLATFORM_NAME } from "@/lib/whatsapp-bot"
 
 export const maxDuration = 60
 
 /**
- * Busca o vídeo de um link de TikTok, Instagram ou YouTube e repassa ao navegador, que corta e
+ * Busca o vídeo de um link de TikTok ou Instagram e repassa ao navegador, que corta e
  * enquadra como num upload. Nada é gravado: o arquivo passa direto em stream.
  */
 export async function POST(request: Request) {
@@ -26,7 +26,10 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { url?: unknown } | null
   const link = typeof body?.url === "string" && body.url.length <= 2048 ? parseVideoLink(body.url) : null
   if (!link) {
-    return NextResponse.json({ error: "Cole um link de vídeo do TikTok, Instagram ou YouTube." }, { status: 400 })
+    return NextResponse.json({ error: "Cole um link de vídeo do TikTok ou do Instagram." }, { status: 400 })
+  }
+  if (SITE_PAUSED_PLATFORMS.includes(link.platform)) {
+    return NextResponse.json({ error: pausedPlatformMessage(link.platform) }, { status: 422 })
   }
 
   let tooBig = false
@@ -61,9 +64,7 @@ export async function POST(request: Request) {
   const hint =
     link.platform === "instagram"
       ? "Confira se o post é público (conta privada não dá)."
-      : link.platform === "youtube"
-        ? "Tenta de novo daqui a pouco ou envie o vídeo do celular."
-        : "Confira se o link está certo e o vídeo é público."
+      : "Confira se o link está certo e o vídeo é público."
   return NextResponse.json(
     { error: `Não consegui pegar esse vídeo do ${VIDEO_PLATFORM_NAME[link.platform]}. ${hint}` },
     { status: 422 },

@@ -11,7 +11,7 @@ export default function CriarPage() {
     <div className="py-6">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Criar figurinha</h1>
       <p className="mt-2 max-w-xl text-[#111B21]/75">
-        Cole o link de um vídeo do TikTok, Instagram ou YouTube, escolha o trecho e receba a figurinha com som no WhatsApp.
+        Cole o link de um vídeo do TikTok ou do Instagram, escolha o trecho e receba a figurinha com som no WhatsApp.
       </p>
       <VideoEditor />
     </div>

@@ -21,7 +21,7 @@ export function Hero() {
           <span className="text-[#008069]">figurinha com áudio</span>
         </h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-[#111B21]/75">
-          Cole o link de um TikTok, Reels ou YouTube, ou envie um vídeo do celular. Escolha o trecho e a figurinha chega com o som original no seu WhatsApp.
+          Cole o link de um TikTok ou Reels, ou envie um vídeo do celular. Escolha o trecho e a figurinha chega com o som original no seu WhatsApp.
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button asChild className="h-12 w-full px-6 text-base sm:w-auto">

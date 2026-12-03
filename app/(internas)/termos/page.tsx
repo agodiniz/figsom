@@ -22,7 +22,7 @@ export default function TermosPage() {
     >
       <LegalSection title="1. O serviço">
         <p>
-          Você envia um vídeo do celular ou cola um link do TikTok, Instagram ou YouTube, escolhe o trecho e
+          Você envia um vídeo do celular ou cola um link do TikTok ou do Instagram, escolhe o trecho e
           recebe a figurinha quadrada com som pelo nosso número no WhatsApp. Também dá para mandar o link direto
           para o nosso número. As figurinhas publicadas aparecem no feed, que mostra figurinhas misturadas para
           você ouvir, receber no WhatsApp ou salvar em pacotes.

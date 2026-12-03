@@ -45,6 +45,22 @@ export const VIDEO_PLATFORM_NAME: Record<VideoPlatform, string> = {
   youtube: "YouTube",
 }
 
+/**
+ * Plataformas que o site não busca por enquanto. O YouTube pede login ao IP da Vercel ("Sign in to confirm
+ * you're not a bot"), no youtubei.js e no yt-dlp. O bot, em outro servidor, continua aceitando esses links.
+ * Para religar, tire a plataforma daqui.
+ */
+export const SITE_PAUSED_PLATFORMS: readonly VideoPlatform[] = ["youtube"]
+
+/** Plataformas que o site busca, na ordem de exibição. */
+export const SITE_LINK_PLATFORMS = (Object.keys(VIDEO_PLATFORM_NAME) as VideoPlatform[]).filter(
+  (platform) => !SITE_PAUSED_PLATFORMS.includes(platform),
+)
+
+export function pausedPlatformMessage(platform: VideoPlatform) {
+  return `Por enquanto não dá para buscar vídeos do ${VIDEO_PLATFORM_NAME[platform]} pelo site. Use um link do TikTok ou do Instagram, ou envie um vídeo do celular.`
+}
+
 /** Os mesmos padrões de bot/src/link-download.ts: o que o site aceita, o bot sabe baixar. */
 const VIDEO_LINK_PATTERNS: [VideoPlatform, RegExp][] = [
   ["tiktok", /^https?:\/\/(?:[a-z0-9-]+\.)?tiktok\.com\/\S+$/i],

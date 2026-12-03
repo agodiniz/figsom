@@ -21,7 +21,7 @@ const STEPS: Step[] = [
   {
     icon: Link2Icon,
     title: ["Escolha o vídeo", "ou cole um link"],
-    text: "Vale vídeo do celular ou link do TikTok, Instagram e YouTube. O original não fica salvo. Também dá para mandar o link direto para o nosso número.",
+    text: "Vale vídeo do celular ou link do TikTok e do Instagram. O original não fica salvo. Também dá para mandar o link direto para o nosso número.",
     href: "/criar",
     cta: "Começar agora",
     ctaIcon: ChevronRightIcon,

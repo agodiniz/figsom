@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     default: BRAND_NAME,
     template: "%s",
   },
-  description: "Vídeo do celular ou link do TikTok, Instagram e YouTube vira figurinha com som, entregue no seu WhatsApp.",
+  description: "Vídeo do celular ou link do TikTok e do Instagram vira figurinha com som, entregue no seu WhatsApp.",
   applicationName: BRAND_NAME,
   appleWebApp: { capable: true, title: "Figurinhas", statusBarStyle: "default", startupImage: STARTUP_IMAGES },
   openGraph: { siteName: BRAND_NAME, locale: "pt_BR", type: "website" },

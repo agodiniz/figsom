@@ -76,11 +76,16 @@ test("link de vídeo abre no mesmo editor de corte e enquadramento", async ({ pa
     await expect(page.getByText("Esse não parece um link de vídeo")).toBeVisible({ timeout: 1_000 })
   }).toPass()
 
+  // YouTube está pausado no site: avisa e não busca.
   await page.getByTestId("link-input").fill("youtube.com/shorts/dQw4w9WgXcQ")
-  await expect(page.getByText("Link do YouTube ✓")).toBeVisible()
+  await expect(page.getByText("Por enquanto não dá para buscar vídeos do YouTube")).toBeVisible()
+  await expect(page.getByTestId("link-submit")).toHaveCount(0)
+
+  await page.getByTestId("link-input").fill("instagram.com/reel/C1a2b3/")
+  await expect(page.getByText("Link do Instagram ✓")).toBeVisible()
   await page.getByTestId("link-submit").click()
   await expect(page.getByTestId("crop-stage")).toBeVisible()
-  expect(asked).toBe("https://youtube.com/shorts/dQw4w9WgXcQ")
+  expect(asked).toBe("https://instagram.com/reel/C1a2b3/")
   await expect(page.getByTestId("category-picker")).toBeVisible()
 })
 

@@ -5,12 +5,18 @@ import { ClipboardPasteIcon } from "@/components/icons/custom"
 import { Spinner } from "@/components/icons/spinner"
 import { ArrowRightIcon } from "@/components/icons/arrow-right"
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
-import { parseVideoLink, VIDEO_PLATFORM_NAME } from "@/lib/whatsapp-bot"
+import {
+  parseVideoLink,
+  pausedPlatformMessage,
+  SITE_LINK_PLATFORMS,
+  SITE_PAUSED_PLATFORMS,
+  VIDEO_PLATFORM_NAME,
+} from "@/lib/whatsapp-bot"
 
-const PLATFORMS = ["TikTok", "Instagram", "YouTube"] as const
+const NOT_A_LINK = "Esse não parece um link de vídeo do TikTok ou do Instagram."
 
 /**
- * Entrada principal do editor: link de TikTok, Instagram ou YouTube. O servidor busca o vídeo
+ * Entrada principal do editor: link de TikTok ou Instagram (o YouTube está pausado, ver SITE_PAUSED_PLATFORMS). O servidor busca o vídeo
  * (/api/link-video) e o editor recebe o arquivo como se fosse um upload.
  *
  * Colar é o gesto que mais trava. Por isso: colar um link válido já começa a busca, Ctrl+V em
@@ -25,12 +31,17 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
   const [error, setError] = useState<string | null>(null)
   const [keyboardHint, setKeyboardHint] = useState(false)
   const parsed = parseVideoLink(link)
+  const paused = parsed !== null && SITE_PAUSED_PLATFORMS.includes(parsed.platform)
   const disabled = busy || loading !== null
 
   async function load(raw: string) {
     const target = parseVideoLink(raw)
     if (!target) {
-      setError("Esse não parece um link de vídeo do TikTok, Instagram ou YouTube.")
+      setError(NOT_A_LINK)
+      return
+    }
+    if (SITE_PAUSED_PLATFORMS.includes(target.platform)) {
+      setError(pausedPlatformMessage(target.platform))
       return
     }
     const name = VIDEO_PLATFORM_NAME[target.platform]
@@ -71,7 +82,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
     if (!value) return false
     setLink(value)
     if (!parseVideoLink(value)) {
-      setError("Esse não parece um link de vídeo do TikTok, Instagram ou YouTube.")
+      setError(NOT_A_LINK)
       return true
     }
     void load(value)
@@ -170,7 +181,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
           onBlur={() => setKeyboardHint(false)}
           className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#111B21]/45 disabled:opacity-60"
         />
-        {parsed && !loading ? (
+        {parsed && !paused && !loading ? (
           <button
             type="submit"
             data-testid="link-submit"
@@ -219,14 +230,18 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
         <p className="text-sm font-medium text-[#103928]" aria-live="polite">
           Toque no link copiado que aparece no teclado, ou segure no campo e escolha <strong>Colar</strong>.
         </p>
+      ) : paused ? (
+        <p role="alert" className="text-sm font-medium text-[#9b1c1c]">
+          {pausedPlatformMessage(parsed.platform)}
+        </p>
       ) : parsed ? (
         <p className="text-sm font-medium text-[#008069]">Link do {VIDEO_PLATFORM_NAME[parsed.platform]} ✓</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2 text-xs text-[#111B21]/60">
           Funciona com
-          {PLATFORMS.map((name) => (
-            <span key={name} className="rounded-full bg-[#F0EBE3] px-2.5 py-1 font-semibold text-[#111B21]/80">
-              {name}
+          {SITE_LINK_PLATFORMS.map((platform) => (
+            <span key={platform} className="rounded-full bg-[#F0EBE3] px-2.5 py-1 font-semibold text-[#111B21]/80">
+              {VIDEO_PLATFORM_NAME[platform]}
             </span>
           ))}
         </div>

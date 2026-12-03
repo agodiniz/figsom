@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: BRAND_NAME,
     short_name: "Figurinhas",
-    description: "Vídeo do celular ou link do TikTok, Instagram e YouTube vira figurinha com som, entregue no seu WhatsApp.",
+    description: "Vídeo do celular ou link do TikTok e do Instagram vira figurinha com som, entregue no seu WhatsApp.",
     lang: "pt-BR",
     start_url: "/",
     scope: "/",
