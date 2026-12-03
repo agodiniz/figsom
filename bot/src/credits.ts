@@ -37,18 +37,25 @@ export function dayKey(now: Date, timeZone = 'America/Sao_Paulo'): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
+/** Cota grátis do dia por pessoa. A compartilhada entre os números fica em shared-limits.ts. */
+export interface Quota {
+  readonly limit: number;
+  left(key: string): Promise<number>;
+  use(key: string): Promise<void>;
+}
+
 /** Figurinhas grátis por chat por dia, em memória. */
-export class DailyQuota {
+export class DailyQuota implements Quota {
   private day = '';
   private readonly used = new Map<string, number>();
   constructor(private readonly perDay: number) {}
 
-  left(key: string, now = new Date()): number {
+  async left(key: string, now = new Date()): Promise<number> {
     this.roll(now);
     return Math.max(0, this.perDay - (this.used.get(key) ?? 0));
   }
 
-  use(key: string, now = new Date()): void {
+  async use(key: string, now = new Date()): Promise<void> {
     this.roll(now);
     this.used.set(key, (this.used.get(key) ?? 0) + 1);
   }
@@ -197,7 +204,7 @@ export function needsWatermark(payer: Payer): boolean {
 
 export class Billing {
   constructor(
-    private readonly quota: DailyQuota,
+    private readonly quota: Quota,
     private readonly wallet: Wallet,
     private readonly onError: (message: string) => void = () => undefined,
   ) {}
@@ -205,13 +212,13 @@ export class Billing {
   /** Quantas figurinhas com som este chat ainda pode receber agora (cota + saldo). */
   async available(chat: string, phone: string | undefined): Promise<{ total: number; hasAccount: boolean }> {
     const account = await this.account(phone);
-    const free = this.freeLeft(chat, account);
+    const free = await this.freeLeft(chat, account);
     return { total: free + Math.max(0, account?.balance ?? 0), hasAccount: !!account };
   }
 
   async payer(chat: string, phone: string | undefined): Promise<Payer> {
     const account = await this.account(phone);
-    const left = this.freeLeft(chat, account);
+    const left = await this.freeLeft(chat, account);
     if (left > 0) return account ? { kind: 'free', left, account } : { kind: 'free', left };
     if (account && account.balance > 0) return { kind: 'credit', account };
     return { kind: 'none', hasAccount: !!account };
@@ -220,7 +227,7 @@ export class Billing {
   /** Cobra a figurinha já entregue com som. Devolve o que sobrou, para avisar a pessoa. */
   async charge(chat: string, payer: Payer, detail?: ChargeDetail): Promise<{ freeLeft?: number; balance?: number }> {
     if (payer.kind === 'free') {
-      this.quota.use(chat);
+      await this.quota.use(chat);
       if (payer.account) {
         payer.account.freeToday++;
         try {
@@ -229,7 +236,7 @@ export class Billing {
           this.onError(`Não consegui registrar a grátis: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
-      return { freeLeft: this.freeLeft(chat, payer.account) };
+      return { freeLeft: await this.freeLeft(chat, payer.account) };
     }
     if (payer.kind === 'credit') {
       try {
@@ -246,8 +253,8 @@ export class Billing {
   }
 
   /** Grátis que sobram hoje: a cota do chat, limitada pelo que a conta já usou (de outro chat ou antes de reiniciar). */
-  private freeLeft(chat: string, account: Account | undefined): number {
-    const left = this.quota.left(chat);
+  private async freeLeft(chat: string, account: Account | undefined): Promise<number> {
+    const left = await this.quota.left(chat);
     return account ? Math.min(left, Math.max(0, this.quota.limit - account.freeToday)) : left;
   }
 

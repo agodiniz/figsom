@@ -29,10 +29,12 @@ import {
   parsePhoneCode, parseStickerCode, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
   SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
 } from './request.ts';
-import { Billing, createWallet, DailyQuota, needsWatermark, phoneFromJid, type ChargeDetail } from './credits.ts';
+import { Billing, createWallet, needsWatermark, phoneFromJid, type ChargeDetail } from './credits.ts';
 import { botNumberFromId, createHeartbeat, parsePriority } from './heartbeat.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
+import { SendHealth } from './send-health.ts';
+import { createHitStore, personKey, SharedDailyQuota, SharedLimiter } from './shared-limits.ts';
 import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
 import { createTraceLog, newTraceId, type Origin } from './trace.ts';
 import { addStickerMetadata } from './webp.ts';
@@ -70,26 +72,55 @@ if (!DATABASE_URL) {
 const findSticker = createStickerLookup(DATABASE_URL);
 const findPack = createPackLookup(DATABASE_URL);
 const queue = new JobQueue(MAX_PENDING);
-const stickerLimiter = new SenderLimiter(MAX_PER_SENDER, 10 * 60_000);
-const packLimiter = new SenderLimiter(MAX_PACKS_PER_SENDER, 10 * 60_000);
+/** Limites por pessoa no banco, valendo para os dois números (principal e reserva). Ver shared-limits.ts. */
+const hits = createHitStore(DATABASE_URL);
+const shared = (bucket: string, max: number, windowMs: number) =>
+  new SharedLimiter(bucket, max, windowMs, hits, (message) => logError(message));
+const stickerLimiter = shared('sticker', MAX_PER_SENDER, 10 * 60_000);
+const packLimiter = shared('pack', MAX_PACKS_PER_SENDER, 10 * 60_000);
 /**
- * Tetos do dia por número e do bot inteiro por hora: muita figurinha saindo do mesmo número em pouco tempo
- * parece disparo em massa, e o WhatsApp bane o número do bot.
+ * Tetos do dia por pessoa e do bot inteiro por hora: muita figurinha saindo do mesmo número em pouco tempo
+ * parece disparo em massa, e o WhatsApp bane o número do bot. O teto por hora é de cada número, então fica em memória.
  */
 const DAY_MS = 24 * 60 * 60_000;
-const dailyStickerLimiter = new SenderLimiter(Number(process.env.MAX_STICKERS_PER_DAY || 60), DAY_MS);
-const dailyPackLimiter = new SenderLimiter(Number(process.env.MAX_PACKS_PER_DAY || 10), DAY_MS);
+const dailyStickerLimiter = shared('sticker-day', Number(process.env.MAX_STICKERS_PER_DAY || 60), DAY_MS);
+const dailyPackLimiter = shared('pack-day', Number(process.env.MAX_PACKS_PER_DAY || 10), DAY_MS);
 const botHourLimiter = new SenderLimiter(Number(process.env.MAX_SENDS_PER_HOUR || 400), 60 * 60_000);
 const ALL = 'bot';
 /** Aviso de limite: no máximo um por número a cada hora. */
 const limitNotice = new SenderLimiter(1, 60 * 60_000);
+/** proto.WebMessageInfo.Status.DELIVERY_ACK: chegou ao celular (dois tiques). Leitura e reprodução vêm depois. */
+const DELIVERY_ACK = 3;
+/** proto.WebMessageInfo.Status.ERROR: o servidor recusou a mensagem. */
+const MESSAGE_ERROR = 0;
+/** O Baileys põe este texto no erro quando o WhatsApp restringiu a conta do bot. */
+const ACCOUNT_RESTRICTED_TEXT = 'Your account has been restricted';
 const cache = new LruCache<ConvertedSticker>(40);
 const wallet = createWallet(DATABASE_URL);
-const billing = new Billing(new DailyQuota(FREE_PER_DAY), wallet, (message) => logError(message));
+const billing = new Billing(
+  new SharedDailyQuota(FREE_PER_DAY, hits, (message) => logError(message)),
+  wallet,
+  (message) => logError(message),
+);
 /** Confirmações de WhatsApp por chat a cada 10 minutos: o código tem 50 bits, mas não custa barrar chute. */
-const confirmLimiter = new SenderLimiter(5, 10 * 60_000);
-const heartbeat = createHeartbeat(DATABASE_URL, () => botNumberFromId(socket?.user?.id), BOT_PRIORITY, (message) =>
-  logError(message),
+const confirmLimiter = shared('confirm', 5, 10 * 60_000);
+/** Respostas que não chegam a quem pediu: número bloqueado ou restrito que continua conectado. Ver send-health.ts. */
+const health = new SendHealth({
+  onChange: (healthy, reason) => {
+    if (healthy) log(`Número saudável de novo (${reason}).`);
+    else
+      logError(
+        `O número parece bloqueado ou restrito: ${reason}. O site passou a usar o reserva; testo de novo em 30 minutos.`,
+      );
+    heartbeat.now();
+  },
+});
+const heartbeat = createHeartbeat(
+  DATABASE_URL,
+  () => botNumberFromId(socket?.user?.id),
+  BOT_PRIORITY,
+  () => health.healthy(),
+  (message) => logError(message),
 );
 const traceLog = createTraceLog(DATABASE_URL);
 
@@ -117,7 +148,13 @@ function isPrivateChat(jid: string | null | undefined): jid is string {
 }
 
 async function say(jid: string, text: string): Promise<void> {
-  await socket.sendMessage(jid, { text }).catch((error) => logError('Não consegui responder:', errorText(error)));
+  try {
+    const sent = await socket.sendMessage(jid, { text });
+    health.sent(sent?.key.id, jid);
+  } catch (error) {
+    health.failed(jid);
+    logError('Não consegui responder:', errorText(error));
+  }
 }
 
 function errorText(error: unknown): string {
@@ -177,7 +214,8 @@ async function sendSticker(
   let notice: string | undefined;
   if (sticker.audio) {
     try {
-      await sendSoundSticker(socket, jid, { sticker: sticker.sticker, audio: sticker.audio, durationMs: sticker.durationMs });
+      const id = await sendSoundSticker(socket, jid, { sticker: sticker.sticker, audio: sticker.audio, durationMs: sticker.durationMs });
+      health.sent(id, jid);
       withSound = true;
     } catch (error) {
       logError('Envio com som falhou:', errorText(error));
@@ -187,7 +225,13 @@ async function sendSticker(
     notice = SILENT_TEXT[sticker.silentReason ?? 'falhou'];
   }
   if (!withSound) {
-    await socket.sendMessage(jid, { sticker: sticker.sticker, isAnimated: true, width: 512, height: 512 });
+    try {
+      const sent = await socket.sendMessage(jid, { sticker: sticker.sticker, isAnimated: true, width: 512, height: 512 });
+      health.sent(sent?.key.id, jid);
+    } catch (error) {
+      health.failed(jid);
+      throw error;
+    }
   }
   await traceLog
     .record({
@@ -214,7 +258,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
       await say(jid, PACK_NOT_FOUND_TEXT);
       return;
     }
-    const available = await billing.available(jid, phone);
+    const available = await billing.available(personKey(jid, phone), phone);
     if (available.total === 0) {
       await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount));
       return;
@@ -224,7 +268,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
     let short = false;
     for (const [index, source] of pack.stickers.entries()) {
       if (stopping) break;
-      const payer = await billing.payer(jid, phone);
+      const payer = await billing.payer(personKey(jid, phone), phone);
       if (payer.kind === 'none') {
         short = true;
         break;
@@ -239,7 +283,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
             requester: phone ?? jid, userId: payer.account?.userId,
             origin: 'pacote', detail, watermarked,
           });
-          if (withSound) await billing.charge(jid, payer, detail);
+          if (withSound) await billing.charge(personKey(jid, phone), payer, detail);
           sent++;
         }
       } catch (error) {
@@ -263,7 +307,7 @@ async function deliver(
   const started = performance.now();
   try {
     // Confere antes de converter, para não gastar ffmpeg com quem não tem cota nem crédito.
-    const payer = await billing.payer(jid, phone);
+    const payer = await billing.payer(personKey(jid, phone), phone);
     if (payer.kind === 'none') {
       await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount));
       return;
@@ -279,7 +323,7 @@ async function deliver(
       requester: phone ?? jid, userId: payer.account?.userId, origin, detail, watermarked,
     });
     // Só cobra o que chegou com som. A versão muda sai de graça.
-    const usage = withSound ? usageText(await billing.charge(jid, payer, detail)) : undefined;
+    const usage = withSound ? usageText(await billing.charge(personKey(jid, phone), payer, detail)) : undefined;
     await say(jid, notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT));
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
@@ -299,7 +343,7 @@ async function deliver(
 
 /** Confirma o WhatsApp na conta do site com o código gerado na Carteira. */
 async function confirmPhone(jid: string, phone: string | undefined, code: string): Promise<void> {
-  if (!confirmLimiter.take(jid)) {
+  if (!(await confirmLimiter.take(personKey(jid, phone)))) {
     if (limitNotice.take(jid)) await say(jid, PHONE_LIMIT_TEXT);
     return;
   }
@@ -342,6 +386,8 @@ async function onMessage(message: WAMessage): Promise<void> {
 
   const text = messageText(normalizeMessageContent(message.message));
   const phone = phoneFromJid(jid, message.key.remoteJidAlt);
+  /** A mesma pessoa nos dois números, para os limites compartilhados e a cota grátis. */
+  const who = personKey(jid, phone);
   const phoneCode = parsePhoneCode(text);
   if (phoneCode) {
     await confirmPhone(jid, phone, phoneCode);
@@ -349,7 +395,7 @@ async function onMessage(message: WAMessage): Promise<void> {
   }
   const packId = parsePackCode(text);
   if (packId) {
-    if (!packLimiter.take(jid) || !dailyPackLimiter.take(jid) || !botHourLimiter.take(ALL)) {
+    if (!(await packLimiter.take(who)) || !(await dailyPackLimiter.take(who)) || !botHourLimiter.take(ALL)) {
       if (limitNotice.take(jid)) await say(jid, PACK_LIMIT_TEXT);
       return;
     }
@@ -367,7 +413,7 @@ async function onMessage(message: WAMessage): Promise<void> {
   const prepare = id ? fromSite(id) : linkRequest ? fromLink(linkRequest) : undefined;
   // Sem código FIG-/PACOTE- nem link de vídeo: conversa comum, o bot fica quieto.
   if (!prepare) return;
-  if (!stickerLimiter.take(jid) || !dailyStickerLimiter.take(jid) || !botHourLimiter.take(ALL)) {
+  if (!(await stickerLimiter.take(who)) || !(await dailyStickerLimiter.take(who)) || !botHourLimiter.take(ALL)) {
     if (limitNotice.take(jid)) await say(jid, LIMIT_TEXT);
     return;
   }
@@ -497,6 +543,15 @@ async function connect(): Promise<void> {
       }, delay);
     }
   });
+  // Recibos de entrega das respostas do bot: mostram que o número está entregando (send-health.ts).
+  current.ev.on('messages.update', (updates) => {
+    for (const { key, update } of updates) {
+      if (!key.fromMe || update.status == null) continue;
+      if (update.status >= DELIVERY_ACK) health.delivered(key.id);
+      else if (update.status === MESSAGE_ERROR)
+        health.rejected(key.id, (update.messageStubParameters ?? []).includes(ACCOUNT_RESTRICTED_TEXT));
+    }
+  });
   current.ev.on('messages.upsert', ({ messages, type }) => {
     for (const message of messages) {
       if (DEBUG) logArrival(type, message);
@@ -513,6 +568,7 @@ async function shutdown(signal: string): Promise<void> {
   log(`${signal}: terminando o pedido em andamento antes de sair.`);
   clearTimeout(reconnectTimer);
   heartbeat.stop();
+  health.stop();
   await Promise.race([queue.idle(), new Promise((resolve) => setTimeout(resolve, 15_000))]);
   socket?.end(undefined);
   process.exit(0);
@@ -529,4 +585,6 @@ if (problems.length) {
   console.error('O bot não pode começar:\n- ' + problems.join('\n- '));
   process.exit(1);
 }
+// Limpa os pedidos com mais de 2 dias da tabela de limites compartilhados.
+setInterval(() => void hits.prune().catch((error) => logError('Limpeza dos limites falhou:', errorText(error))), 60 * 60_000).unref();
 await connect();

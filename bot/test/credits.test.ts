@@ -16,16 +16,16 @@ test('Brazilian mobiles match with and without the extra 9', () => {
   assert.deepEqual(phoneCandidates('14155550100'), ['14155550100']);
 });
 
-test('free quota turns over at midnight in Brasília, not UTC', () => {
+test('free quota turns over at midnight in Brasília, not UTC', async () => {
   assert.equal(dayKey(new Date('2026-12-02T02:30:00Z')), '2026-12-01');
   assert.equal(dayKey(new Date('2026-12-02T03:30:00Z')), '2026-12-02');
   const quota = new DailyQuota(2);
   const night = new Date('2026-12-02T02:00:00Z');
-  quota.use('a', night);
-  quota.use('a', night);
-  assert.equal(quota.left('a', night), 0);
-  assert.equal(quota.left('b', night), 2);
-  assert.equal(quota.left('a', new Date('2026-12-02T04:00:00Z')), 2);
+  await quota.use('a', night);
+  await quota.use('a', night);
+  assert.equal(await quota.left('a', night), 0);
+  assert.equal(await quota.left('b', night), 2);
+  assert.equal(await quota.left('a', new Date('2026-12-02T04:00:00Z')), 2);
 });
 
 function fakeWallet(

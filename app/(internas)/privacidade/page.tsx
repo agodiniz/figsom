@@ -62,11 +62,12 @@ export default function PrivacidadePage() {
       <LegalSection title="4. WhatsApp">
         <p>
           Quando você fala com o nosso número no WhatsApp, o WhatsApp mostra o seu número para nós. Ele é usado para
-          mandar a figurinha pedida, para um limite de pedidos e para a cota grátis do dia, guardados só em memória.
+          mandar a figurinha pedida, para um limite de pedidos e para a cota grátis do dia. Para esses dois, guardamos
+          só um resumo (hash) do número, sem o número em texto aberto, e apagamos depois de 2 dias.
           Também procuramos uma conta com esse celular, para usar os créditos dela.
         </p>
         <p>
-          Se o número não é de nenhuma conta, não gravamos o número. Se é, cada figurinha recebida, grátis ou paga
+          Se o número não é de nenhuma conta, não gravamos o número além desse resumo. Se é, cada figurinha recebida, grátis ou paga
           com crédito, entra no extrato da conta, com a figurinha do feed e de onde veio o pedido (o nome do pacote
           ou a rede do link). Não gravamos o conteúdo da conversa nem o link enviado. A conversa fica no WhatsApp,
           sob as regras dele, e você pode apagá-la quando quiser.
@@ -138,7 +139,7 @@ export default function PrivacidadePage() {
           <li>Figurinhas públicas: enquanto estiverem no feed. Privadas: até você pedir a remoção.</li>
           <li>Dados da conta, pacotes e extrato: enquanto a conta existir.</li>
           <li>Registros de compra: pelo prazo que a lei fiscal e o Código de Defesa do Consumidor pedem.</li>
-          <li>Cota e limite de pedidos do WhatsApp: só em memória, sem gravação.</li>
+          <li>Cota e limite de pedidos do WhatsApp, com o hash do número: 2 dias, depois apagado.</li>
           <li>Código de rastreio de cada figurinha enviada, com o hash do número que pediu: 6 meses, depois apagado.</li>
           <li>IP de quem publicou uma figurinha: 6 meses, depois apagado.</li>
           <li>Pedidos de remoção de conteúdo: pelo tempo de resolver o pedido e de responder a eventual processo.</li>
