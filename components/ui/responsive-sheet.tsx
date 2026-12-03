@@ -51,7 +51,7 @@ export function ResponsiveSheet({
     <>
       <Dialog open={open && wide} onOpenChange={onOpenChange}>
         <DialogTrigger asChild>{trigger}</DialogTrigger>
-        <DialogContent className="max-h-[85dvh] gap-5 rounded-[2rem] p-6 sm:max-w-md">
+        <DialogContent className="max-h-[85dvh] gap-5 rounded-[2rem] [--dialog-pad:--spacing(6)] sm:max-w-md">
           <DialogHeader className="flex-row items-center gap-3 pr-8 text-left">
             {media}
             <div className="grid min-w-0 gap-1">

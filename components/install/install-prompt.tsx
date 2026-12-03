@@ -20,7 +20,7 @@ export function InstallPrompt() {
 
   return (
     <Dialog open onOpenChange={(open) => !open && dismissInstall()}>
-      <DialogContent data-testid="install-prompt" className="gap-5 rounded-3xl p-6">
+      <DialogContent data-testid="install-prompt" className="gap-5 rounded-3xl [--dialog-pad:--spacing(6)]">
         <DialogHeader className="items-center text-center">
           <Logo className="size-16" />
           <DialogTitle className="mt-1 text-xl leading-tight font-bold">

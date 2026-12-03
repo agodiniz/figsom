@@ -106,8 +106,8 @@ export function WhatsappConfirmPrompt() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? setPromptOpen(true) : close())}>
-      <DialogContent data-testid="whatsapp-confirm-prompt" className="max-h-[calc(100dvh-1.5rem)] gap-4 rounded-3xl p-5 sm:max-w-md sm:p-6">
-        <DialogHeader className={done ? "sr-only" : "pr-8 text-left"}>
+      <DialogContent data-testid="whatsapp-confirm-prompt" className="max-h-[calc(100dvh-1.5rem)] gap-4 rounded-3xl [--dialog-pad:--spacing(5)] sm:max-w-md sm:[--dialog-pad:--spacing(6)]">
+        <DialogHeader className={done ? "sr-only" : "pr-9 text-left"}>
           <DialogTitle className="text-xl leading-tight font-bold">
             {done ? "Conta ativada" : "Ative sua conta no WhatsApp"}
           </DialogTitle>

@@ -104,7 +104,7 @@ export function PackHeader({ id, name, count, botReady }: Props) {
                 <span className="sm:sr-only">Renomear</span>
               </Button>
             </DialogTrigger>
-            <DialogContent className="rounded-[2rem] p-6 sm:max-w-sm">
+            <DialogContent className="rounded-[2rem] [--dialog-pad:--spacing(6)] sm:max-w-sm">
               <DialogHeader>
                 <DialogTitle>Renomear pacote</DialogTitle>
                 <DialogDescription className="sr-only">Escolha um novo nome para o pacote.</DialogDescription>
@@ -134,7 +134,7 @@ export function PackHeader({ id, name, count, botReady }: Props) {
                 <span className="sm:sr-only">Apagar</span>
               </Button>
             </DialogTrigger>
-            <DialogContent className="rounded-[2rem] p-6 sm:max-w-sm">
+            <DialogContent className="rounded-[2rem] [--dialog-pad:--spacing(6)] sm:max-w-sm">
               <DialogHeader>
                 <DialogTitle>Apagar {name}?</DialogTitle>
                 <DialogDescription>As figurinhas continuam no feed. Só o pacote some.</DialogDescription>
