@@ -96,6 +96,11 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* Sem a barra (visitante, login), o que ficava acima dela desce até a borda. */
+:root:not(:has([data-testid="bottom-nav"])) {
+  --bottom-nav-height: 0px;
+}
+
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);

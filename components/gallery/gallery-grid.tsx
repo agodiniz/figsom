@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react"
 import { StickerCard } from "@/components/gallery/sticker-card"
+import { authClient } from "@/lib/auth-client"
 import type { GalleryResult, Sticker } from "@/lib/types"
 
 /**
@@ -13,12 +14,17 @@ export function GalleryGrid({
   nextCursor: initialCursor = null,
   search = null,
   category = null,
+  loadMoreForGuestsOnly = false,
 }: {
   stickers: Sticker[]
   nextCursor?: string | null
   search?: string | null
   category?: string | null
+  /** Na home, quem tem conta vai ao feed; só o visitante carrega mais ali mesmo. */
+  loadMoreForGuestsOnly?: boolean
 }) {
+  const { data: session, isPending } = authClient.useSession()
+  const canLoadMore = !loadMoreForGuestsOnly || (!isPending && !session)
   const [stickers, setStickers] = useState(initial)
   const [cursor, setCursor] = useState(initialCursor)
   const [loading, setLoading] = useState(false)
@@ -60,7 +66,7 @@ export function GalleryGrid({
           </li>
         ))}
       </ul>
-      {cursor ? (
+      {cursor && canLoadMore ? (
         <div className="mt-6 flex flex-col items-center gap-2" aria-live="polite">
           <button
             type="button"

@@ -8,15 +8,15 @@ import { NAV_ITEMS } from "@/components/layout/nav-items"
 import { authClient } from "@/lib/auth-client"
 
 /**
- * Navegação do celular: dois destinos de cada lado e "Criar" no meio, ao alcance do polegar. Some no login,
- * onde cobriria o botão de enviar. No editor, o botão de exportar fica logo acima dela. No desktop, os links ficam
+ * Navegação do celular: dois destinos de cada lado e "Criar" no meio, ao alcance do polegar. Só aparece para
+ * quem está logado, e some no login, onde cobriria o botão de enviar. No editor, o botão de exportar fica logo acima dela. No desktop, os links ficam
  * no topo.
  */
 export function BottomNav() {
   const pathname = usePathname()
-  // Visitante (ou sessão ainda carregando) vê só o "Criar": os outros destinos são da conta.
+  // Visitante (ou sessão ainda carregando) não vê a barra: os destinos são da conta.
   const { data: session } = authClient.useSession()
-  if (pathname === "/entrar" || pathname === "/cadastro") return null
+  if (!session || pathname === "/entrar" || pathname === "/cadastro") return null
   const creating = pathname.startsWith("/criar")
   return (
     <nav
@@ -26,11 +26,9 @@ export function BottomNav() {
       style={{ bottom: "var(--cookie-offset, 0px)", paddingBottom: "var(--bottom-nav-space)" }}
     >
       <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">
-        {session ? (
-          NAV_ITEMS.slice(0, 2).map((item) => <NavItem key={item.href} item={item} active={item.match(pathname)} />)
-        ) : (
-          <li aria-hidden="true" className="col-span-2" />
-        )}
+        {NAV_ITEMS.slice(0, 2).map((item) => (
+          <NavItem key={item.href} item={item} active={item.match(pathname)} />
+        ))}
         <li>
           <Link
             href="/criar"
@@ -50,9 +48,9 @@ export function BottomNav() {
             Criar
           </Link>
         </li>
-        {session
-          ? NAV_ITEMS.slice(2).map((item) => <NavItem key={item.href} item={item} active={item.match(pathname)} />)
-          : null}
+        {NAV_ITEMS.slice(2).map((item) => (
+          <NavItem key={item.href} item={item} active={item.match(pathname)} />
+        ))}
       </ul>
     </nav>
   )

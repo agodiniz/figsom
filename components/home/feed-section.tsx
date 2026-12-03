@@ -1,10 +1,7 @@
 import { Suspense } from "react"
-import Link from "next/link"
 import { GalleryGrid } from "@/components/gallery/gallery-grid"
 import { GallerySkeleton } from "@/components/gallery/gallery-state"
-import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { ClapIcon } from "@/components/icons/clap"
-import { Button } from "@/components/ui/button"
+import { FeedLink } from "@/components/home/feed-link"
 import { listStickers } from "@/lib/stickers"
 
 /** Figurinhas mostradas na home (divisível por 2, 3 e 4 colunas). O resto, a busca e as categorias ficam em /feed. */
@@ -20,14 +17,7 @@ export function FeedSection() {
       <Suspense fallback={<GallerySkeleton />}>
         <HomeStickers />
       </Suspense>
-      <div className="mt-6 flex justify-center">
-        <Button asChild variant="outline" className="h-12 px-6 text-base">
-          <Link href="/feed">
-            Ver todas no feed
-            <AnimatedIcon icon={ClapIcon} />
-          </Link>
-        </Button>
-      </div>
+      <FeedLink />
     </section>
   )
 }
@@ -35,6 +25,6 @@ export function FeedSection() {
 async function HomeStickers() {
   const { stickers, nextCursor } = await listStickers({ search: null, category: null }, HOME_STICKERS)
   if (stickers.length === 0) return <p className="text-[#111B21]/70">As figurinhas não carregaram agora. Tente pelo feed.</p>
-  // "Carregar mais" continua a mesma mistura aqui mesmo, sem precisar ir ao feed (nem ter conta).
-  return <GalleryGrid stickers={stickers} nextCursor={nextCursor} />
+  // Para o visitante, "Carregar mais" continua a mesma mistura aqui mesmo; quem está logado vai ao feed.
+  return <GalleryGrid stickers={stickers} nextCursor={nextCursor} loadMoreForGuestsOnly />
 }
