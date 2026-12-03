@@ -8,6 +8,7 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
 import { LinkIcon } from "@/components/icons/link"
 import { SaveToPackIcon } from "@/components/packs/save-to-pack"
+import { ReportButton } from "@/components/gallery/report-sticker"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { useBotDown } from "@/hooks/use-bot-down"
@@ -29,10 +30,13 @@ export function StickerCard({
   sticker,
   packAction,
   footer,
+  reportable = true,
 }: {
   sticker: Sticker
   packAction?: (actionClass: string) => ReactNode
   footer?: ReactNode
+  /** Mostra "Denunciar". Fica de fora nas figurinhas da própria pessoa. */
+  reportable?: boolean
 }) {
   const cardRef = useRef<HTMLElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -42,6 +46,8 @@ export function StickerCard({
   const [viaProxy, setViaProxy] = useState(false)
   const [posterViaProxy, setPosterViaProxy] = useState(false)
   const [posterBroken, setPosterBroken] = useState(false)
+  // O <video> fica invisível até ter o primeiro quadro: antes disso o Chrome pinta preto por cima da capa.
+  const [videoReady, setVideoReady] = useState(false)
   // Direto do Blob (CDN, sem passar pelo servidor); se falhar, tenta pelo /api/media.
   const source = viaProxy ? mediaPath(sticker.videoUrl) : sticker.videoUrl
   const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : sticker.thumbnailUrl
@@ -60,7 +66,10 @@ export function StickerCard({
     const observer = new IntersectionObserver(
       ([entry]) => {
         setNear(entry.isIntersecting)
-        if (!entry.isIntersecting) setSound(false)
+        if (!entry.isIntersecting) {
+          setSound(false)
+          setVideoReady(false)
+        }
       },
       { rootMargin: "300px 0px" },
     )
@@ -144,7 +153,7 @@ export function StickerCard({
     <article
       ref={cardRef}
       id={`figurinha-${sticker.id}`}
-      className="group overflow-hidden rounded-[1.5rem] bg-white shadow-[0_10px_30px_-22px_rgba(17,27,33,0.6)] ring-1 ring-[#111B21]/8"
+      className="group isolate transform-gpu overflow-hidden rounded-[1.5rem] bg-white shadow-[0_10px_30px_-22px_rgba(17,27,33,0.6)] ring-1 ring-[#111B21]/8"
     >
       <div className="relative aspect-square overflow-hidden bg-[#111B21]">
         {posterBroken ? (
@@ -166,13 +175,17 @@ export function StickerCard({
           <video
             ref={videoRef}
             src={source}
-            poster={poster}
             playsInline
             muted
             loop
             preload="none"
-            className="absolute inset-0 h-full w-full object-cover"
-            onError={() => (viaProxy ? setBroken(true) : setViaProxy(true))}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${videoReady ? "opacity-100" : "opacity-0"}`}
+            onLoadedData={() => setVideoReady(true)}
+            onError={() => {
+              setVideoReady(false)
+              if (viaProxy) setBroken(true)
+              else setViaProxy(true)
+            }}
           />
         ) : null}
 
@@ -185,18 +198,20 @@ export function StickerCard({
           className="absolute inset-0 flex flex-col justify-between p-2.5 text-left outline-none focus-visible:ring-4 focus-visible:ring-[#25D366] focus-visible:ring-inset"
         >
           <span
-            className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold tabular-nums backdrop-blur-md transition-colors ${
-              sound ? "bg-[#25D366] text-[#111B21]" : "bg-black/45 text-white"
+            className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold tabular-nums transition-colors ${
+              sound ? "bg-[#25D366] text-[#111B21]" : "bg-black/60 text-white"
             }`}
           >
             <AnimatedIcon key={String(sound)} icon={sound ? VolumeOnIcon : VolumeOffIcon} size={16} autoplay />
             {formatClock(sticker.duration)}
             {sticker.isPrivate ? <span>· Privada</span> : null}
+            {sticker.isHidden ? <span>· Fora do ar (denúncia)</span> : null}
           </span>
           <span className="-mx-2.5 -mb-2.5 truncate bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 pb-2.5 text-[13px] font-semibold text-white">
             {title}
           </span>
         </button>
+        {reportable ? <ReportButton stickerId={sticker.id} title={title} poster={poster} /> : null}
       </div>
 
       <div className={`grid ${sticker.isPrivate ? "grid-cols-2" : "grid-cols-3"} border-t border-[#111B21]/8`}>

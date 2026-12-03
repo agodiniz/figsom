@@ -33,9 +33,10 @@ export async function GET(request: Request) {
     const rows = await sql`
       SELECT id, "videoUrl", "thumbnailUrl", "whatsappUrl", "isPrivate"
       FROM stickers
-      WHERE "videoUrl" = ${target.toString()}
+      WHERE "hiddenAt" IS NULL
+        AND ("videoUrl" = ${target.toString()}
          OR "thumbnailUrl" = ${target.toString()}
-         OR "whatsappUrl" = ${target.toString()}
+         OR "whatsappUrl" = ${target.toString()})
       LIMIT 1
     `
     const row = rows[0] as

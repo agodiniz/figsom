@@ -56,6 +56,8 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
   const [showPassword, setShowPassword] = useState(false)
   const [password, setPassword] = useState("")
   const [phone, setPhone] = useState("")
+  /** E-mail para onde foi o link de confirmação, depois do cadastro. */
+  const [sentTo, setSentTo] = useState<string | null>(null)
   const strengthId = useId()
   const hintId = useId()
   const destination = safeReturnPath(returnTo) ?? "/feed"
@@ -102,8 +104,9 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
             name: normalizeFullName(body.name)!,
             phone: normalizePhone(body.phone)!,
             age: normalizeAge(body.age)!,
+            callbackURL: destination,
           })
-        : await authClient.signIn.email({ email, password })
+        : await authClient.signIn.email({ email, password, callbackURL: destination })
       if (result.error) {
         const field = result.error.code ? FIELD_BY_CODE[result.error.code] : undefined
         if (signingUp && field) {
@@ -113,6 +116,11 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
         } else {
           setError(authErrorMessage(result.error))
         }
+        return
+      }
+      // Com confirmação de e-mail ligada, o cadastro não abre sessão: falta tocar no link do e-mail.
+      if (signingUp && !result.data?.token) {
+        setSentTo(email)
         return
       }
       router.replace(destination)
@@ -126,6 +134,21 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
 
   const otherHref = `/${signingUp ? "entrar" : "cadastro"}${returnTo ? `?volta=${encodeURIComponent(destination)}` : ""}`
   const field = (name: SignUpField) => ({ error: errors[name] ?? null, ok: signingUp && Boolean(valid[name]) })
+
+  if (sentTo) {
+    return (
+      <div role="status" className="grid gap-4 rounded-[1.75rem] bg-white p-6 text-center ring-1 ring-[#111B21]/8">
+        <h2 className="text-xl font-bold">Confirme seu e-mail</h2>
+        <p className="text-sm leading-relaxed text-[#111B21]/70">
+          Mandamos um link para <strong className="break-all text-[#111B21]">{sentTo}</strong>. Toque nele para
+          entrar. Não chegou? Confira o spam ou tente entrar de novo: mandamos outro.
+        </p>
+        <Link href={`/entrar${returnTo ? `?volta=${encodeURIComponent(destination)}` : ""}`} className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+          Ir para o login
+        </Link>
+      </div>
+    )
+  }
 
   return (
     <form onSubmit={onSubmit} className="grid gap-5" noValidate>
@@ -248,7 +271,13 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
             <AnimatedIcon key={String(showPassword)} icon={showPassword ? EyeOffIcon : EyeIcon} />
           </button>
         </div>
-        {signingUp ? <PasswordStrength password={password} id={strengthId} /> : null}
+        {signingUp ? (
+          <PasswordStrength password={password} id={strengthId} />
+        ) : (
+          <Link href="/esqueci-senha" className="justify-self-end text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
+            Esqueci a senha
+          </Link>
+        )}
       </Field>
 
       {error ? (

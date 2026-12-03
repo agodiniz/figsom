@@ -16,7 +16,7 @@ async function target(request: Request, params: Promise<{ id: string }>) {
 export async function POST(request: Request, { params }: RouteContext<"/api/packs/[id]/stickers">) {
   const user = await requireUser(request)
   if (user instanceof NextResponse) return user
-  const limited = writeLimited(request, user)
+  const limited = await writeLimited(request, user)
   if (limited) return limited
   const ids = await target(request, params)
   if (ids instanceof NextResponse) return ids
@@ -31,7 +31,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/pack
 export async function DELETE(request: Request, { params }: RouteContext<"/api/packs/[id]/stickers">) {
   const user = await requireUser(request)
   if (user instanceof NextResponse) return user
-  const limited = writeLimited(request, user)
+  const limited = await writeLimited(request, user)
   if (limited) return limited
   const ids = await target(request, params)
   if (ids instanceof NextResponse) return ids

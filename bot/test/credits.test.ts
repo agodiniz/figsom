@@ -43,6 +43,9 @@ function fakeWallet(
       const userId = Object.keys(balances).find((id) => id === phone);
       return userId ? { userId, balance: balances[userId]!, freeToday: freeToday[userId] ?? 0 } : undefined;
     },
+    async confirmPhone() {
+      return undefined;
+    },
     async useFree(userId, detail) {
       free.push({ userId, detail });
       freeToday[userId] = (freeToday[userId] ?? 0) + 1;
@@ -101,6 +104,9 @@ test('a database error never blocks a free sticker and never charges twice', asy
     useFree: async () => {
       throw new Error('down');
     },
+    confirmPhone: async () => {
+      throw new Error('down');
+    },
   };
   const errors: string[] = [];
   const billing = new Billing(new DailyQuota(1), broken, (message) => errors.push(message));
@@ -118,4 +124,11 @@ test('messages point to the right page and say what is left', () => {
   assert.equal(usageText({ freeLeft: 0 }), 'Essa foi a última figurinha grátis de hoje.');
   assert.equal(usageText({ freeLeft: 2 }), 'Hoje ainda tem 2 grátis.');
   assert.equal(usageText({}), undefined);
+});
+
+test('phone confirmation codes hash like the site and emails are masked in the reply', async () => {
+  const { hashPhoneCode, maskEmail } = await import('../src/credits.ts');
+  const { createHash } = await import('node:crypto');
+  assert.equal(hashPhoneCode('abcd234xyz'), createHash('sha256').update('ABCD234XYZ').digest('hex'));
+  assert.equal(maskEmail('maria.silva@gmail.com'), 'ma***@gmail.com');
 });

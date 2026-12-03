@@ -74,6 +74,8 @@ Copie `.env.example` para `.env.local`. Sem elas o app abre: o feed avisa que o 
 | `ABACATEPAY_API_KEY` | Alternativa ao Asaas, usada só sem `ASAAS_API_KEY`. Chave da AbacatePay (`abc_dev_` no Modo Teste). Créditos por Pix |
 | `ABACATEPAY_WEBHOOK_SECRET` | Secret do webhook v2, o mesmo do painel da AbacatePay |
 | `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` | Opcional. Número do bot (`bot/`), só dígitos com DDI. Mostra **Receber com som no WhatsApp** |
+| `SMTP_USER` / `SMTP_PASSWORD` | Opcional. Gmail e senha de app do Google. Liga a confirmação de e-mail e **Esqueci a senha** (até ~500 e-mails/dia) |
+| `RESEND_API_KEY` / `EMAIL_FROM` | Alternativa ao Gmail: chave do [Resend](https://resend.com) e remetente de um domínio verificado nele |
 
 ```bash
 npm run migrate
@@ -112,12 +114,29 @@ não é detectado.
 ## Conta e pacotes de figurinhas
 
 O login é o mesmo do Comandas Digitais: [Better Auth](https://www.better-auth.com) com e-mail e senha
-([lib/auth.ts](lib/auth.ts), rota `/api/auth/*`). Aqui não há verificação de e-mail, link mágico nem
-recuperação de senha, porque o projeto não envia e-mail. As tabelas `user`, `session`, `account` e
+([lib/auth.ts](lib/auth.ts), rota `/api/auth/*`). As tabelas `user`, `session`, `account` e
 `verification` estão em `sql/003_auth.sql` e usam o mesmo esquema do Comandas.
 
+Com o envio de e-mail configurado ([lib/email.ts](lib/email.ts): Gmail por `SMTP_USER` e `SMTP_PASSWORD`, ou Resend), o cadastro manda um link de confirmação e o
+login só abre com e-mail confirmado; `/esqueci-senha` manda o link de nova senha (`/redefinir-senha`), que encerra as
+sessões abertas da conta. Sem envio configurado, o login segue sem confirmar e-mail e a troca de senha avisa que
+não está disponível. Contas criadas antes disso contam como confirmadas (`sql/017_email_verification.sql`).
+
+O limite de tentativas do login, do cadastro e do reset fica no banco (`rateLimit`, em `sql/015_rate_limits.sql`),
+para valer entre as instâncias da Vercel. As rotas do site usam o mesmo esquema em `rate_limits`
+([lib/shared-rate-limit.ts](lib/shared-rate-limit.ts)).
+
+### WhatsApp confirmado
+
+O celular do cadastro não é conferido, então o bot só usa os créditos e as grátis de uma conta depois que o próprio
+WhatsApp confirma: em **Carteira** ou **Créditos**, **Confirmar pelo WhatsApp** gera um código de uso único
+(`CONFIRMAR-…`, vale 30 minutos) e abre o bot com ele escrito. O bot confere que a mensagem veio do celular
+cadastrado na conta e marca `phoneVerified` (`sql/014_phone_verification.sql`). Cada número confirmado pertence
+a uma conta só; confirmar de novo em outra conta tira da anterior. Trocar o celular da conta desfaz a confirmação.
+Contas antigas precisam confirmar uma vez: até lá, o bot trata o número como sem conta (só as grátis do dia).
+
 O cadastro pede nome completo (nome e sobrenome), celular com DDD (gravado como `55DDDNÚMERO`), idade
-(13 anos ou mais) e uma senha com pelo menos 8 caracteres e 3 dos 5 pontos da régua do Comandas (maiúscula,
+(18 anos ou mais) e uma senha com pelo menos 8 caracteres e 3 dos 5 pontos da régua do Comandas (maiúscula,
 minúscula, número, símbolo). Cada campo é conferido ao sair dele, a força da senha aparece com as dicas, e o
 campo de e-mail completa o provedor (`@gmail.com`, `@hotmail.com`, `@outlook.com`…). As mesmas regras
 ([lib/signup-rules.ts](lib/signup-rules.ts)) valem no servidor, num hook do Better Auth. Celular e idade
@@ -191,6 +210,33 @@ Quem cria conectado vira dono (`userId`, em `sql/012_sticker_owner.sql`) e acha 
 (`PATCH /api/stickers/<id>` com `{ "visibility": "privada" }`). Figurinha privada com dono some dos pacotes das
 outras pessoas, no site e no bot, e volta se virar pública. Criada sem conta, a figurinha não tem dono: não
 aparece em `/figurinhas` nem muda de visibilidade. Rode `npm run migrate` antes do deploy do site e do bot.
+
+## Moderação
+
+Todo card tem **Denunciar** (bandeirinha no canto), com ou sem conta (`POST /api/stickers/<id>/denunciar`,
+[lib/reports.ts](lib/reports.ts)). Uma denúncia por pessoa por figurinha. A figurinha sai do ar (`hiddenAt`, em
+`sql/016_sticker_reports.sql`) na primeira denúncia de **crime ou abuso de criança** ou com 3 denúncias de pessoas
+diferentes. Fora do ar, ela some do feed, da busca, dos pacotes, do `/api/media` e do bot; o dono ainda vê em
+**Minhas figurinhas**, com o aviso. O arquivo continua no Blob para revisão.
+
+Revisar no Neon:
+
+```sql
+-- Fora do ar, com os motivos
+SELECT s.id, s.title, s."hiddenAt", s."videoUrl", array_agg(r.reason) AS motivos
+FROM stickers s JOIN sticker_reports r ON r."stickerId" = s.id
+WHERE s."hiddenAt" IS NOT NULL GROUP BY s.id ORDER BY s."hiddenAt" DESC;
+
+-- Denúncia improcedente: volta ao ar e zera as denúncias
+UPDATE stickers SET "hiddenAt" = NULL WHERE id = '<id>';
+DELETE FROM sticker_reports WHERE "stickerId" = '<id>';
+
+-- Procedente: apague também os arquivos no painel do Blob (stickers/<id>.mp4, -wa.mp4 e .jpg)
+DELETE FROM stickers WHERE id = '<id>';
+```
+
+Conteúdo de abuso sexual infantil deve ser denunciado à SaferNet (https://new.safernet.org.br/denuncie) e as
+evidências preservadas antes de apagar.
 
 ## Vídeo por link
 

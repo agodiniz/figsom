@@ -9,7 +9,7 @@ import { VISIBILITIES } from "@/lib/visibility"
 export async function PATCH(request: Request, { params }: RouteContext<"/api/stickers/[id]">) {
   const user = await requireUser(request, "Entre na sua conta para mudar a figurinha.")
   if (user instanceof NextResponse) return user
-  const limited = writeLimited(request, user)
+  const limited = await writeLimited(request, user)
   if (limited) return limited
   const { id } = await params
   if (!isUuid(id)) return json({ error: "Figurinha não encontrada." }, 404)

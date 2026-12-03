@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
 import { getCurrentUser, type CurrentUser } from "@/lib/auth"
 import { PackError } from "@/lib/packs"
-import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage } from "@/lib/sanitize"
+import { limitRequest } from "@/lib/shared-rate-limit"
 
 /** Comum às rotas /api/packs: exige sessão, limita escrita e traduz erros. */
 
@@ -19,16 +19,33 @@ export async function requireUser(
   return user
 }
 
-export function writeLimited(request: Request, user: CurrentUser) {
-  const limit = rateLimit(`${clientKey(request, "packs")}:${user.id}`, 60, 60 * 1000)
-  if (limit.ok) return null
-  return NextResponse.json(
-    { error: "Calma aí. Espera um pouco e tenta de novo." },
-    { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
-  )
+/**
+ * Pedido que muda dados: confere que veio deste site (defesa extra contra CSRF, além do cookie SameSite=Lax)
+ * e limita por conta, valendo para todas as instâncias.
+ */
+export async function writeLimited(request: Request, user: CurrentUser) {
+  return crossSite(request) ?? (await limitRequest(request, "packs", 60, 60 * 1000, { userId: user.id }))
 }
 
+/** 403 quando o navegador diz que o pedido veio de outro site. Sem os cabeçalhos (app, curl), passa. */
+export function crossSite(request: Request) {
+  const site = request.headers.get("sec-fetch-site")
+  if (site && site !== "same-origin" && site !== "none") return json({ error: "Pedido de outro site." }, 403)
+  const origin = request.headers.get("origin")
+  if (origin && origin !== "null") {
+    try {
+      if (new URL(origin).host !== new URL(request.url).host) return json({ error: "Pedido de outro site." }, 403)
+    } catch {
+      return json({ error: "Pedido de outro site." }, 403)
+    }
+  }
+  return null
+}
+
+/** Corpo JSON. Outro Content-Type (como o text/plain de um formulário de outro site) conta como vazio. */
 export async function readJson(request: Request): Promise<Record<string, unknown>> {
+  const type = request.headers.get("content-type") ?? ""
+  if (!/^application\/json\b/i.test(type)) return {}
   try {
     const body = await request.json()
     return body && typeof body === "object" ? (body as Record<string, unknown>) : {}

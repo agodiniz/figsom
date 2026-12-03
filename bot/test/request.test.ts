@@ -63,3 +63,14 @@ test('pack code is read from the site text and does not match a sticker code', a
   assert.match(packDoneText(3, 3), /completo/);
   assert.match(packDoneText(2, 3), /2 de 3/);
 });
+
+test('reads the WhatsApp confirmation code from the site message', async () => {
+  const { parsePhoneCode } = await import('../src/request.ts');
+  assert.equal(parsePhoneCode('Quero confirmar meu WhatsApp na minha conta ✅ CONFIRMAR-abcd234xyz'), 'ABCD234XYZ');
+  assert.equal(parsePhoneCode('CONFIRMAR-ABC'), undefined);
+  // Sem 0, 1, I, L e O no alfabeto do código.
+  assert.equal(parsePhoneCode('CONFIRMAR-ABCD0OXYZ1'), undefined);
+  assert.equal(parsePhoneCode('oi'), undefined);
+  const { phoneConfirmText } = await import('../../lib/phone-code.ts');
+  assert.equal(parsePhoneCode(phoneConfirmText('HJKMNPQR29')), 'HJKMNPQR29');
+});

@@ -82,6 +82,7 @@ export function MyStickerGrid({ stickers }: { stickers: Sticker[] }) {
             return (
               <li key={sticker.id}>
                 <StickerCard
+                  reportable={false}
                   sticker={sticker}
                   footer={
                     <button

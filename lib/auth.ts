@@ -5,20 +5,23 @@ import { headers } from "next/headers"
 import { unstable_rethrow } from "next/navigation"
 import { Pool } from "pg"
 import { databaseUrl } from "@/lib/db"
+import { emailConfigured, sendResetPasswordEmail, sendVerificationEmail } from "@/lib/email"
 import { safeErrorMessage } from "@/lib/sanitize"
 import {
   normalizeAge,
   normalizeFullName,
   normalizePhone,
+  passwordStrength,
   SIGN_UP_MESSAGES,
   signUpProblem,
   USER_FIELDS,
 } from "@/lib/signup-rules"
 
 /**
- * Login por e-mail e senha com Better Auth, a mesma configuração do Comandas Digitais
- * (sem verificação de e-mail nem link mágico: este projeto não envia e-mail).
- * As tabelas ficam em sql/003_auth.sql; celular e idade, em sql/006_user_profile.sql.
+ * Login por e-mail e senha com Better Auth. Com envio de e-mail configurado (lib/email.ts), o cadastro pede
+ * confirmação do e-mail e "Esqueci a senha" funciona; sem ele, o login segue como antes.
+ * As tabelas ficam em sql/003_auth.sql; celular e idade, em sql/006_user_profile.sql; o limite de
+ * tentativas, em sql/015_rate_limits.sql (no banco, para valer entre as instâncias da Vercel).
  */
 
 function invalid(field: keyof typeof SIGN_UP_MESSAGES) {
@@ -58,14 +61,37 @@ function createAuth(url: string) {
       enabled: true,
       minPasswordLength: 8,
       maxPasswordLength: 128,
+      // Sem e-mail configurado não há como confirmar: aí o login não pode exigir.
+      requireEmailVerification: emailConfigured(),
+      revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      // Erro no envio não aparece para quem pediu: não dá para descobrir quais e-mails têm conta.
+      sendResetPassword: async ({ user, url }) => {
+        await sendResetPasswordEmail(user, url).catch(() => undefined)
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: emailConfigured(),
+      sendOnSignIn: emailConfigured(),
+      autoSignInAfterVerification: true,
+      expiresIn: 60 * 60,
+      sendVerificationEmail: async ({ user, url }) => {
+        await sendVerificationEmail(user, url).catch(() => undefined)
+      },
     },
     user: { additionalFields: USER_FIELDS },
     hooks: {
-      // O cadastro confere nome completo, celular, idade e força da senha antes de criar a conta.
+      // O cadastro confere nome completo, celular, idade e força da senha antes de criar a conta;
+      // a nova senha do "Esqueci a senha" passa pela mesma régua.
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== "/sign-up/email") return
-        const problem = signUpProblem((ctx.body ?? {}) as Record<string, unknown>)
-        if (problem) throw invalid(problem)
+        if (ctx.path === "/sign-up/email") {
+          const problem = signUpProblem((ctx.body ?? {}) as Record<string, unknown>)
+          if (problem) throw invalid(problem)
+        }
+        if (ctx.path === "/reset-password" || ctx.path === "/change-password") {
+          const password = (ctx.body as { newPassword?: unknown } | undefined)?.newPassword
+          if (typeof password !== "string" || !passwordStrength(password).acceptable) throw invalid("password")
+        }
       }),
     },
     databaseHooks: {
@@ -93,6 +119,8 @@ function createAuth(url: string) {
               const phone = normalizePhone(user.phone)
               if (!phone) throw invalid("phone")
               data.phone = phone
+              // Número novo precisa ser confirmado de novo pelo WhatsApp.
+              data.phoneVerified = false
             }
             if ("age" in user) {
               const age = normalizeAge(user.age)
@@ -112,6 +140,19 @@ function createAuth(url: string) {
       enabled: process.env.NODE_ENV === "production",
       window: 60,
       max: 30,
+      // Na memória, cada instância da Vercel contava sozinha e a força bruta de senha passava.
+      storage: "database",
+      customRules: {
+        "/sign-in/email": { window: 10 * 60, max: 10 },
+        "/sign-up/email": { window: 60 * 60, max: 5 },
+        "/request-password-reset": { window: 60 * 60, max: 5 },
+        "/reset-password": { window: 10 * 60, max: 10 },
+        "/send-verification-email": { window: 60 * 60, max: 5 },
+      },
+    },
+    advanced: {
+      // Na Vercel o IP do cliente vem em x-real-ip (o x-forwarded-for pode trazer mais de um salto).
+      ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] },
     },
     plugins: [nextCookies()],
   })

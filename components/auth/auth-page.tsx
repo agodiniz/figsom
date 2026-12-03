@@ -37,5 +37,15 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
   const raw = Array.isArray(params.volta) ? params.volta[0] : params.volta
   const returnTo = safeReturnPath(raw) ?? undefined
   if (await getCurrentUser()) redirect(returnTo ?? "/pacotes")
+  if (mode === "entrar" && params.senha === "nova") {
+    return (
+      <div className="grid gap-5">
+        <p role="status" className="rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm text-[#103928]">
+          Senha nova salva. Entre com ela.
+        </p>
+        <AuthForm mode={mode} returnTo={returnTo} />
+      </div>
+    )
+  }
   return <AuthForm mode={mode} returnTo={returnTo} />
 }

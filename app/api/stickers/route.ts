@@ -4,6 +4,7 @@ import { io, revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { blobAuth, blobConfigured, getSql } from "@/lib/db"
 import { clientKey, rateLimit } from "@/lib/rate-limit"
+import { limitRequest } from "@/lib/shared-rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
 import { isCategory, normalizeSearch } from "@/lib/categories"
 import { isUuid } from "@/lib/pack-rules"
@@ -38,13 +39,15 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   await io()
-  const limit = rateLimit(clientKey(request, "publish"), 8, 10 * 60 * 1000)
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: "Calma aí. Espera um pouco antes de publicar de novo." },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
-    )
-  }
+  // Publicar não pede conta: o limite por IP vale para todas as instâncias, e há um teto diário.
+  const limited =
+    (await limitRequest(request, "publish", 8, 10 * 60 * 1000, {
+      message: "Calma aí. Espera um pouco antes de publicar de novo.",
+    })) ??
+    (await limitRequest(request, "publish-day", 40, 24 * 60 * 60 * 1000, {
+      message: "Você já publicou muitas figurinhas hoje. Volta amanhã.",
+    }))
+  if (limited) return limited
 
   const contentLength = Number(request.headers.get("content-length") || "0")
   if (contentLength > BODY_LIMIT) {
