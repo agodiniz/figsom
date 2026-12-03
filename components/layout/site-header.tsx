@@ -10,10 +10,13 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { OfflineNotice } from "@/components/pwa/offline-notice"
 import { NAV_ITEMS } from "@/components/layout/nav-items"
+import { authClient } from "@/lib/auth-client"
 
 export function SiteHeader() {
   const pathname = usePathname()
   const creating = pathname.startsWith("/criar")
+  // Os atalhos do topo são da conta: visitante (ou sessão ainda carregando) vê só a marca e o "Entrar".
+  const { data: session } = authClient.useSession()
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#111B21]/10 bg-[#FCF5EB]/90 backdrop-blur-md">
@@ -22,23 +25,25 @@ export function SiteHeader() {
           <Logo />
           <Wordmark className="truncate text-base sm:text-lg" />
         </Link>
-        <nav aria-label="Principal" className="ml-4 hidden items-center gap-1 lg:flex">
-          {NAV_ITEMS.map((item) => {
-            const active = item.match(pathname)
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`inline-flex h-10 items-center rounded-full px-3.5 text-sm font-semibold transition-colors ${
-                  active ? "bg-[#D9F7C8] text-[#103928]" : "text-[#111B21]/70 hover:bg-[#111B21]/5 hover:text-[#111B21]"
-                }`}
-              >
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
+        {session ? (
+          <nav aria-label="Principal" className="ml-4 hidden items-center gap-1 lg:flex">
+            {NAV_ITEMS.map((item) => {
+              const active = item.match(pathname)
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex h-10 items-center rounded-full px-3.5 text-sm font-semibold transition-colors ${
+                    active ? "bg-[#D9F7C8] text-[#103928]" : "text-[#111B21]/70 hover:bg-[#111B21]/5 hover:text-[#111B21]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
+          </nav>
+        ) : null}
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <CreditBadge />
           <AccountButton />

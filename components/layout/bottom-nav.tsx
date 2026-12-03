@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { NAV_ITEMS } from "@/components/layout/nav-items"
+import { authClient } from "@/lib/auth-client"
 
 /**
  * Navegação do celular: dois destinos de cada lado e "Criar" no meio, ao alcance do polegar. Some no login,
@@ -13,6 +14,8 @@ import { NAV_ITEMS } from "@/components/layout/nav-items"
  */
 export function BottomNav() {
   const pathname = usePathname()
+  // Visitante (ou sessão ainda carregando) vê só o "Criar": os outros destinos são da conta.
+  const { data: session } = authClient.useSession()
   if (pathname === "/entrar" || pathname === "/cadastro") return null
   const creating = pathname.startsWith("/criar")
   return (
@@ -23,9 +26,11 @@ export function BottomNav() {
       style={{ bottom: "var(--cookie-offset, 0px)", paddingBottom: "var(--bottom-nav-space)" }}
     >
       <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">
-        {NAV_ITEMS.slice(0, 2).map((item) => (
-          <NavItem key={item.href} item={item} active={item.match(pathname)} />
-        ))}
+        {session ? (
+          NAV_ITEMS.slice(0, 2).map((item) => <NavItem key={item.href} item={item} active={item.match(pathname)} />)
+        ) : (
+          <li aria-hidden="true" className="col-span-2" />
+        )}
         <li>
           <Link
             href="/criar"
@@ -45,9 +50,9 @@ export function BottomNav() {
             Criar
           </Link>
         </li>
-        {NAV_ITEMS.slice(2).map((item) => (
-          <NavItem key={item.href} item={item} active={item.match(pathname)} />
-        ))}
+        {session
+          ? NAV_ITEMS.slice(2).map((item) => <NavItem key={item.href} item={item} active={item.match(pathname)} />)
+          : null}
       </ul>
     </nav>
   )

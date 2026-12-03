@@ -33,7 +33,8 @@ export function FeedSection() {
 }
 
 async function HomeStickers() {
-  const { stickers } = await listStickers({ search: null, category: null }, HOME_STICKERS)
+  const { stickers, nextCursor } = await listStickers({ search: null, category: null }, HOME_STICKERS)
   if (stickers.length === 0) return <p className="text-[#111B21]/70">As figurinhas não carregaram agora. Tente pelo feed.</p>
-  return <GalleryGrid stickers={stickers} />
+  // "Carregar mais" continua a mesma mistura aqui mesmo, sem precisar ir ao feed (nem ter conta).
+  return <GalleryGrid stickers={stickers} nextCursor={nextCursor} />
 }
