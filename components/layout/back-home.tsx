@@ -1,13 +1,9 @@
-"use client"
-
 import Link from "next/link"
-import { usePathname } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ChevronLeftIcon } from "@/components/icons/chevron-left"
 
-/** Voltar para a home, no topo de todas as outras páginas. */
+/** Voltar para a home, no topo das páginas de app/(internas). */
 export function BackHome() {
-  if (usePathname() === "/") return null
   return (
     <Link
       href="/"

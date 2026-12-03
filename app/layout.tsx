@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
 import { InstallPrompt } from "@/components/install/install-prompt"
-import { BackHome } from "@/components/layout/back-home"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { FloatingActions } from "@/components/layout/floating-actions"
 import { SiteFooter } from "@/components/layout/site-footer"
@@ -58,7 +57,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <BotNotice />
           <LowBalance />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4">
-            <BackHome />
             {children}
           </main>
         </div>
