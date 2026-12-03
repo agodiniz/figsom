@@ -6,7 +6,8 @@
  */
 import { randomUUID } from 'node:crypto';
 
-export type StickerMetadata = { packName: string; publisher?: string; emojis?: string[] };
+/** `packId`: o código de rastreio do envio (trace.ts). Sem ele, um aleatório. */
+export type StickerMetadata = { packName: string; publisher?: string; emojis?: string[]; packId?: string };
 
 function chunk(type: string, payload: Buffer): Buffer {
   const header = Buffer.alloc(8);
@@ -23,7 +24,7 @@ export function addStickerMetadata(webp: Buffer, meta: StickerMetadata): Buffer 
   const info = inspectWebp(webp);
   const json = Buffer.from(
     JSON.stringify({
-      'sticker-pack-id': randomUUID(),
+      'sticker-pack-id': meta.packId ?? randomUUID(),
       'sticker-pack-name': meta.packName,
       'sticker-pack-publisher': meta.publisher ?? '',
       emojis: meta.emojis ?? [''],

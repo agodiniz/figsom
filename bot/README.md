@@ -81,8 +81,27 @@ Use o mesmo `FREE_PER_DAY` no bot e no site.
   conta com este número).
 - Pacote: cobra figurinha por figurinha e para quando a cota e o saldo acabam, avisando quantas foram.
 - Se o banco falhar ao descontar, a figurinha já entregue sai de graça e o erro vai para o log.
-- A cota fica em memória, como os outros limites, e zera se o bot reiniciar. O número não é gravado.
+- A cota fica em memória, como os outros limites, e zera se o bot reiniciar.
 - O celular do cadastro não é verificado. Se duas contas têm o mesmo número, vale a de maior saldo.
+
+## Selo e código de rastreio
+
+- **Selo**: quem não tem saldo de crédito recebe a figurinha com o selo "Figurinhas com áudio" no canto
+  (`assets/selo.png`, aplicado pelo ffmpeg na conversão). Quem tem saldo recebe sem selo, mesmo quando a
+  figurinha sai pela cota grátis. `WATERMARK=off` desliga; `WATERMARK_FILE` troca a imagem (PNG 512×512
+  transparente). Para mudar o desenho, edite `assets/selo.svg` e rode `node scripts/render-watermark.mjs` na raiz
+  do projeto.
+- **Rastreio**: cada envio leva um código aleatório no EXIF do WebP (`sticker-pack-id`), e o bot grava em
+  `sticker_sends` (`sql/019_sticker_sends.sql`) a figurinha, a conta, a origem e um hash do número que pediu.
+  O WhatsApp encaminha a figurinha com o mesmo arquivo, então o código vai junto. Com o `.webp` de uma figurinha
+  que está circulando:
+
+  ```sh
+  npm run rastrear -- figurinha.webp                 # de onde saiu
+  npm run rastrear -- figurinha.webp 5511987654321   # e se foi esse número que pediu
+  ```
+
+  O registro some depois de 6 meses. Quem refaz a figurinha em outro app perde o código.
 
 ## Regras
 
@@ -98,8 +117,8 @@ Use o mesmo `FREE_PER_DAY` no bot e no site.
   bot inteiro por hora (padrão 400).
 - Links: só vídeos públicos que a pessoa tenha direito de usar. O vídeo baixado passa por uma pasta temporária e é apagado depois da conversão.
 - Mensagem sem código nem link recebe uma explicação curta, no máximo uma vez por hora por chat.
-- Não grava números nem conversas. Os limites ficam em memória e somem ao reiniciar. Os logs mostram só
-  resultado e tempo.
+- Não grava conversas nem o número em texto aberto (só o hash do rastreio, acima). Os limites ficam em memória
+  e somem ao reiniciar. Os logs mostram só resultado e tempo.
 - As 40 últimas figurinhas convertidas ficam em memória, para não converter de novo.
 
 ## Créditos

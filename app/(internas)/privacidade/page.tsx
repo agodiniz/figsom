@@ -71,6 +71,17 @@ export default function PrivacidadePage() {
           ou a rede do link). Não gravamos o conteúdo da conversa nem o link enviado. A conversa fica no WhatsApp,
           sob as regras dele, e você pode apagá-la quando quiser.
         </p>
+        <p>
+          Cada figurinha enviada leva dentro do arquivo um código de rastreio aleatório, que não revela nada sobre
+          você. Guardamos, ligado a esse código, qual figurinha foi enviada, a data, a conta (se houver) e um
+          resumo (hash) do número que pediu, sem o número em texto aberto. Serve para descobrir de onde saiu uma
+          figurinha que esteja circulando com conteúdo ilegal ou que viole direitos, e para atender ordem
+          judicial. Esse registro é apagado depois de 6 meses.
+        </p>
+        <p>
+          Quem não tem crédito na conta recebe a figurinha com o selo &ldquo;Figurinhas com áudio&rdquo; no canto.
+          Com crédito, ela vai sem selo.
+        </p>
       </LegalSection>
 
       <LegalSection title="5. Pagamentos">
@@ -89,7 +100,7 @@ export default function PrivacidadePage() {
           </li>
           <li>
             <strong>Segurança e prevenção de abuso</strong> (registro de sessões, limite de pedidos, verificação
-            de robôs): legítimo interesse.
+            de robôs, código de rastreio das figurinhas enviadas): legítimo interesse.
           </li>
           <li>
             <strong>Registro de quem publicou</strong> (IP, data e hora): cumprimento de obrigação legal (Marco
@@ -127,7 +138,8 @@ export default function PrivacidadePage() {
           <li>Figurinhas públicas: enquanto estiverem no feed. Privadas: até você pedir a remoção.</li>
           <li>Dados da conta, pacotes e extrato: enquanto a conta existir.</li>
           <li>Registros de compra: pelo prazo que a lei fiscal e o Código de Defesa do Consumidor pedem.</li>
-          <li>Número de WhatsApp sem conta, cota e limite de pedidos: só em memória, sem gravação.</li>
+          <li>Cota e limite de pedidos do WhatsApp: só em memória, sem gravação.</li>
+          <li>Código de rastreio de cada figurinha enviada, com o hash do número que pediu: 6 meses, depois apagado.</li>
           <li>IP de quem publicou uma figurinha: 6 meses, depois apagado.</li>
           <li>Pedidos de remoção de conteúdo: pelo tempo de resolver o pedido e de responder a eventual processo.</li>
         </LegalList>

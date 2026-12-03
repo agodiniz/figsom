@@ -6,11 +6,14 @@
  * com som. Com PACOTE-<id>, manda todas as figurinhas do pacote, uma depois da outra.
  * Também aceita um link de TikTok, Instagram ou YouTube, com início opcional.
  * Qualquer outra mensagem fica sem resposta, para o bot poder rodar num número de uso pessoal.
- * Não grava números de telefone nem conteúdo de conversas.
+ * Não grava conteúdo de conversas. De cada envio grava só o código de rastreio, com um hash do número (trace.ts).
+ * Quem não tem crédito recebe a figurinha com o selo do site (assets/selo.png).
  *
  * Cliente não oficial (Baileys). O número pode ser bloqueado pelo WhatsApp.
  */
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import makeWASocket, {
   Browsers, DisconnectReason, fetchLatestWaWebVersion, getBinaryNodeChild, isJidBroadcast,
   isJidGroup, isJidNewsletter, normalizeMessageContent, useMultiFileAuthState,
@@ -26,11 +29,13 @@ import {
   parsePhoneCode, parseStickerCode, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
   SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
 } from './request.ts';
-import { Billing, createWallet, DailyQuota, phoneFromJid, type ChargeDetail } from './credits.ts';
+import { Billing, createWallet, DailyQuota, needsWatermark, phoneFromJid, type ChargeDetail } from './credits.ts';
 import { createHeartbeat } from './heartbeat.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
+import { createTraceLog, newTraceId, type Origin } from './trace.ts';
+import { addStickerMetadata } from './webp.ts';
 
 const DATABASE_URL = process.env.DATABASE_URL?.trim();
 const AUTH_DIR = process.env.AUTH_DIR || './sessao';
@@ -47,6 +52,9 @@ const MAX_AGE_SECONDS = 120;
 /** Vídeo de link maior que isso: baixa só o trecho da figurinha. */
 const MAX_LINK_BYTES = 50 * 1024 * 1024;
 const STICKER_META = { packName: 'Figurinhas com áudio', publisher: new URL(SITE_URL).host };
+/** Selo de quem não tem crédito (assets/selo.png). WATERMARK=off desliga. */
+const WATERMARK_FILE =
+  process.env.WATERMARK === 'off' ? undefined : process.env.WATERMARK_FILE || fileURLToPath(new URL('../assets/selo.png', import.meta.url));
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'silent' });
 const log = (...parts: unknown[]) => console.log(`[${new Date().toISOString()}]`, ...parts);
@@ -79,6 +87,7 @@ const billing = new Billing(new DailyQuota(FREE_PER_DAY), wallet, (message) => l
 /** Confirmações de WhatsApp por chat a cada 10 minutos: o código tem 50 bits, mas não custa barrar chute. */
 const confirmLimiter = new SenderLimiter(5, 10 * 60_000);
 const heartbeat = createHeartbeat(DATABASE_URL, (message) => logError(message));
+const traceLog = createTraceLog(DATABASE_URL);
 
 let socket: WASocket;
 let reconnectAttempt = 0;
@@ -111,41 +120,55 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-type Prepare = () => Promise<ConvertedSticker | undefined>;
+/** `watermark`: com o selo do site, para quem não tem crédito. */
+type Prepare = (watermark: boolean) => Promise<ConvertedSticker | undefined>;
 
-async function cached(key: string, work: Prepare): Promise<ConvertedSticker | undefined> {
-  const hit = cache.get(key);
+async function cached(key: string, watermark: boolean, work: (selo?: string) => Promise<ConvertedSticker | undefined>) {
+  const selo = watermark ? WATERMARK_FILE : undefined;
+  const fullKey = selo ? `${key}|selo` : key;
+  const hit = cache.get(fullKey);
   if (hit) return hit;
-  const converted = await work();
-  if (converted) cache.set(key, converted);
+  const converted = await work(selo);
+  if (converted) cache.set(fullKey, converted);
   return converted;
 }
 
 /** Figurinha publicada no site. */
-const fromSite = (id: string): Prepare => () =>
-  cached(id, async () => {
+const fromSite = (id: string): Prepare => (watermark) =>
+  cached(id, watermark, async (selo) => {
     const source = await findSticker(id);
     if (!source) return undefined;
-    return convertSticker(await downloadSource(source.url), STICKER_META);
+    return convertSticker(await downloadSource(source.url), STICKER_META, { watermark: selo });
   });
 
 /** Figurinha de um pacote: a linha já veio na consulta do pacote. */
-const fromPack = (source: StickerSource): Prepare => () =>
-  cached(source.id, async () => convertSticker(await downloadSource(source.url), STICKER_META));
+const fromPack = (source: StickerSource): Prepare => (watermark) =>
+  cached(source.id, watermark, async (selo) =>
+    convertSticker(await downloadSource(source.url), STICKER_META, { watermark: selo }));
 
 /** Vídeo de TikTok, Instagram ou YouTube. */
-const fromLink = ({ link, start }: LinkRequest): Prepare => () =>
-  cached(`link|${start}|${link.url}`, async () => {
+const fromLink = ({ link, start }: LinkRequest): Prepare => (watermark) =>
+  cached(`link|${start}|${link.url}`, watermark, async (selo) => {
     const video = await downloadFromLink(link, {
       maxBytes: MAX_LINK_BYTES,
       clip: { start, seconds: MAX_SECONDS },
       log: (message) => logError(`[${PLATFORM_NAME[link.platform]}] ${message}`),
     });
-    return convertSticker(video.buffer, STICKER_META, { start: video.startApplied ? 0 : start });
+    return convertSticker(video.buffer, STICKER_META, { start: video.startApplied ? 0 : start, watermark: selo });
   });
 
-/** Manda uma figurinha: com som quando dá, senão animada e muda (com o motivo em `notice`). */
-async function sendSticker(jid: string, sticker: ConvertedSticker): Promise<{ withSound: boolean; notice?: string }> {
+/** De onde veio o pedido e quem pediu, para o registro de rastreio (trace.ts). */
+type Trace = { requester: string; userId?: string; origin: Origin; detail: ChargeDetail; watermarked: boolean };
+
+/**
+ * Manda uma figurinha: com som quando dá, senão animada e muda (com o motivo em `notice`).
+ * Cada envio leva um código de rastreio novo no EXIF, gravado em sticker_sends.
+ */
+async function sendSticker(
+  jid: string, converted: ConvertedSticker, trace: Trace,
+): Promise<{ withSound: boolean; notice?: string }> {
+  const traceId = newTraceId();
+  const sticker = { ...converted, sticker: addStickerMetadata(converted.sticker, { ...STICKER_META, packId: traceId }) };
   let withSound = false;
   let notice: string | undefined;
   if (sticker.audio) {
@@ -162,6 +185,17 @@ async function sendSticker(jid: string, sticker: ConvertedSticker): Promise<{ wi
   if (!withSound) {
     await socket.sendMessage(jid, { sticker: sticker.sticker, isAnimated: true, width: 512, height: 512 });
   }
+  await traceLog
+    .record({
+      traceId,
+      stickerId: trace.detail.stickerId,
+      userId: trace.userId,
+      requester: trace.requester,
+      origin: trace.origin,
+      note: trace.detail.note,
+      watermarked: trace.watermarked,
+    })
+    .catch((error) => logError('Não consegui registrar o envio:', errorText(error)));
   return { withSound, notice };
 }
 
@@ -193,10 +227,15 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
       }
       await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
       try {
-        const sticker = await fromPack(source)();
+        const watermarked = needsWatermark(payer);
+        const sticker = await fromPack(source)(watermarked);
         if (sticker) {
-          const { withSound } = await sendSticker(jid, sticker);
-          if (withSound) await billing.charge(jid, payer, { stickerId: source.id, note: `Pacote ${pack.name}` });
+          const detail = { stickerId: source.id, note: `Pacote ${pack.name}` };
+          const { withSound } = await sendSticker(jid, sticker, {
+            requester: phone ?? jid, userId: payer.account?.userId,
+            origin: 'pacote', detail, watermarked,
+          });
+          if (withSound) await billing.charge(jid, payer, detail);
           sent++;
         }
       } catch (error) {
@@ -214,7 +253,9 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
   }
 }
 
-async function deliver(jid: string, phone: string | undefined, prepare: Prepare, detail: ChargeDetail): Promise<void> {
+async function deliver(
+  jid: string, phone: string | undefined, prepare: Prepare, detail: ChargeDetail, origin: Origin,
+): Promise<void> {
   const started = performance.now();
   try {
     // Confere antes de converter, para não gastar ffmpeg com quem não tem cota nem crédito.
@@ -224,12 +265,15 @@ async function deliver(jid: string, phone: string | undefined, prepare: Prepare,
       return;
     }
     await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
-    const sticker = await prepare();
+    const watermarked = needsWatermark(payer);
+    const sticker = await prepare(watermarked);
     if (!sticker) {
       await say(jid, NOT_FOUND_TEXT);
       return;
     }
-    const { withSound, notice } = await sendSticker(jid, sticker);
+    const { withSound, notice } = await sendSticker(jid, sticker, {
+      requester: phone ?? jid, userId: payer.account?.userId, origin, detail, watermarked,
+    });
     // Só cobra o que chegou com som. A versão muda sai de graça.
     const usage = withSound ? usageText(await billing.charge(jid, payer, detail)) : undefined;
     await say(jid, notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT));
@@ -328,7 +372,7 @@ async function onMessage(message: WAMessage): Promise<void> {
     : linkRequest
       ? { note: `Link do ${PLATFORM_NAME[linkRequest.link.platform]}` }
       : {};
-  const result = queue.add(jid, () => deliver(jid, phone, prepare, detail));
+  const result = queue.add(jid, () => deliver(jid, phone, prepare, detail, id ? 'site' : 'link'));
   if (result === 'full') await say(jid, BUSY_TEXT);
   else if (result === 'queued' && linkRequest)
     await socket.sendMessage(jid, { react: { text: '⏳', key: message.key } }).catch(() => undefined);
@@ -475,6 +519,8 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 process.on('unhandledRejection', (error) => logError('Erro não tratado:', errorText(error)));
 
 const problems = await checkTools();
+if (process.env.WATERMARK !== 'off' && WATERMARK_FILE && !existsSync(WATERMARK_FILE))
+  problems.push(`O selo não foi encontrado em "${WATERMARK_FILE}" (ou defina WATERMARK=off).`);
 if (problems.length) {
   console.error('O bot não pode começar:\n- ' + problems.join('\n- '));
   process.exit(1);

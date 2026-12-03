@@ -39,7 +39,7 @@ export type ConvertedSticker = {
 };
 
 /** Filtro de um degrau. Abaixo de 512 reduz e amplia de volta: o arquivo fica menor, a figurinha não. */
-export function stepFilter([fps, , detail]: readonly [number, number, number]): string {
+export function stepFilter([fps, , detail]: readonly [number, number, number], pixelFormat = true): string {
   const S = STICKER_SIZE;
   const steps = [
     `fps=${fps}`,
@@ -48,7 +48,7 @@ export function stepFilter([fps, , detail]: readonly [number, number, number]): 
     'setsar=1',
   ];
   if (detail < S) steps.push(`scale=${detail}:${detail}:flags=area`, `scale=${S}:${S}:flags=bicubic`);
-  steps.push('format=yuv420p');
+  if (pixelFormat) steps.push('format=yuv420p');
   return steps.join(',');
 }
 
@@ -64,11 +64,18 @@ export function audioArgs(source: string, seconds: number, output: string, start
   ];
 }
 
+/**
+ * `watermark`: PNG 512×512 transparente (assets/selo.png) aplicado por cima. Entra depois da redução dos degraus
+ * mais leves, para o selo não sair borrado.
+ */
 export function webpArgs(
-  source: string, seconds: number, step: readonly [number, number, number], output: string, start = 0,
+  source: string, seconds: number, step: readonly [number, number, number], output: string, start = 0, watermark?: string,
 ): string[] {
+  const video = watermark
+    ? ['-i', watermark, '-filter_complex', `[0:v]${stepFilter(step, false)}[v];[v][1:v]overlay=0:0:format=auto,format=yuv420p[out]`, '-map', '[out]']
+    : ['-vf', stepFilter(step)];
   return [
-    '-loglevel', 'error', ...seekArgs(start), '-t', seconds.toFixed(3), '-i', source, '-an', '-vf', stepFilter(step),
+    '-loglevel', 'error', ...seekArgs(start), '-t', seconds.toFixed(3), '-i', source, ...video, '-an',
     '-c:v', 'libwebp_anim', '-lossless', '0', '-quality', String(step[1]), '-compression_level', '4',
     '-loop', '0', '-f', 'webp', output,
   ];
@@ -84,11 +91,14 @@ async function extractAudio(source: string, seconds: number, output: string, sta
   return { audio, silent: raw !== undefined && maxVolume <= SILENCE_DB };
 }
 
-/** `start`: segundo do vídeo onde a figurinha começa (para vídeos vindos de link). */
-export type ConvertOptions = { start?: number };
+/**
+ * `start`: segundo do vídeo onde a figurinha começa (para vídeos vindos de link).
+ * `watermark`: caminho do selo, para quem não tem crédito (ver `needsWatermark` em credits.ts).
+ */
+export type ConvertOptions = { start?: number; watermark?: string };
 
 export async function convertSticker(
-  input: Buffer, meta: StickerMetadata, { start = 0 }: ConvertOptions = {},
+  input: Buffer, meta: StickerMetadata, { start = 0, watermark }: ConvertOptions = {},
 ): Promise<ConvertedSticker> {
   if (!input.length) throw new ConversionError('O arquivo da figurinha veio vazio.');
   return withTempDir(async (dir) => {
@@ -112,7 +122,7 @@ export async function convertSticker(
     let sticker: Buffer | undefined;
     for (let i = 0; i < LADDER.length && !sticker; i++) {
       const output = join(dir, `figurinha-${i}.webp`);
-      await ffmpeg(webpArgs(source, seconds, LADDER[i]!, output, start), 120_000);
+      await ffmpeg(webpArgs(source, seconds, LADDER[i]!, output, start, watermark), 120_000);
       if ((await stat(output)).size <= limit) sticker = addStickerMetadata(await readFile(output), meta);
     }
     if (!sticker) throw new ConversionError('Não consegui deixar a figurinha abaixo de 500 KB.');

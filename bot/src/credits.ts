@@ -187,6 +187,14 @@ export type Payer =
   | { kind: 'credit'; account: Account }
   | { kind: 'none'; hasAccount: boolean };
 
+/**
+ * Selo do site na figurinha: só para quem não tem crédito. Quem tem saldo na conta recebe sem selo,
+ * inclusive quando a figurinha sai pela cota grátis do dia.
+ */
+export function needsWatermark(payer: Payer): boolean {
+  return !(payer.kind !== 'none' && payer.account && payer.account.balance > 0);
+}
+
 export class Billing {
   constructor(
     private readonly quota: DailyQuota,

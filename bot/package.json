@@ -13,7 +13,8 @@
     "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --env-file-if-exists=.env --import tsx --test test/*.test.ts",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "rastrear": "node --env-file-if-exists=.env --import tsx scripts/rastrear.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
