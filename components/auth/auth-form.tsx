@@ -182,7 +182,7 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
 
       {signingUp ? (
         <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
-          <Field id="auth-phone" label="Celular" {...field("phone")} error={null} invalid={Boolean(errors.phone)}>
+          <Field id="auth-phone" label="Celular (o do seu WhatsApp)" {...field("phone")} error={null} invalid={Boolean(errors.phone)}>
             <Input
               id="auth-phone"
               name="phone"
@@ -233,8 +233,8 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
             </div>
           ) : null}
           <p id={hintId} className="col-span-2 -mt-1.5 text-xs leading-relaxed text-[#111B21]/55">
-            Use o celular com DDD. Celular e idade ficam só na sua conta e não aparecem no site. É preciso ter{" "}
-            {MIN_AGE} anos ou mais.
+            Use o número do WhatsApp com DDD: depois do cadastro, você ativa a conta mandando uma mensagem ao bot por
+            ele. Celular e idade ficam só na sua conta e não aparecem no site. É preciso ter {MIN_AGE} anos ou mais.
           </p>
         </div>
       ) : null}
