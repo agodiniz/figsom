@@ -11,6 +11,7 @@
   "scripts": {
     "build": "node scripts/fetch-yt-dlp.mjs bin/yt-dlp",
     "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
+    "start:reserva": "node --env-file-if-exists=.env.reserva --import tsx src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --env-file-if-exists=.env --import tsx --test test/*.test.ts",
     "check": "npm run typecheck && npm test",

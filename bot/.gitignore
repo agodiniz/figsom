@@ -2,4 +2,5 @@ node_modules/
 sessao/
 sessao-*/
 .env
+.env.reserva
 bin/
