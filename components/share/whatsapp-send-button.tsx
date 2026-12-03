@@ -8,7 +8,7 @@ import { StickerIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { MessageCircleIcon } from "@/components/icons/message-circle"
 import { SendIcon } from "@/components/icons/send"
-import { useBotDown } from "@/hooks/use-bot-down"
+import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { cn } from "@/lib/utils"
 import { isIOSDevice } from "@/lib/export-plan"
 import {
@@ -115,7 +115,8 @@ export function WhatsappSendButton({
   }
 
   const botDown = useBotDown()
-  const botHref = stickerId && !botDown ? soundStickerChatHref(stickerId) : null
+  const botNumber = useBotNumber()
+  const botHref = stickerId && !botDown ? soundStickerChatHref(stickerId, botNumber) : null
 
   return (
     <div className="grid gap-2">

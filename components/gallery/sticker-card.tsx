@@ -11,7 +11,7 @@ import { SaveToPackIcon } from "@/components/packs/save-to-pack"
 import { ReportButton } from "@/components/gallery/report-sticker"
 import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
-import { useBotDown } from "@/hooks/use-bot-down"
+import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { formatClock } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
@@ -53,7 +53,8 @@ export function StickerCard({
   const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : sticker.thumbnailUrl
   const title = sticker.title || "Figurinha"
   const botDown = useBotDown()
-  const botHref = botDown ? null : soundStickerChatHref(sticker.id)
+  const botNumber = useBotNumber()
+  const botHref = botDown ? null : soundStickerChatHref(sticker.id, botNumber)
   const showVideo = near && !broken
 
   // Perto da tela, o <video> existe (sem baixar nada: preload="none"); longe, sai do DOM.

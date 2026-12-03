@@ -11,21 +11,23 @@ import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { useBotDown } from "@/hooks/use-bot-down"
+import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { MAX_PACK_NAME, MAX_STICKERS_PER_PACK } from "@/lib/pack-rules"
+import { packChatHref } from "@/lib/whatsapp-bot"
 
 type Props = {
   id: string
   name: string
   count: number
-  whatsappHref: string | null
   botReady: boolean
 }
 
 /** Nome do pacote, ações (renomear, apagar) e o envio em lote pelo bot do WhatsApp. */
-export function PackHeader({ id, name, count, whatsappHref, botReady }: Props) {
+export function PackHeader({ id, name, count, botReady }: Props) {
   const router = useRouter()
   const botDown = useBotDown()
+  const botNumber = useBotNumber()
+  const whatsappHref = count > 0 ? packChatHref(id, name, botNumber) : null
   const [renameOpen, setRenameOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)

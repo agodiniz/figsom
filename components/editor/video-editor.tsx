@@ -18,7 +18,7 @@ import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { PUBLISHED_EVENT, publishForm, queueSticker, type StickerDraft } from "@/lib/publish-sticker"
 import { armReadySignal } from "@/lib/ready-signal"
-import { useBotDown } from "@/hooks/use-bot-down"
+import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
 import { authClient } from "@/lib/auth-client"
 import type { Visibility } from "@/lib/visibility"
@@ -785,6 +785,7 @@ function PublishStatus({
  */
 function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downloadHref: string }) {
   const botDown = useBotDown()
+  const botNumber = useBotNumber()
   const primary =
     "inline-flex h-14 w-full touch-manipulation items-center justify-center gap-2.5 rounded-full bg-[#25D366] px-5 text-base font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
   if (publish.status === "idle" || publish.status === "publishing") {
@@ -795,7 +796,7 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
       </button>
     )
   }
-  const botHref = publish.status === "published" && !botDown ? soundStickerChatHref(publish.id) : null
+  const botHref = publish.status === "published" && !botDown ? soundStickerChatHref(publish.id, botNumber) : null
   if (botHref) {
     return (
       <div className="grid gap-2">

@@ -1,6 +1,8 @@
 /**
- * Sinal de vida para o site (tabela bot_status, sql/013_bot_status.sql). Enquanto a conexão com o WhatsApp está
- * aberta, grava a hora a cada minuto. Parou de gravar, o site avisa as pessoas que o número está fora do ar.
+ * Sinal de vida para o site (tabela bot_numbers, sql/020_bot_numbers.sql). Enquanto a conexão com o WhatsApp está
+ * aberta, grava o número do bot, a prioridade e a hora a cada minuto. O site manda as pessoas para o número no ar de
+ * menor prioridade; se nenhum gravar, avisa que o WhatsApp está fora do ar. Também grava bot_status (013), que as
+ * versões antigas do site leem.
  */
 import { neon } from '@neondatabase/serverless';
 
@@ -34,10 +36,33 @@ export class Heartbeat {
   }
 }
 
-export function createHeartbeat(databaseUrl: string, onError: (message: string) => void): Heartbeat {
+/** Número do bot (só dígitos) a partir do id do Baileys, como "5511999999999:12@s.whatsapp.net". */
+export function botNumberFromId(id: string | null | undefined): string | null {
+  const digits = (id ?? '').split('@')[0]!.split(':')[0]!;
+  return /^\d{10,15}$/.test(digits) ? digits : null;
+}
+
+/** BOT_PRIORITY: 0 é o principal, 1 o reserva. Valor inválido vira 0. */
+export function parsePriority(value: string | undefined): number {
+  const n = Number(value ?? 0);
+  return Number.isInteger(n) && n >= 0 && n <= 100 ? n : 0;
+}
+
+export function createHeartbeat(
+  databaseUrl: string,
+  self: () => string | null,
+  priority: number,
+  onError: (message: string) => void,
+): Heartbeat {
   const sql = neon(databaseUrl);
-  return new Heartbeat(
-    () => sql`INSERT INTO bot_status (id, "seenAt") VALUES (1, NOW()) ON CONFLICT (id) DO UPDATE SET "seenAt" = NOW()`,
-    onError,
-  );
+  return new Heartbeat(async () => {
+    // bot_status primeiro: se sql/020 ainda não foi aplicado, o site antigo continua vendo o bot no ar.
+    await sql`INSERT INTO bot_status (id, "seenAt") VALUES (1, NOW()) ON CONFLICT (id) DO UPDATE SET "seenAt" = NOW()`;
+    const number = self();
+    if (!number) throw new Error('número do bot desconhecido');
+    await sql`
+      INSERT INTO bot_numbers (number, priority, "seenAt") VALUES (${number}, ${priority}, NOW())
+      ON CONFLICT (number) DO UPDATE SET priority = EXCLUDED.priority, "seenAt" = NOW()
+    `;
+  }, onError);
 }
