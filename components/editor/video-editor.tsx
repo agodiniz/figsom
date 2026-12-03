@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { WhatsappConfirmHint } from "@/components/account/whatsapp-confirm-hint"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ClapIcon } from "@/components/icons/clap"
 import { CircleAlertIcon } from "@/components/icons/custom"
@@ -813,6 +814,7 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
         <p className="text-center text-sm text-[#111B21]/65">
           Abre a conversa com a mensagem pronta. Envie e a figurinha chega com som.
         </p>
+        <WhatsappConfirmHint />
       </div>
     )
   }

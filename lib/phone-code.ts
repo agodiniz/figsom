@@ -2,8 +2,12 @@
 
 export const PHONE_CODE_PREFIX = "CONFIRMAR-"
 
+/**
+ * Mensagem que a pessoa envia ao bot. Diz o que fazer para quem cai no WhatsApp sem contexto. O bot só procura
+ * "CONFIRMAR-<código>" no texto (bot/src/request.ts), então o resto pode mudar sem mexer no bot.
+ */
 export function phoneConfirmText(code: string) {
-  return `Quero confirmar meu WhatsApp na minha conta ✅ ${PHONE_CODE_PREFIX}${code}`
+  return `Oi! Quero confirmar este WhatsApp na minha conta ✅ (é só enviar esta mensagem) ${PHONE_CODE_PREFIX}${code}`
 }
 
 /** "5511912345678" → "(11) 91234-5678". */

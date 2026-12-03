@@ -8,12 +8,15 @@ import { DownloadIcon } from "@/components/icons/download"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { dismissInstall, promptInstall, readInstallMode, subscribeInstall, type InstallMode } from "@/lib/install"
+import { readPhoneState, subscribePhoneState } from "@/lib/phone-status"
 
 /** Convite para instalar, logo na entrada. No Android e no computador abre o pedido do navegador; no iPhone explica o caminho. */
 export function InstallPrompt() {
   const mode = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallMode, () => "none")
+  // A confirmação do WhatsApp aberta tem a vez: o convite volta quando ela fecha.
+  const confirming = useSyncExternalStore(subscribePhoneState, () => readPhoneState().promptOpen, () => false)
 
-  if (mode === "none") return null
+  if (mode === "none" || confirming) return null
 
   return (
     <Dialog open onOpenChange={(open) => !open && dismissInstall()}>

@@ -51,9 +51,11 @@ export async function startPhoneConfirmation(userId: string) {
     VALUES (${userId}, ${hashPhoneCode(code)}, ${expiresAt.toISOString()})
     ON CONFLICT ("userId") DO UPDATE SET "codeHash" = EXCLUDED."codeHash", "expiresAt" = EXCLUDED."expiresAt"
   `
+  const text = phoneConfirmText(code)
   return {
     code: `${PHONE_CODE_PREFIX}${code}`,
-    href: `https://wa.me/${number}?text=${encodeURIComponent(phoneConfirmText(code))}`,
+    text,
+    href: `https://wa.me/${number}?text=${encodeURIComponent(text)}`,
     expiresAt: expiresAt.toISOString(),
   }
 }

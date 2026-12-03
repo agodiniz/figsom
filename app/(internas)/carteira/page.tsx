@@ -44,10 +44,16 @@ async function Statement() {
     phoneStatus(user.id).catch(() => null),
   ])
 
+  const confirm = phone ? (
+    <WhatsappConfirm initial={{ phone: displayPhone(phone.phone), verified: phone.verified }} botConfigured={botNumber() !== null} />
+  ) : null
+
   return (
     <div className="mt-6 grid grid-cols-1 gap-5">
+      {/* Sem confirmação, o aviso vem antes do saldo: o bot manda para cá quem ainda não confirmou. */}
+      {confirm && !phone?.verified ? confirm : null}
       <CreditWallet balance={balance} free={free} buy statement={false} />
-      {phone ? <WhatsappConfirm initial={{ phone: displayPhone(phone.phone), verified: phone.verified }} botConfigured={botNumber() !== null} /> : null}
+      {confirm && phone?.verified ? confirm : null}
 
       <h2 className="mt-2 text-xl font-bold tracking-tight">Extrato</h2>
 

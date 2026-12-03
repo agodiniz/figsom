@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { ClapIcon } from "@/components/icons/clap"
+import { WhatsappConfirmHint } from "@/components/account/whatsapp-confirm-hint"
 import { PackHeader } from "@/components/packs/pack-header"
 import { PackStickerGrid } from "@/components/packs/pack-sticker-grid"
 import { getCurrentUser } from "@/lib/auth"
@@ -46,6 +47,7 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
         count={pack.stickers.length}
         botReady={Boolean(botNumber())}
       />
+      {pack.stickers.length > 0 ? <WhatsappConfirmHint className="mt-4" /> : null}
       {pack.stickers.length === 0 ? (
         <div className="mt-8 grid justify-items-center gap-2 rounded-[2rem] bg-white p-8 text-center ring-1 ring-[#111B21]/8">
           <span className="grid size-14 place-items-center rounded-full bg-[#E6FFDA] text-[#008069]">

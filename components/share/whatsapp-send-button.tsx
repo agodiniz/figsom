@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { WhatsappConfirmHint } from "@/components/account/whatsapp-confirm-hint"
 import { AnimatedIcon, type IconComponent } from "@/components/icons/animated-icon"
 import { ArrowUpRightIcon } from "@/components/icons/arrow-up-right"
 import { ChevronRightIcon } from "@/components/icons/chevron-right"
@@ -142,6 +143,7 @@ export function WhatsappSendButton({
           />
         </a>
       ) : null}
+      {botHref ? <WhatsappConfirmHint /> : null}
       <button
         ref={buttonRef}
         type="button"

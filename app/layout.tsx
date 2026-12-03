@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
+import { WhatsappConfirmPrompt } from "@/components/account/whatsapp-confirm-prompt"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
 import { InstallPrompt } from "@/components/install/install-prompt"
 import { BottomNav } from "@/components/layout/bottom-nav"
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <BottomNav />
         <CookieConsentLoader />
         <InstallPrompt />
+        <WhatsappConfirmPrompt />
         <ServiceWorker />
         <PublishQueue />
         <PendingPixWatcher />

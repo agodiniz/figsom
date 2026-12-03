@@ -43,10 +43,16 @@ async function Store() {
   ])
   const enabled = pixProvider() !== null
 
+  const confirm = phone ? (
+    <WhatsappConfirm initial={{ phone: displayPhone(phone.phone), verified: phone.verified }} botConfigured={botNumber() !== null} />
+  ) : null
+
   return (
     <div className="mt-6 grid gap-5">
+      {/* Sem confirmação, o aviso vem antes do saldo: o bot manda para cá quem ainda não confirmou. */}
+      {confirm && !phone?.verified ? confirm : null}
       <CreditWallet balance={balance} free={free} />
-      {phone ? <WhatsappConfirm initial={{ phone: displayPhone(phone.phone), verified: phone.verified }} botConfigured={botNumber() !== null} /> : null}
+      {confirm && phone?.verified ? confirm : null}
 
       <h2 className="mt-2 text-xl font-bold tracking-tight">Quantos créditos você quer?</h2>
       {enabled ? (

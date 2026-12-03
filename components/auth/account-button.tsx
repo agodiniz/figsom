@@ -6,10 +6,14 @@ import { DropdownMenu } from "radix-ui"
 import { useSyncExternalStore } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { DollarSignIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { LogoutIcon } from "@/components/icons/logout"
 import { UserIcon } from "@/components/icons/user"
+import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
+import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
 import { authClient } from "@/lib/auth-client"
+import { openConfirmPrompt } from "@/lib/phone-status"
 import { openInstall, readInstallOffer, subscribeInstall, type InstallMode } from "@/lib/install"
 
 /** Até duas iniciais do nome ("Ana Souza" → "AS"); sem nome, a primeira letra do e-mail. */
@@ -21,7 +25,8 @@ function initials(name: string | null | undefined, email: string) {
 
 /**
  * No cabeçalho, o lugar da conta é um avatar. Visitante vê o avatar vazio (e "Entrar" no desktop);
- * quem entrou vê a foto ou as iniciais, que abrem o menu com o e-mail e o "Sair".
+ * quem entrou vê a foto ou as iniciais, que abrem o menu com o e-mail, a Carteira e o "Sair". Sem o
+ * WhatsApp confirmado (conta não ativada), um ponto no avatar e o primeiro item do menu lembram de ativar.
  */
 export function AccountButton() {
   const { data, isPending } = authClient.useSession()
@@ -50,6 +55,7 @@ export function AccountButton() {
 function AccountMenu({ user }: { user: { name: string; email: string; image?: string | null } }) {
   const router = useRouter()
   const installOffer = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallOffer, () => "none")
+  const needsConfirm = useNeedsPhoneConfirm()
   async function signOut() {
     await authClient.signOut().catch(() => undefined)
     // Apaga as páginas e figurinhas da conta guardadas para uso sem internet.
@@ -62,9 +68,9 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          aria-label={`Minha conta (${user.name || user.email})`}
+          aria-label={`Minha conta (${user.name || user.email})${needsConfirm ? ". Conta não ativada no WhatsApp" : ""}`}
           title="Minha conta"
-          className="group/account grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-[#111B21]/5 focus-visible:ring-3 focus-visible:ring-[#25D366]/50"
+          className="group/account relative grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-[#111B21]/5 focus-visible:ring-3 focus-visible:ring-[#25D366]/50"
         >
           <Avatar className="size-9 group-data-[state=open]/account:ring-2 group-data-[state=open]/account:ring-[#25D366] group-data-[state=open]/account:ring-offset-2 group-data-[state=open]/account:ring-offset-[#FCF5EB]">
             {user.image ? <AvatarImage src={user.image} alt="" /> : null}
@@ -72,6 +78,13 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
               {initials(user.name, user.email)}
             </AvatarFallback>
           </Avatar>
+          {needsConfirm ? (
+            <span
+              data-testid="account-confirm-dot"
+              aria-hidden="true"
+              className="absolute top-1 right-1 size-3 rounded-full bg-[#F5A000] ring-2 ring-[#FCF5EB]"
+            />
+          ) : null}
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -86,6 +99,28 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
             <span className="block truncate text-sm font-normal text-[#111B21]/60">{user.email}</span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="my-1 h-px bg-[#111B21]/8" />
+          {needsConfirm ? (
+            <DropdownMenu.Item
+              data-testid="account-confirm-whatsapp"
+              onSelect={openConfirmPrompt}
+              className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl bg-[#FFF3D6] px-3 py-2 text-sm font-semibold text-[#5c3d00] outline-none data-[highlighted]:bg-[#FFE9B3]"
+            >
+              <WhatsappIcon className="size-[18px] shrink-0 text-[#1DAA61]" />
+              <span className="grid">
+                Ativar conta
+                <span className="text-xs font-normal">Falta confirmar seu WhatsApp</span>
+              </span>
+            </DropdownMenu.Item>
+          ) : null}
+          <DropdownMenu.Item asChild>
+            <Link
+              href="/carteira"
+              className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+            >
+              <AnimatedIcon icon={DollarSignIcon} size={18} trigger="[role='menuitem']" />
+              Carteira
+            </Link>
+          </DropdownMenu.Item>
           {installOffer === "none" ? null : (
             <DropdownMenu.Item
               data-testid="account-install"
