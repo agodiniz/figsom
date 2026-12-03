@@ -13,6 +13,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ConversionError, ffmpeg, withTempDir } from './ffmpeg.ts';
+import { resolveSafeUrl, safeFetch } from './safe-fetch.ts';
 
 export type Platform = 'tiktok' | 'instagram' | 'youtube';
 export type FoundLink = { url: string; platform: Platform };
@@ -135,7 +136,7 @@ const SOURCES: Record<Platform, Source[]> = {
 
 /** Baixa um arquivo inteiro, desistindo se passar de `maxBytes`. */
 async function fetchLimited(c: Candidate, maxBytes: number): Promise<Buffer> {
-  const res = await fetch(c.url, { headers: { 'User-Agent': UA, ...c.headers }, redirect: 'follow', signal: AbortSignal.timeout(90_000) });
+  const { response: res } = await safeFetch(c.url, { headers: { 'User-Agent': UA, ...c.headers }, signal: AbortSignal.timeout(90_000) });
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
   const type = res.headers.get('content-type') ?? '';
   if (/text\/html|application\/json/.test(type)) throw new Error(`resposta não é vídeo (${type})`);
@@ -163,9 +164,10 @@ async function fetchClip(c: Candidate, clip: LinkClip, maxBytes: number): Promis
   return withTempDir(async (dir) => {
     const out = join(dir, 'corte.mp4');
     const headers = Object.entries(c.headers ?? {}).map(([k, v]) => `${k}: ${v}\r\n`).join('');
+    const url = await resolveSafeUrl(c.url, { 'User-Agent': UA, ...c.headers });
     await ffmpeg([
       '-loglevel', 'error', '-protocol_whitelist', 'https,tls,tcp', '-user_agent', UA, ...(headers ? ['-headers', headers] : []),
-      ...(clip.start > 0 ? ['-ss', clip.start.toFixed(3)] : []), '-t', clip.seconds.toFixed(3), '-i', c.url,
+      ...(clip.start > 0 ? ['-ss', clip.start.toFixed(3)] : []), '-t', clip.seconds.toFixed(3), '-i', url,
       '-map', '0:v:0', '-map', '0:a:0?',
       ...(clip.start > 0 ? ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-c:a', 'aac', '-b:a', '160k'] : ['-c', 'copy']),
       '-movflags', '+faststart', out,

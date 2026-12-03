@@ -46,7 +46,7 @@ type PublishState =
 
 const VISIBILITY_OPTIONS: { value: Visibility; label: string; hint: string }[] = [
   { value: "publica", label: "Pública", hint: "Aparece no feed e na busca para todo mundo." },
-  { value: "privada", label: "Privada", hint: "Fica fora do feed e da busca. Você recebe pelo WhatsApp." },
+  { value: "privada", label: "Privada", hint: "Fica fora do feed e da busca. Não é secreta: quem tiver o código dela também consegue abrir." },
 ]
 
 /**

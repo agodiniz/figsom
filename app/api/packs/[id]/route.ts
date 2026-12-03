@@ -22,7 +22,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/packs
 export async function PATCH(request: Request, { params }: RouteContext<"/api/packs/[id]">) {
   const user = await requireUser(request)
   if (user instanceof NextResponse) return user
-  const limited = writeLimited(request, user)
+  const limited = await writeLimited(request, user)
   if (limited) return limited
   const { id } = await params
   if (!isUuid(id)) return json(NOT_FOUND, 404)
@@ -39,7 +39,7 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/pac
 export async function DELETE(request: Request, { params }: RouteContext<"/api/packs/[id]">) {
   const user = await requireUser(request)
   if (user instanceof NextResponse) return user
-  const limited = writeLimited(request, user)
+  const limited = await writeLimited(request, user)
   if (limited) return limited
   const { id } = await params
   if (!isUuid(id)) return json(NOT_FOUND, 404)

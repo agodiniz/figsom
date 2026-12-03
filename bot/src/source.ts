@@ -20,7 +20,7 @@ export function createStickerLookup(databaseUrl: string) {
   const sql = neon(databaseUrl);
   return async function findSticker(id: string): Promise<StickerSource | undefined> {
     const rows = (await sql`
-      SELECT id, title, "whatsappUrl", "videoUrl" FROM stickers WHERE id = ${id} LIMIT 1
+      SELECT id, title, "whatsappUrl", "videoUrl" FROM stickers WHERE id = ${id} AND "hiddenAt" IS NULL LIMIT 1
     `) as { id: string; title: string | null; whatsappUrl: string | null; videoUrl: string }[];
     const row = rows[0];
     if (!row) return undefined;
@@ -58,7 +58,7 @@ export function createPackLookup(databaseUrl: string, maxStickers = 30) {
       FROM packs p
       JOIN pack_stickers ps ON ps."packId" = p.id
       JOIN stickers s ON s.id = ps."stickerId"
-      WHERE p.id = ${id} AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = p."userId")
+      WHERE p.id = ${id} AND s."hiddenAt" IS NULL AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = p."userId")
       ORDER BY ps."addedAt" ASC
       LIMIT ${maxStickers}
     `) as { name: string; id: string; title: string | null; whatsappUrl: string | null; videoUrl: string }[];

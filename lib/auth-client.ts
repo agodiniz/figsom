@@ -16,6 +16,8 @@ const AUTH_ERRORS: Record<string, string> = {
   PASSWORD_TOO_SHORT: "A senha precisa ter pelo menos 8 caracteres.",
   PASSWORD_TOO_LONG: "A senha é longa demais.",
   INVALID_EMAIL: "Esse e-mail não parece válido.",
+  EMAIL_NOT_VERIFIED: "Confirme seu e-mail para entrar. Mandamos o link de novo: confira a caixa de entrada e o spam.",
+  INVALID_TOKEN: "Esse link expirou ou já foi usado. Peça outro.",
 }
 
 export function authErrorMessage(error: { code?: string; status?: number; message?: string } | null | undefined) {

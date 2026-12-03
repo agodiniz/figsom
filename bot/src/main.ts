@@ -23,7 +23,8 @@ import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
   BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, noCreditsText, NOT_FOUND_TEXT,
   PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText, packShortText, packStartText, parseLinkRequest, parsePackCode,
-  parseStickerCode, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
+  parsePhoneCode, parseStickerCode, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
+  SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
 } from './request.ts';
 import { Billing, createWallet, DailyQuota, phoneFromJid, type ChargeDetail } from './credits.ts';
 import { createHeartbeat } from './heartbeat.ts';
@@ -64,7 +65,10 @@ const packLimiter = new SenderLimiter(MAX_PACKS_PER_SENDER, 10 * 60_000);
 /** Aviso de limite: no máximo um por número a cada hora. */
 const limitNotice = new SenderLimiter(1, 60 * 60_000);
 const cache = new LruCache<ConvertedSticker>(40);
-const billing = new Billing(new DailyQuota(FREE_PER_DAY), createWallet(DATABASE_URL), (message) => logError(message));
+const wallet = createWallet(DATABASE_URL);
+const billing = new Billing(new DailyQuota(FREE_PER_DAY), wallet, (message) => logError(message));
+/** Confirmações de WhatsApp por chat a cada 10 minutos: o código tem 50 bits, mas não custa barrar chute. */
+const confirmLimiter = new SenderLimiter(5, 10 * 60_000);
 const heartbeat = createHeartbeat(DATABASE_URL, (message) => logError(message));
 
 let socket: WASocket;
@@ -236,6 +240,25 @@ async function deliver(jid: string, phone: string | undefined, prepare: Prepare,
   }
 }
 
+/** Confirma o WhatsApp na conta do site com o código gerado na Carteira. */
+async function confirmPhone(jid: string, phone: string | undefined, code: string): Promise<void> {
+  if (!confirmLimiter.take(jid)) {
+    if (limitNotice.take(jid)) await say(jid, PHONE_LIMIT_TEXT);
+    return;
+  }
+  if (!phone) {
+    await say(jid, PHONE_UNKNOWN_TEXT);
+    return;
+  }
+  try {
+    const account = await wallet.confirmPhone(phone, code);
+    await say(jid, account ? phoneConfirmedText(account.name, account.email, SITE_URL) : PHONE_NOT_CONFIRMED_TEXT);
+  } catch (error) {
+    logError('Não consegui confirmar o WhatsApp:', errorText(error));
+    await say(jid, ERROR_TEXT);
+  }
+}
+
 /** DEBUG=true: registra como cada mensagem chegou, sem número nem texto. */
 const DEBUG = process.env.DEBUG === 'true';
 
@@ -262,6 +285,11 @@ async function onMessage(message: WAMessage): Promise<void> {
 
   const text = messageText(normalizeMessageContent(message.message));
   const phone = phoneFromJid(jid, message.key.remoteJidAlt);
+  const phoneCode = parsePhoneCode(text);
+  if (phoneCode) {
+    await confirmPhone(jid, phone, phoneCode);
+    return;
+  }
   const packId = parsePackCode(text);
   if (packId) {
     if (!packLimiter.take(jid)) {

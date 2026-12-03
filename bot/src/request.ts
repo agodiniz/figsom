@@ -15,6 +15,24 @@ export function parsePackCode(text: string): string | undefined {
   return PACK_CODE.exec(text)?.[1]?.toLowerCase();
 }
 
+const PHONE_CODE = /\bCONFIRMAR-([A-HJ-KM-NP-Z2-9]{10})\b/i;
+
+/** Código de confirmação do WhatsApp gerado no site ("… CONFIRMAR-ABCD234XYZ"), ou undefined. */
+export function parsePhoneCode(text: string): string | undefined {
+  return PHONE_CODE.exec(text)?.[1]?.toUpperCase();
+}
+
+export function phoneConfirmedText(name: string, email: string, site: string): string {
+  const first = name.trim().split(/\s+/)[0] || 'tudo certo';
+  return `Pronto, ${first}! Este WhatsApp agora está confirmado na conta ${email}. Seus créditos e suas grátis do dia valem aqui. Saldo e extrato: ${site}/carteira`;
+}
+
+export const PHONE_NOT_CONFIRMED_TEXT =
+  'Não consegui confirmar. O código expirou (vale 30 minutos) ou o celular cadastrado na conta não é este WhatsApp. Confira o celular na Carteira do site e gere outro código.';
+export const PHONE_UNKNOWN_TEXT =
+  'Não consegui ver o número deste WhatsApp para confirmar. Tente de novo pelo app do WhatsApp no celular.';
+export const PHONE_LIMIT_TEXT = 'Muitas tentativas de confirmação. Espera uns minutos e tenta de novo.';
+
 /** "42", "42s", "0:42", "1:02:03", "0:42.5" → segundos. */
 export function parseTime(token: string): number | undefined {
   const t = token.trim().toLowerCase();
@@ -155,7 +173,7 @@ export function noCreditsText(site: string, freePerDay: number, hasAccount: bool
       : 'As figurinhas com som usam créditos.';
   const how = hasAccount
     ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99): ${site}/creditos`
-    : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99): ${site}/cadastro`;
+    : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99): ${site}/cadastro\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
   return `${free}\n\n${how}`;
 }
 

@@ -10,6 +10,8 @@ export const MAX_NAME = 80
 export const USER_FIELDS = {
   phone: { type: "string", required: true, input: true },
   age: { type: "number", required: true, input: true },
+  /** Celular confirmado pelo próprio WhatsApp (o bot marca). Ninguém muda pelo site: input false. */
+  phoneVerified: { type: "boolean", required: false, input: false, defaultValue: false },
 } as const
 
 /* Nome completo */

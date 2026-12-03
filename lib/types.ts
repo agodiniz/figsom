@@ -8,6 +8,8 @@ export type Sticker = {
   createdAt: string
   category: string | null
   isPrivate: boolean
+  /** Saiu do ar por denúncia. Só o dono vê (em "Minhas figurinhas"). */
+  isHidden?: boolean
 }
 
 export type GalleryFilters = {

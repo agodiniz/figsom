@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await requireUser(request)
   if (user instanceof NextResponse) return user
-  const limited = writeLimited(request, user)
+  const limited = await writeLimited(request, user)
   if (limited) return limited
   const name = sanitizePackName((await readJson(request)).name)
   if (!name) return json({ error: "Dá um nome para o pacote." }, 400)

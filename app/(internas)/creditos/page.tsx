@@ -6,6 +6,10 @@ import { CreditWallet } from "@/components/credits/credit-wallet"
 import { pixProvider, pixProcessedBy } from "@/lib/pix"
 import { getCurrentUser } from "@/lib/auth"
 import { creditBalance, freeToday } from "@/lib/credits"
+import { WhatsappConfirm } from "@/components/account/whatsapp-confirm"
+import { phoneStatus } from "@/lib/phone-confirmation"
+import { displayPhone } from "@/lib/phone-code"
+import { botNumber } from "@/lib/whatsapp-bot"
 
 // Página privada: lê a sessão e o saldo na hora do pedido.
 export const instant = false
@@ -32,15 +36,17 @@ export default function CreditosPage() {
 async function Store() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fcreditos")
-  const [balance, free] = await Promise.all([
+  const [balance, free, phone] = await Promise.all([
     creditBalance(user.id).catch(() => null),
     freeToday(user.id).catch(() => null),
+    phoneStatus(user.id).catch(() => null),
   ])
   const enabled = pixProvider() !== null
 
   return (
     <div className="mt-6 grid gap-5">
       <CreditWallet balance={balance} free={free} />
+      {phone ? <WhatsappConfirm initial={{ phone: displayPhone(phone.phone), verified: phone.verified }} botConfigured={botNumber() !== null} /> : null}
 
       <h2 className="mt-2 text-xl font-bold tracking-tight">Quantos créditos você quer?</h2>
       {enabled ? (

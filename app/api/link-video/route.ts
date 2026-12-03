@@ -3,8 +3,9 @@ import { io } from "next/cache"
 import { unstable_rethrow } from "next/navigation"
 import { MAX_UPLOAD_BYTES } from "@/lib/constants"
 import { findLinkVideos, LINK_USER_AGENT, LinkVideoError, type LinkCandidate } from "@/lib/link-video"
-import { clientKey, rateLimit } from "@/lib/rate-limit"
 import { safeErrorMessage } from "@/lib/sanitize"
+import { limitRequest } from "@/lib/shared-rate-limit"
+import { safeFetch } from "@/lib/safe-fetch"
 import { parseVideoLink, pausedPlatformMessage, SITE_PAUSED_PLATFORMS, VIDEO_PLATFORM_NAME } from "@/lib/whatsapp-bot"
 
 export const maxDuration = 60
@@ -15,13 +16,10 @@ export const maxDuration = 60
  */
 export async function POST(request: Request) {
   await io()
-  const limit = rateLimit(clientKey(request, "link-video"), 10, 10 * 60 * 1000)
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: "Muitos links seguidos. Espera uns minutos e tenta de novo." },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
-    )
-  }
+  const limited = await limitRequest(request, "link-video", 10, 10 * 60 * 1000, {
+    message: "Muitos links seguidos. Espera uns minutos e tenta de novo.",
+  })
+  if (limited) return limited
 
   const body = (await request.json().catch(() => null)) as { url?: unknown } | null
   const link = typeof body?.url === "string" && body.url.length <= 2048 ? parseVideoLink(body.url) : null
@@ -73,16 +71,11 @@ export async function POST(request: Request) {
 
 async function open(candidate: LinkCandidate) {
   try {
-    const response = await fetch(candidate.url, {
+    const response = await safeFetch(candidate.url, {
       headers: { "User-Agent": LINK_USER_AGENT, ...candidate.headers },
-      redirect: "follow",
       signal: AbortSignal.timeout(45_000),
     })
     if (!response.ok || !response.body) return null
-    if (new URL(response.url).protocol !== "https:") {
-      await response.body.cancel()
-      return null
-    }
     const type = response.headers.get("content-type") ?? ""
     if (/text\/html|application\/json/.test(type)) {
       await response.body.cancel()

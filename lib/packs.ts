@@ -58,12 +58,12 @@ export async function listPacks(userId: string): Promise<Pack[]> {
       (
         SELECT count(*) FROM pack_stickers fs
         JOIN stickers s ON s.id = fs."stickerId"
-        WHERE fs."packId" = f.id AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = f."userId")
+        WHERE fs."packId" = f.id AND s."hiddenAt" IS NULL AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = f."userId")
       ) AS count,
       ARRAY(
         SELECT s."thumbnailUrl" FROM pack_stickers fs
         JOIN stickers s ON s.id = fs."stickerId"
-        WHERE fs."packId" = f.id AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = f."userId")
+        WHERE fs."packId" = f.id AND s."hiddenAt" IS NULL AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = f."userId")
         ORDER BY fs."addedAt" DESC
         LIMIT 4
       ) AS covers
@@ -95,7 +95,7 @@ export async function getPack(userId: string, packId: string): Promise<PackWithS
     SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s.duration, s."createdAt", s.category, s."isPrivate"
     FROM pack_stickers fs
     JOIN stickers s ON s.id = fs."stickerId"
-    WHERE fs."packId" = ${packId} AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = ${userId})
+    WHERE fs."packId" = ${packId} AND s."hiddenAt" IS NULL AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = ${userId})
     ORDER BY fs."addedAt" ASC
   `
   const stickers = (rows as Parameters<typeof mapSticker>[0][]).map(mapSticker)
@@ -140,7 +140,7 @@ export async function addStickerToPack(userId: string, packId: string, stickerId
       EXISTS (SELECT 1 FROM packs WHERE id = ${packId} AND "userId" = ${userId}) AS pack,
       EXISTS (
         SELECT 1 FROM stickers s
-        WHERE s.id = ${stickerId} AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = ${userId})
+        WHERE s.id = ${stickerId} AND s."hiddenAt" IS NULL AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = ${userId})
       ) AS sticker
   `) as { pack: boolean; sticker: boolean }[]
   if (!owned[0]?.pack) throw new PackError("Pacote não encontrado.", 404)

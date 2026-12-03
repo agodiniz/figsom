@@ -5,6 +5,7 @@
  * a grátis usada também entra em credit_ledger (reason 'free', delta 0), para o site mostrar no extrato e a
  * cota não voltar inteira se o bot reiniciar.
  */
+import { createHash } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 
 /** Número do WhatsApp em dígitos, a partir do chat. Em chats @lid, o número vem em `alt` (key.remoteJidAlt). */
@@ -70,9 +71,31 @@ export type Account = { userId: string; balance: number; /** Grátis já usadas 
 /** O que entra no extrato do site junto com o gasto: a figurinha da galeria e de onde veio o pedido. */
 export type ChargeDetail = { stickerId?: string; note?: string };
 
+/** Hash do código de confirmação do WhatsApp, igual ao do site (lib/phone-confirmation.ts). */
+export function hashPhoneCode(code: string): string {
+  return createHash('sha256').update(code.toUpperCase()).digest('hex');
+}
+
+/** Conta que confirmou este WhatsApp: nome e e-mail mascarado, para a resposta do bot. */
+export type ConfirmedAccount = { name: string; email: string };
+
+/** "maria.silva@gmail.com" → "ma***@gmail.com". */
+export function maskEmail(email: string): string {
+  const [local = '', domain = ''] = email.split('@');
+  return `${local.slice(0, 2)}***@${domain}`;
+}
+
 export type Wallet = {
-  /** Conta do site com este celular. Se houver mais de uma, a de maior saldo. */
+  /**
+   * Conta do site que confirmou este WhatsApp. Só número confirmado conta: o celular do cadastro não é
+   * conferido, e qualquer um poderia cadastrar o número de outra pessoa.
+   */
   find(phone: string): Promise<Account | undefined>;
+  /**
+   * Confirma o WhatsApp com o código gerado no site. Vale só se o celular da conta é este número. Se outra
+   * conta já tinha o número confirmado, ela perde: quem manda do WhatsApp prova que o número é seu.
+   */
+  confirmPhone(phone: string, code: string): Promise<ConfirmedAccount | undefined>;
   /** Tira 1 crédito se o saldo der. Devolve o saldo depois, ou undefined se não havia crédito. */
   spend(userId: string, detail?: ChargeDetail): Promise<number | undefined>;
   /** Registra uma figurinha grátis no extrato da conta. Não mexe no saldo. */
@@ -91,12 +114,42 @@ export function createWallet(databaseUrl: string): Wallet {
                )::int AS "freeToday"
         FROM "user" u
         LEFT JOIN credit_ledger l ON l."userId" = u.id
-        WHERE u.phone = ANY(${phoneCandidates(phone)})
+        WHERE u."phoneVerified" AND u.phone = ANY(${phoneCandidates(phone)})
         GROUP BY u.id, u."createdAt"
         ORDER BY balance DESC, u."createdAt" ASC
         LIMIT 1
       `) as Account[];
       return rows[0];
+    },
+    async confirmPhone(phone, code) {
+      const candidates = phoneCandidates(phone);
+      const hash = hashPhoneCode(code);
+      const [, confirmed] = await sql.transaction([
+        sql`
+          UPDATE "user" SET "phoneVerified" = FALSE, "updatedAt" = NOW()
+          WHERE "phoneVerified" AND phone = ANY(${candidates})
+            AND id NOT IN (
+              SELECT c."userId" FROM phone_confirmations c JOIN "user" u ON u.id = c."userId"
+              WHERE c."codeHash" = ${hash} AND c."expiresAt" > NOW() AND u.phone = ANY(${candidates})
+            )
+            AND EXISTS (
+              SELECT 1 FROM phone_confirmations c JOIN "user" u ON u.id = c."userId"
+              WHERE c."codeHash" = ${hash} AND c."expiresAt" > NOW() AND u.phone = ANY(${candidates})
+            )
+        `,
+        sql`
+          UPDATE "user" u SET "phoneVerified" = TRUE, "updatedAt" = NOW()
+          FROM phone_confirmations c
+          WHERE c."codeHash" = ${hash} AND c."expiresAt" > NOW() AND u.id = c."userId" AND u.phone = ANY(${candidates})
+          RETURNING u.name, u.email
+        `,
+        sql`
+          DELETE FROM phone_confirmations c USING "user" u
+          WHERE c."codeHash" = ${hash} AND u.id = c."userId" AND u."phoneVerified"
+        `,
+      ]);
+      const row = (confirmed as ConfirmedAccount[])[0];
+      return row ? { name: row.name, email: maskEmail(row.email) } : undefined;
     },
     async spend(userId, detail = {}) {
       const stickerId = detail.stickerId ?? null;

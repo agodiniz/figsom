@@ -13,7 +13,7 @@ function db() {
 
 export async function listMyStickers(userId: string): Promise<Sticker[]> {
   const rows = await db()`
-    SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category, "isPrivate"
+    SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category, "isPrivate", "hiddenAt"
     FROM stickers
     WHERE "userId" = ${userId}
     ORDER BY "createdAt" DESC, id

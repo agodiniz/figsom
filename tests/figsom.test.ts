@@ -349,3 +349,40 @@ test("toda tela de abertura do iPhone existe", async () => {
   const { STARTUP_IMAGES } = await import("../lib/splash.ts")
   for (const image of STARTUP_IMAGES) await access(new URL(`../public${image.url}`, import.meta.url))
 })
+
+test("safe fetch refuses internal addresses", async () => {
+  const { isPrivateAddress } = await import("../lib/safe-fetch.ts")
+  for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1"]) {
+    assert.equal(isPrivateAddress(ip), true, ip)
+  }
+  for (const ip of ["8.8.8.8", "172.32.0.1", "2606:4700::1111"]) assert.equal(isPrivateAddress(ip), false, ip)
+})
+
+test("report reasons match the database check", async () => {
+  const { REPORT_REASONS, isReportReason } = await import("../lib/report-reasons.ts")
+  const { readFileSync } = await import("node:fs")
+  const sql = readFileSync(new URL("../sql/016_sticker_reports.sql", import.meta.url), "utf8")
+  for (const reason of REPORT_REASONS) assert.match(sql, new RegExp(`'${reason.id}'`))
+  assert.equal(isReportReason("ilegal"), true)
+  assert.equal(isReportReason("nada"), false)
+})
+
+test("phone confirmation text and display", async () => {
+  const { displayPhone, phoneConfirmText, PHONE_CODE_PREFIX } = await import("../lib/phone-code.ts")
+  assert.match(phoneConfirmText("ABCDEFGHJK"), new RegExp(`${PHONE_CODE_PREFIX}ABCDEFGHJK$`))
+  assert.equal(displayPhone("5511912345678"), "(11) 91234-5678")
+  assert.equal(displayPhone(null), null)
+})
+
+test("write routes refuse other sites and non-JSON bodies", async () => {
+  const { crossSite, readJson } = await import("../lib/pack-api.ts")
+  const url = "https://figsom.vercel.app/api/packs"
+  assert.equal(crossSite(new Request(url, { method: "POST", headers: { origin: "https://figsom.vercel.app" } })), null)
+  assert.equal(crossSite(new Request(url, { method: "POST" })), null)
+  assert.equal(crossSite(new Request(url, { method: "POST", headers: { origin: "https://evil.example" } }))?.status, 403)
+  assert.equal(crossSite(new Request(url, { method: "POST", headers: { "sec-fetch-site": "cross-site" } }))?.status, 403)
+  const form = new Request(url, { method: "POST", headers: { "content-type": "text/plain" }, body: '{"name":"x"}' })
+  assert.deepEqual(await readJson(form), {})
+  const json = new Request(url, { method: "POST", headers: { "content-type": "application/json" }, body: '{"name":"x"}' })
+  assert.deepEqual(await readJson(json), { name: "x" })
+})

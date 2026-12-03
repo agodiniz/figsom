@@ -2,10 +2,10 @@ import { NextResponse } from "next/server"
 import { creditFailure } from "@/lib/credit-api"
 import { findCreditPackage, pixDescription } from "@/lib/credit-packages"
 import { attachPix, cancelOrder, creditBalance, createOrder, expireOrder, failOrder, getOrder, markPaid } from "@/lib/credits"
-import { json, readJson, requireUser } from "@/lib/pack-api"
+import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
 import { checkPix, createPix, pixDevMode, pixProvider } from "@/lib/pix"
-import { clientKey, rateLimit } from "@/lib/rate-limit"
+import { limitRequest } from "@/lib/shared-rate-limit"
 
 const PIX_EXPIRES_IN = 30 * 60
 
@@ -15,13 +15,13 @@ export async function POST(request: Request) {
   if (user instanceof NextResponse) return user
   if (!pixProvider()) return json({ error: "Os pagamentos ainda não estão configurados." }, 503)
 
-  const limit = rateLimit(`${clientKey(request, "credit-pix")}:${user.id}`, 10, 10 * 60 * 1000)
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: "Muitos Pix seguidos. Espera um pouco e tenta de novo." },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
-    )
-  }
+  const limited =
+    crossSite(request) ??
+    (await limitRequest(request, "credit-pix", 10, 10 * 60 * 1000, {
+      userId: user.id,
+      message: "Muitos Pix seguidos. Espera um pouco e tenta de novo.",
+    }))
+  if (limited) return limited
 
   const pack = findCreditPackage((await readJson(request)).pacote)
   if (!pack) return json({ error: "Escolhe um dos pacotes." }, 400)
@@ -58,6 +58,13 @@ export async function GET(request: Request) {
   if (user instanceof NextResponse) return user
   const orderId = new URL(request.url).searchParams.get("pedido")
   if (!isUuid(orderId)) return json({ error: "Pedido inválido." }, 400)
+  // Cada consulta pode perguntar ao provedor do Pix com a nossa chave: sem limite, uma pessoa em loop
+  // esgotava a cota da API e travava o Pix de todo mundo. A tela consulta a cada poucos segundos.
+  const limited = await limitRequest(request, "credit-pix-check", 40, 60 * 1000, {
+    userId: user.id,
+    message: "Muitas consultas seguidas. Espera um pouco.",
+  })
+  if (limited) return limited
 
   try {
     const order = await getOrder(user.id, orderId)
@@ -84,6 +91,13 @@ export async function DELETE(request: Request) {
   if (user instanceof NextResponse) return user
   const orderId = new URL(request.url).searchParams.get("pedido")
   if (!isUuid(orderId)) return json({ error: "Pedido inválido." }, 400)
+  const limited =
+    crossSite(request) ??
+    (await limitRequest(request, "credit-pix-check", 40, 60 * 1000, {
+      userId: user.id,
+      message: "Muitas consultas seguidas. Espera um pouco.",
+    }))
+  if (limited) return limited
 
   try {
     const order = await getOrder(user.id, orderId)

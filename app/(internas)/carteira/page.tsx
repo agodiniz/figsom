@@ -7,6 +7,10 @@ import { getCurrentUser } from "@/lib/auth"
 import { creditBalance, creditStatement, freeToday, STATEMENT_PAGE_SIZE, type StatementEntry } from "@/lib/credits"
 import { formatBRL } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { WhatsappConfirm } from "@/components/account/whatsapp-confirm"
+import { phoneStatus } from "@/lib/phone-confirmation"
+import { displayPhone } from "@/lib/phone-code"
+import { botNumber } from "@/lib/whatsapp-bot"
 
 // Página privada: lê a sessão e os lançamentos na hora do pedido.
 export const instant = false
@@ -33,15 +37,17 @@ export default function CarteiraPage() {
 async function Statement() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fcarteira")
-  const [balance, entries, free] = await Promise.all([
+  const [balance, entries, free, phone] = await Promise.all([
     creditBalance(user.id).catch(() => null),
     creditStatement(user.id).catch(() => null),
     freeToday(user.id).catch(() => null),
+    phoneStatus(user.id).catch(() => null),
   ])
 
   return (
     <div className="mt-6 grid grid-cols-1 gap-5">
       <CreditWallet balance={balance} free={free} buy statement={false} />
+      {phone ? <WhatsappConfirm initial={{ phone: displayPhone(phone.phone), verified: phone.verified }} botConfigured={botNumber() !== null} /> : null}
 
       <h2 className="mt-2 text-xl font-bold tracking-tight">Extrato</h2>
 
@@ -64,7 +70,7 @@ async function Statement() {
       )}
 
       <p className="text-center text-xs leading-relaxed text-[#111B21]/55">
-        As grátis do dia não gastam crédito. Aparecem aqui as pedidas pelo WhatsApp cadastrado na sua conta.
+        As grátis do dia não gastam crédito. Aparecem aqui as pedidas pelo WhatsApp confirmado na sua conta.
       </p>
     </div>
   )
