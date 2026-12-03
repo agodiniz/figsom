@@ -25,6 +25,8 @@ export const INSTALL_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
 export const INSTALL_CAPTURE_SCRIPT = `window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__figsomInstall=e;window.dispatchEvent(new Event("${CHANGE_EVENT}"))})`
 
 let dismissed = false
+/** Aberto pelo botão do rodapé: mostra o convite mesmo adiado. */
+let requested = false
 
 function isSnoozed() {
   if (dismissed) return true
@@ -48,11 +50,24 @@ export function isInAppBrowser(userAgent: string) {
   return /Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview/i.test(userAgent)
 }
 
-export function readInstallMode(): InstallMode {
-  if (isInstalled() || isSnoozed()) return "none"
+/** Como dá para instalar aqui, mesmo com o convite adiado. */
+export function readInstallOffer(): InstallMode {
+  if (isInstalled()) return "none"
   if (window.__figsomInstall) return "native"
   // O iPhone não tem pedido de instalação: só dá para explicar o caminho.
   return isIOSDevice() && !isInAppBrowser(navigator.userAgent) ? "ios" : "none"
+}
+
+export function readInstallMode(): InstallMode {
+  const offer = readInstallOffer()
+  if (offer === "none" || requested) return offer
+  return isSnoozed() ? "none" : offer
+}
+
+/** Reabre o convite quando a pessoa pede, depois de ter fechado. */
+export function openInstall() {
+  requested = true
+  window.dispatchEvent(new Event(CHANGE_EVENT))
 }
 
 export function subscribeInstall(notify: () => void) {
@@ -72,6 +87,7 @@ export function subscribeInstall(notify: () => void) {
 
 export function dismissInstall() {
   dismissed = true
+  requested = false
   try {
     localStorage.setItem(STORAGE_KEY, String(Date.now()))
   } catch {

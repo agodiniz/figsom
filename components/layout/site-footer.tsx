@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Logo } from "@/components/brand/logo"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
+import { InstallButton } from "@/components/install/install-button"
 import { Button } from "@/components/ui/button"
 
 export function SiteFooter() {
@@ -40,6 +41,7 @@ export function SiteFooter() {
           <Link href="/cookies" className="text-sm font-medium text-white underline-offset-4 hover:underline">
             Preferências de cookies
           </Link>
+          <InstallButton />
         </nav>
         <p className="text-xs leading-relaxed text-white/60">
           Figurinhas com áudio é um projeto independente. Não é afiliado, patrocinado nem endossado pelo WhatsApp ou
