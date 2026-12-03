@@ -23,7 +23,14 @@ const NOT_A_LINK = "Esse não parece um link de vídeo do TikTok ou do Instagram
  * qualquer lugar da página funciona e o botão Colar lê a área de transferência na hora. Só quando
  * o navegador não deixa ler (sem a API, permissão negada) o botão abre o teclado no campo.
  */
-export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<void> | void; busy: boolean }) {
+export function LinkRequest({
+  onFile,
+  busy,
+}: {
+  /** `link` é o endereço do vídeo: vai junto na publicação para a figurinha aparecer na busca por link. */
+  onFile: (file: File, link: string) => Promise<void> | void
+  busy: boolean
+}) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [link, setLink] = useState("")
@@ -67,7 +74,7 @@ export function LinkRequest({ onFile, busy }: { onFile: (file: File) => Promise<
         setLoading({ text: `Baixando o vídeo do ${name}…`, percent }),
       )
       setLoading(null)
-      await onFile(new File([blob], `${target.platform}.mp4`, { type: "video/mp4" }))
+      await onFile(new File([blob], `${target.platform}.mp4`, { type: "video/mp4" }), target.url)
       setLink("")
     } catch {
       setError(`A conexão caiu enquanto baixava o vídeo do ${name}. Tenta de novo.`)

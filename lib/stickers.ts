@@ -84,6 +84,7 @@ export async function listStickers(
             AND (${filters.category}::text IS NULL OR category = ${filters.category})
             AND (
               ${filters.sourceLink ?? null}::text IS NULL
+              OR "originLink" = ${filters.sourceLink ?? null}
               OR rtrim(regexp_replace(regexp_replace(lower(coalesce("sourceUrl", '')), '[?#].*$', ''), '^(https?://)?(www[.]|m[.])?', ''), '/')
                 = ${filters.sourceLink ?? null}
             )

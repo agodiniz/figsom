@@ -8,7 +8,8 @@ import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log
 import { limitRequest } from "@/lib/shared-rate-limit"
 import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
 import { isCategory } from "@/lib/categories"
-import { searchFilters } from "@/lib/search-link"
+import { normalizeLink, searchFilters } from "@/lib/search-link"
+import { parseVideoLink } from "@/lib/whatsapp-bot"
 import { isUuid } from "@/lib/pack-rules"
 import { listStickers } from "@/lib/stickers"
 import { parseVisibility } from "@/lib/visibility"
@@ -170,6 +171,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Envio inválido." }, { status: 400 })
   }
   const sourceHash = submission ? `envio:${submission}` : null
+  // Só link de vídeo que o site aceita (TikTok, Instagram...); outra coisa é ignorada, sem recusar a figurinha.
+  const originField = form.get("origem")
+  const origin = typeof originField === "string" && originField.length <= 500 ? parseVideoLink(originField) : null
+  const originLink = origin ? normalizeLink(origin.url) || null : null
   // Criar não pede conta; quem está conectado vira dono e acha a figurinha em "Minhas figurinhas".
   const id = crypto.randomUUID()
   const auth = blobAuth()
@@ -227,8 +232,8 @@ export async function POST(request: Request) {
     })
     thumbnailUrl = thumbBlob.url
     await sql`
-      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId", "sourceHash", "publisherIp")
-      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)})
+      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId", "sourceHash", "publisherIp", "originLink")
+      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)}, ${originLink})
     `
     forgetOldPublisherAddresses(sql)
     if (!isPrivate) {

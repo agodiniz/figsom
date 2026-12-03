@@ -83,6 +83,8 @@ function Editor() {
   const [category, setCategory] = useState<string | null>(null)
   const [categoryMissing, setCategoryMissing] = useState(false)
   const [visibility, setVisibility] = useState<Visibility>("publica")
+  // Link do TikTok/Instagram de onde veio o vídeo (nulo para vídeo do aparelho): a busca do feed acha por ele.
+  const [originLink, setOriginLink] = useState<string | null>(null)
   const categoryRef = useRef<HTMLFieldSetElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const doneRef = useRef<HTMLElement>(null)
@@ -139,7 +141,7 @@ function Editor() {
     return () => window.removeEventListener(PUBLISHED_EVENT, onPublished)
   }, [])
 
-  async function accept(file: File) {
+  async function accept(file: File, link?: string) {
     const message = validateSourceFile(file)
     if (message) {
       setError(message)
@@ -167,6 +169,7 @@ function Editor() {
       setCategory(null)
       setCategoryMissing(false)
       setVisibility("publica")
+      setOriginLink(link ?? null)
       setPhase("edit")
       const heavyPhone =
         isIOSDevice() || file.size > 40 * 1024 * 1024 || next.width * next.height > 1280 * 720
@@ -320,6 +323,7 @@ function Editor() {
       title: title.trim(),
       category: category ?? "",
       visibility,
+      origin: originLink,
     }
     if (!navigator.onLine) {
       await keepForLater(draft)

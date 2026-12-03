@@ -8,6 +8,8 @@ export type StickerDraft = {
   title: string
   category: string
   visibility: string
+  /** Link do vídeo de origem (TikTok, Instagram), quando veio de um link. Fila antiga não tem. */
+  origin?: string | null
 }
 
 export function publishForm(draft: StickerDraft) {
@@ -21,6 +23,7 @@ export function publishForm(draft: StickerDraft) {
   form.append("category", draft.category)
   form.append("visibility", draft.visibility)
   form.append("envio", draft.id)
+  if (draft.origin) form.append("origem", draft.origin)
   return form
 }
 
