@@ -19,9 +19,9 @@ const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000
 
 /**
  * Onde o aviso não abre sozinho: login e cadastro, textos legais, o editor (atrapalharia quem está no meio de
- * uma figurinha) e a Carteira e os Créditos, que já mostram o bloco no topo.
+ * uma figurinha) e os Créditos, que já mostram o bloco no topo.
  */
-const QUIET_PATHS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/termos", "/privacidade", "/cookies", "/remocao", "/carteira", "/creditos"]
+const QUIET_PATHS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/termos", "/privacidade", "/cookies", "/remocao", "/creditos"]
 
 function quiet(pathname: string) {
   return QUIET_PATHS.includes(pathname) || pathname.startsWith("/criar")

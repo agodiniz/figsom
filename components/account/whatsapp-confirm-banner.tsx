@@ -7,10 +7,8 @@ import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
 import { openConfirmPrompt } from "@/lib/phone-status"
 import { botNumber } from "@/lib/whatsapp-bot"
 
-/**
- * Onde a faixa sobra: login e cadastro, e a Carteira e os Créditos, que já mostram o passo a passo no topo.
- */
-const HIDDEN_PATHS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/carteira", "/creditos"]
+/** Onde a faixa sobra: login e cadastro, e os Créditos, que já mostram o passo a passo no topo. */
+const HIDDEN_PATHS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/creditos"]
 
 /**
  * Faixa abaixo do topo, em todo o site, enquanto a conta não está ativada no WhatsApp. Não tem "fechar": sem

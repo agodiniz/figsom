@@ -8,7 +8,7 @@ import { usePhoneState } from "@/hooks/use-phone-status"
 type Status = { phone: string | null; verified: boolean }
 
 /**
- * Bloco da Carteira e dos Créditos. O bot manda para essas páginas quem ainda não confirmou o número, então,
+ * Bloco dos Créditos (a Carteira usa a faixa do topo). O bot manda para lá quem ainda não confirmou o número, então,
  * sem confirmação, ele vem antes do saldo; depois, vira uma linha. O estado vem de lib/phone-status.ts, o mesmo
  * do modal da entrada: o servidor só dá o primeiro desenho.
  */
