@@ -49,8 +49,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" data-theme="light" className={`${figtree.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
+      {/* No <head>, e não no <body>: o PostHog insere os scripts dele antes do primeiro `body > script`,
+          o que desalinha a hidratação deste script se ele estiver no body. */}
+      <head>
         <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
+      </head>
+      <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />
