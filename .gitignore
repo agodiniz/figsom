@@ -51,3 +51,6 @@ yarn-error.log*
 
 # yt-dlp para Linux, baixado no build
 /bin/
+
+# Serena (MCP)
+/.serena/
