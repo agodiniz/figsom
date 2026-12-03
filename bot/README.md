@@ -85,8 +85,8 @@ cópia grava em `bot_numbers` (`sql/020_bot_numbers.sql`) o próprio número, li
 
 Para subir o reserva: no servidor, crie outra cópia do serviço a partir da pasta `bot/`, com um disco persistente
 próprio para `AUTH_DIR`, `BOT_PRIORITY=1` e as mesmas outras variáveis. No primeiro `npm start`, leia o QR com o
-celular do chip reserva (ou conecte uma vez localmente com `AUTH_DIR=./sessao-reserva BOT_PRIORITY=1 npm start` e
-copie a pasta para o servidor).
+celular do chip reserva. Localmente: copie `.env` para `.env.reserva`, troque `AUTH_DIR=./sessao-reserva` e
+`BOT_PRIORITY=1`, e rode `npm run start:reserva` (depois copie a pasta `sessao-reserva` para o servidor, se for o caso).
 
 ## Créditos
 
