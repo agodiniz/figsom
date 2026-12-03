@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
+import { WhatsappConfirmBanner } from "@/components/account/whatsapp-confirm-banner"
 import { WhatsappConfirmPrompt } from "@/components/account/whatsapp-confirm-prompt"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
 import { InstallPrompt } from "@/components/install/install-prompt"
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />
           <BotNotice />
+          <WhatsappConfirmBanner />
           <LowBalance />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4">
             {children}

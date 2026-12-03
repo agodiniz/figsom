@@ -56,10 +56,11 @@ test("quem não confirmou o WhatsApp vê o passo a passo ao entrar e a confirma�
   await expect(prompt.getByTestId("whatsapp-confirmed")).toBeVisible({ timeout: 10_000 })
   await page.screenshot({ path: `${shots}/whatsapp-confirm-pronto_${testInfo.project.name}.png` })
   await expect(page.getByTestId("account-confirm-dot")).toHaveCount(0)
+  await expect(page.getByTestId("whatsapp-confirm-banner")).toHaveCount(0)
   expect(bot.codes).toBe(1)
 })
 
-test("depois de \"Agora não\" o aviso não abre sozinho, mas o menu da conta abre de novo", async ({ page }) => {
+test("depois de \"Agora não\" o aviso não abre sozinho, mas a faixa e o menu da conta abrem de novo", async ({ page }, testInfo) => {
   await fakeAccount(page)
   await page.goto("/")
   const prompt = page.getByTestId("whatsapp-confirm-prompt")
@@ -70,6 +71,14 @@ test("depois de \"Agora não\" o aviso não abre sozinho, mas o menu da conta ab
   await page.reload()
   await expect(page.getByTestId("account-confirm-dot")).toBeVisible()
   await expect(prompt).toHaveCount(0)
+
+  // A faixa no topo continua em todo o site e abre o mesmo modal.
+  const banner = page.getByTestId("whatsapp-confirm-banner")
+  await expect(banner).toBeVisible()
+  await page.screenshot({ path: `${shots}/whatsapp-confirm-faixa_${testInfo.project.name}.png` })
+  await banner.getByRole("button", { name: "Ativar agora" }).click()
+  await expect(prompt).toBeVisible()
+  await prompt.getByRole("button", { name: "Agora não" }).click()
 
   await page.getByRole("button", { name: /Minha conta/ }).click()
   await page.getByTestId("account-confirm-whatsapp").click()

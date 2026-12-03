@@ -7,6 +7,7 @@ import { DollarSignIcon } from "@/components/icons/custom"
 import { XIcon } from "@/components/icons/x"
 import { useBotDown } from "@/hooks/use-bot-down"
 import { useOnline } from "@/hooks/use-online"
+import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
 import { authClient } from "@/lib/auth-client"
 import { findCreditPackage } from "@/lib/credit-packages"
 import { readCreditStatus, subscribeCreditStatus, type CreditStatus } from "@/lib/credit-status"
@@ -23,8 +24,9 @@ export function LowBalance() {
   const pathname = usePathname()
   const online = useOnline()
   const botDown = useBotDown()
-  // Com o bot parado, oferecer recarga só frustraria.
-  if (!online || botDown || !data || !status || status.userId !== data.user.id) return null
+  const needsConfirm = useNeedsPhoneConfirm()
+  // Com o bot parado, oferecer recarga só frustraria. Sem a conta ativada, a faixa de ativação vem antes.
+  if (!online || botDown || needsConfirm || !data || !status || status.userId !== data.user.id) return null
   // Na compra o aviso sobra; no editor e no login, atrapalha.
   if (["/creditos", "/criar", "/entrar", "/cadastro"].includes(pathname)) return null
   return <LowBalanceBar key={status.balance} status={status} />
