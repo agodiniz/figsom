@@ -34,12 +34,21 @@ export function crossSite(request: Request) {
   const origin = request.headers.get("origin")
   if (origin && origin !== "null") {
     try {
-      if (new URL(origin).host !== new URL(request.url).host) return json({ error: "Pedido de outro site." }, 403)
+      if (new URL(origin).host !== requestHost(request)) return json({ error: "Pedido de outro site." }, 403)
     } catch {
       return json({ error: "Pedido de outro site." }, 403)
     }
   }
   return null
+}
+
+/**
+ * Host que o navegador pediu. Não vem de request.url: com `next dev -H 0.0.0.0` ela é "0.0.0.0:43123" e nunca
+ * bate com a origem. Um site de fora não muda o Host do pedido que o navegador manda, então a defesa continua.
+ */
+function requestHost(request: Request) {
+  const header = request.headers.get("x-forwarded-host") ?? request.headers.get("host")
+  return header?.split(",")[0].trim().toLowerCase() || new URL(request.url).host
 }
 
 /** Corpo JSON. Outro Content-Type (como o text/plain de um formulário de outro site) conta como vazio. */

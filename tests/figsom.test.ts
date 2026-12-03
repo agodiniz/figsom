@@ -381,6 +381,11 @@ test("write routes refuse other sites and non-JSON bodies", async () => {
   assert.equal(crossSite(new Request(url, { method: "POST" })), null)
   assert.equal(crossSite(new Request(url, { method: "POST", headers: { origin: "https://evil.example" } }))?.status, 403)
   assert.equal(crossSite(new Request(url, { method: "POST", headers: { "sec-fetch-site": "cross-site" } }))?.status, 403)
+  // `next dev -H 0.0.0.0`: request.url fica com 0.0.0.0, mas o Host é o que o navegador pediu.
+  const dev = "http://0.0.0.0:43123/api/whatsapp/confirmar"
+  const fromDev = (origin: string) => new Request(dev, { method: "POST", headers: { origin, host: "localhost:43123" } })
+  assert.equal(crossSite(fromDev("http://localhost:43123")), null)
+  assert.equal(crossSite(fromDev("https://evil.example"))?.status, 403)
   const form = new Request(url, { method: "POST", headers: { "content-type": "text/plain" }, body: '{"name":"x"}' })
   assert.deepEqual(await readJson(form), {})
   const json = new Request(url, { method: "POST", headers: { "content-type": "application/json" }, body: '{"name":"x"}' })
