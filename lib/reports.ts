@@ -46,3 +46,43 @@ export async function reportSticker(stickerId: string, reporter: string, reason:
   `
   return { hidden: hidden.length > 0 }
 }
+
+/**
+ * Denúncia de comentário, com as mesmas regras da figurinha: o comentário sai do ar ("hiddenAt") até alguém revisar.
+ * Devolve null quando o comentário não existe, é de outra figurinha ou já saiu do ar.
+ */
+export async function reportComment(
+  stickerId: string,
+  commentId: string,
+  reporter: string,
+  reason: ReportReason,
+  userId: string | null,
+) {
+  const sql = getSql()
+  if (!sql) throw new PackError("O banco ainda não está configurado.", 503)
+  const target = await sql`
+    SELECT 1 FROM sticker_comments WHERE id = ${commentId} AND "stickerId" = ${stickerId} AND "hiddenAt" IS NULL
+  `
+  if (target.length === 0) return null
+  await sql`
+    WITH account AS (
+      SELECT EXISTS (
+        SELECT 1 FROM "user"
+        WHERE id = ${userId} AND "emailVerified" AND "createdAt" < NOW() - make_interval(days => ${TRUSTED_ACCOUNT_DAYS})
+      ) AS trusted
+    )
+    INSERT INTO comment_reports ("commentId", reporter, reason, trusted)
+    SELECT ${commentId}, ${reporter}, ${reason}, account.trusted FROM account
+    ON CONFLICT DO NOTHING
+  `
+  const hidden = await sql`
+    UPDATE sticker_comments SET "hiddenAt" = NOW()
+    WHERE id = ${commentId} AND "hiddenAt" IS NULL AND (
+      EXISTS (SELECT 1 FROM comment_reports WHERE "commentId" = ${commentId} AND reason = ANY(${SEVERE}) AND trusted)
+      OR (SELECT count(*) FROM comment_reports WHERE "commentId" = ${commentId} AND reason = ANY(${SEVERE})) >= ${HIDE_AFTER_SEVERE_REPORTS}
+      OR (SELECT count(*) FROM comment_reports WHERE "commentId" = ${commentId}) >= ${HIDE_AFTER_REPORTS}
+    )
+    RETURNING id
+  `
+  return { hidden: hidden.length > 0 }
+}

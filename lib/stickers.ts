@@ -22,6 +22,7 @@ type StickerRow = {
   reactionCount?: number | string | null
   topReactions?: unknown
   myReaction?: string | null
+  commentCount?: number | string | null
 }
 
 /** Figurinhas por página do feed (divisível por 2, 3 e 4 colunas). */
@@ -130,7 +131,7 @@ export async function listStickers(
     const favorites = cursor ? cursor.favorites : ranked ? await favoriteCategories(sql, userId) : []
     // A reação de quem pede aparece também na busca (lá a conta não ordena nada).
     const viewer = filters.userId ?? null
-    // Envios e reações ficam por fora da página já cortada: só contam as figurinhas que vão aparecer.
+    // Envios, reações e comentários ficam por fora da página já cortada: só contam as figurinhas que vão aparecer.
     const rows = (await sql`
       SELECT page.*,
         (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = page.id) AS "sendCount",
@@ -139,7 +140,8 @@ export async function listStickers(
           SELECT r.reaction, count(*) AS n FROM sticker_reactions r WHERE r."stickerId" = page.id
           GROUP BY r.reaction ORDER BY n DESC, r.reaction LIMIT ${TOP_REACTIONS}
         ) AS t) AS "topReactions",
-        (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = page.id AND r."userId" = ${viewer}) AS "myReaction"
+        (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = page.id AND r."userId" = ${viewer}) AS "myReaction",
+        (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = page.id AND c."hiddenAt" IS NULL) AS "commentCount"
       FROM (
         SELECT * FROM (
           SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
@@ -203,7 +205,8 @@ export async function getPublicSticker(id: string, viewer: string | null = null)
     const rows = (await sql`
       SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
         (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = stickers.id) AS "sendCount",
-        (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = stickers.id AND r."userId" = ${viewer}) AS "myReaction"
+        (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = stickers.id AND r."userId" = ${viewer}) AS "myReaction",
+        (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = stickers.id AND c."hiddenAt" IS NULL) AS "commentCount"
       FROM stickers
       WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
       LIMIT 1
@@ -249,5 +252,6 @@ export function mapSticker(row: StickerRow): Sticker {
     ...(row.reactionCount != null ? { reactionCount: Number(row.reactionCount) || 0 } : {}),
     ...(row.topReactions !== undefined ? { topReactions: parseReactionList(row.topReactions) } : {}),
     ...(row.myReaction !== undefined ? { myReaction: isReaction(row.myReaction) ? row.myReaction : null } : {}),
+    ...(row.commentCount != null ? { commentCount: Number(row.commentCount) || 0 } : {}),
   }
 }

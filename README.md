@@ -26,6 +26,18 @@ uma reação por figurinha, na tabela `sticker_reactions`, gravada por `PUT`/`DE
 mostra o total e a pilha das 3 reações mais usadas. Os ícones são animados, no padrão dos outros
 ([components/icons/reactions.tsx](components/icons/reactions.tsx)), brancos sobre a cor de cada reação.
 
+**Comentários** ficam no botão logo abaixo de reagir ([components/feed/comments.tsx](components/feed/comments.tsx)), numa
+folha (no celular) ou diálogo (em tela larga). Qualquer um lê; só conta comenta, responde, reage e apaga o próprio
+comentário. Há um nível de resposta, como no Instagram: responder uma resposta responde o mesmo comentário, com
+"@Nome" no começo. Os comentários vêm do mais novo para o mais antigo, 20 por página, cada um com as respostas. O
+nome aparece curto ("Tiago D."), porque o da conta é completo. Cada comentário aceita as mesmas seis reações das
+figurinhas. Tabelas `sticker_comments`, `comment_reactions` e `comment_reports` (`sql/026_sticker_comments.sql`); rotas
+em `/api/stickers/<id>/comentarios` (`GET` lista, `POST` comenta, `DELETE .../<comentário>` apaga, `PUT`/`DELETE
+.../<comentário>/reagir` e `POST .../<comentário>/denunciar`). Até 300 caracteres, 8 comentários por minuto e 200
+por dia por conta. Palavrões, termos de ódio e links barram o comentário antes de gravar
+([lib/comments.ts](lib/comments.ts), `BLOCKED_WORDS`): a comparação ignora acento, maiúsculas, números no lugar de
+letras ("p0rr4"), letras repetidas e letras separadas por espaço.
+
 Para não repetir figurinha, o feed lembra as que a pessoa viu (1,5 s no modo assistir ou 1 s com a capa na tela): o cookie
 `figsom_vistas` guarda o começo do id das últimas 150 ([lib/seen-stickers.ts](lib/seen-stickers.ts)). Com conta, as vistas
 também vão para a tabela `sticker_views` (em lotes, por `/api/stickers/vistas`), então valem em qualquer aparelho, e o
@@ -251,6 +263,9 @@ Assim uma pessoa sozinha, trocando de IP, não derruba o feed. Denúncia grave e
 para `MODERATION_EMAIL` (sem ele, para o próprio `SMTP_USER`), no máximo 40 por dia. Fora do ar, ela some do feed, da busca, dos pacotes, do `/api/media` e do bot; o dono ainda vê em
 **Minhas figurinhas**, com o aviso. O arquivo continua no Blob para revisão.
 
+Comentários têm **Denunciar** também, com as mesmas regras e motivos (`POST .../comentarios/<id>/denunciar`,
+`reportComment` em [lib/reports.ts](lib/reports.ts)): fora do ar, o comentário e as respostas dele somem da folha.
+
 Revisar no Neon:
 
 ```sql
@@ -262,6 +277,16 @@ WHERE s."hiddenAt" IS NOT NULL GROUP BY s.id ORDER BY s."hiddenAt" DESC;
 -- Denúncia improcedente: volta ao ar e zera as denúncias
 UPDATE stickers SET "hiddenAt" = NULL WHERE id = '<id>';
 DELETE FROM sticker_reports WHERE "stickerId" = '<id>';
+
+-- Comentários fora do ar, com os motivos
+SELECT c.id, c."stickerId", c.body, c."hiddenAt", array_agg(r.reason) AS motivos
+FROM sticker_comments c JOIN comment_reports r ON r."commentId" = c.id
+WHERE c."hiddenAt" IS NOT NULL GROUP BY c.id ORDER BY c."hiddenAt" DESC;
+
+-- Comentário: volta ao ar (e zera as denúncias) ou sai de vez
+UPDATE sticker_comments SET "hiddenAt" = NULL WHERE id = '<id>';
+DELETE FROM comment_reports WHERE "commentId" = '<id>';
+DELETE FROM sticker_comments WHERE id = '<id>';
 
 -- Procedente: apague também os arquivos no painel do Blob (stickers/<id>.mp4, -wa.mp4 e .jpg)
 DELETE FROM stickers WHERE id = '<id>';

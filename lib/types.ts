@@ -20,6 +20,8 @@ export type Sticker = {
   topReactions?: Reaction[]
   /** A reação da conta de quem pede; null sem reação ou sem conta. */
   myReaction?: Reaction | null
+  /** Comentários no ar, com as respostas. Só no feed público. */
+  commentCount?: number
 }
 
 export type GalleryFilters = {

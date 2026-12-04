@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { HeartIcon } from "@/components/icons/heart"
 import { REACTION_ICONS } from "@/components/icons/reactions"
+import { sheetToast } from "@/components/ui/responsive-sheet"
 import { authClient } from "@/lib/auth-client"
 import { formatCount } from "@/lib/format"
 import { DEFAULT_REACTION, REACTIONS, reactionInfo, type Reaction } from "@/lib/reactions"
@@ -22,32 +23,45 @@ const LEAVE_MS = 350
 const MOVE_TOLERANCE = 10
 
 /**
- * Reagir a uma figurinha, com a sessão e o aviso de entrar na conta. `react(null)` tira a reação.
- * Devolve false quando não reagiu (sem conta).
+ * Aviso de entrar na conta, com o botão "Entrar" que volta para a figurinha. Devolve se há conta e a função do aviso.
  */
-export function useReactToSticker(sticker: Sticker) {
-  const state = useStickerReaction(sticker)
+export function useAskLogin(stickerId: string) {
   const { data: session } = authClient.useSession()
   const router = useRouter()
   const pathname = usePathname()
   const signedIn = Boolean(session?.user)
 
-  const askLogin = useCallback(() => {
-    const back = encodeURIComponent(pathname === "/feed" ? `/feed/${sticker.id}` : pathname)
-    toast("Entre na sua conta para reagir às figurinhas.", {
-      action: { label: "Entrar", onClick: () => router.push(`/entrar?volta=${back}`) },
-    })
-  }, [pathname, router, sticker.id])
+  const askLogin = useCallback(
+    (message: string) => {
+      const back = encodeURIComponent(pathname === "/feed" ? `/feed/${stickerId}` : pathname)
+      toast(message, {
+        ...sheetToast(),
+        action: { label: "Entrar", onClick: () => router.push(`/entrar?volta=${back}`) },
+      })
+    },
+    [pathname, router, stickerId],
+  )
+
+  return { signedIn, askLogin }
+}
+
+/**
+ * Reagir a uma figurinha, com a sessão e o aviso de entrar na conta. `react(null)` tira a reação.
+ * Devolve false quando não reagiu (sem conta).
+ */
+export function useReactToSticker(sticker: Sticker) {
+  const state = useStickerReaction(sticker)
+  const { signedIn, askLogin } = useAskLogin(sticker.id)
 
   const react = useCallback(
     (next: Reaction | null) => {
       if (!signedIn) {
-        askLogin()
+        askLogin(LOGIN_TO_REACT)
         return false
       }
       navigator.vibrate?.(10)
       void setStickerReaction(sticker, state, next).then(({ result, message }) => {
-        if (result === "login") askLogin()
+        if (result === "login") askLogin(LOGIN_TO_REACT)
         else if (result === "error") toast.error(message || "Não deu para reagir agora. Tenta de novo.")
       })
       return true
@@ -58,11 +72,9 @@ export function useReactToSticker(sticker: Sticker) {
   return { state, react }
 }
 
-/**
- * Botão de reagir, como no LinkedIn: o toque reage com "amei" (ou tira a reação); segurar, ou parar o mouse em cima,
- * abre as seis reações. No celular dá para segurar, arrastar o dedo até a reação e soltar.
- * Teclado: Enter reage; seta para cima abre as reações.
- */
+const LOGIN_TO_REACT = "Entre na sua conta para reagir às figurinhas."
+
+/** Botão de reagir da figurinha (modo Assistir e prévia). O seletor é o ReactionPicker. */
 export function ReactionButton({
   sticker,
   layout,
@@ -75,6 +87,43 @@ export function ReactionButton({
   bubbleClassName: string
 }) {
   const { state, react } = useReactToSticker(sticker)
+  return (
+    <ReactionPicker
+      state={state}
+      react={react}
+      title={sticker.title || "Figurinha"}
+      layout={layout}
+      className={className}
+      bubbleClassName={bubbleClassName}
+      testId="react-sticker"
+    />
+  )
+}
+
+/**
+ * Botão de reagir, como no LinkedIn: o toque reage com "amei" (ou tira a reação); segurar, ou parar o mouse em cima,
+ * abre as seis reações. No celular dá para segurar, arrastar o dedo até a reação e soltar.
+ * Teclado: Enter reage; seta para cima abre as reações.
+ * "rail" e "row": bolha com ícone e total embaixo (figurinha). "inline": só texto, como o "Gostei" de um comentário
+ * do LinkedIn, com o nome da reação escolhida na cor dela.
+ */
+export function ReactionPicker({
+  state,
+  react,
+  title,
+  layout,
+  className,
+  bubbleClassName = "",
+  testId,
+}: {
+  state: ReactionState
+  react: (next: Reaction | null) => boolean
+  title: string
+  layout: "rail" | "row" | "inline"
+  className: string
+  bubbleClassName?: string
+  testId?: string
+}) {
   const [open, setOpen] = useState(false)
   const [hovered, setHovered] = useState<Reaction | null>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -84,8 +133,8 @@ export function ReactionButton({
   const press = useRef<{ x: number; y: number; dragging: boolean } | null>(null)
   // O toque longo já abriu as reações: o "click" que vem ao soltar não reage.
   const skipClick = useRef(false)
-  const title = sticker.title || "Figurinha"
   const rail = layout === "rail"
+  const inline = layout === "inline"
   const mine = state.mine ? reactionInfo(state.mine) : null
   // A reação que já veio da página não anima ao aparecer; a que a pessoa escolhe agora, sim.
   const [loadedWith] = useState(state.mine)
@@ -224,14 +273,14 @@ export function ReactionButton({
   return (
     <div
       ref={wrapperRef}
-      className={rail ? "relative" : "contents"}
+      className={rail ? "relative" : inline ? "relative inline-flex" : "contents"}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
       <button
         ref={buttonRef}
         type="button"
-        data-testid="react-sticker"
+        data-testid={testId}
         aria-label={label}
         aria-pressed={Boolean(state.mine)}
         aria-haspopup="true"
@@ -248,31 +297,39 @@ export function ReactionButton({
         onContextMenu={(event) => event.preventDefault()}
         className={`${className} touch-none select-none [-webkit-touch-callout:none]`}
       >
-        {/* Com reação, a bolha ganha a cor dela e o ícone fica branco, como na barra. */}
-        <span
-          className={`${bubbleClassName} transition-colors duration-200`}
-          style={mine ? { backgroundColor: mine.color, color: "#fff" } : undefined}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={mine?.id ?? "none"}
-              className="inline-flex"
-              initial={{ scale: 0.2, rotate: -20 }}
-              animate={{ scale: 1, rotate: 0 }}
-              exit={{ scale: 0.2, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 520, damping: 18 }}
+        {inline ? (
+          <span className="font-semibold" style={mine ? { color: mine.color } : undefined}>
+            {mine ? mine.label : "Reagir"}
+          </span>
+        ) : (
+          <>
+            {/* Com reação, a bolha ganha a cor dela e o ícone fica branco, como na barra. */}
+            <span
+              className={`${bubbleClassName} transition-colors duration-200`}
+              style={mine ? { backgroundColor: mine.color, color: "#fff" } : undefined}
             >
-              <AnimatedIcon
-                icon={mine ? REACTION_ICONS[mine.id] : HeartIcon}
-                size={rail ? 24 : 20}
-                autoplay={Boolean(mine) && mine?.id !== loadedWith}
-              />
-            </motion.span>
-          </AnimatePresence>
-        </span>
-        <span className="text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums">
-          {state.count > 0 ? formatCount(state.count) : "Reagir"}
-        </span>
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.span
+                  key={mine?.id ?? "none"}
+                  className="inline-flex"
+                  initial={{ scale: 0.2, rotate: -20 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  exit={{ scale: 0.2, opacity: 0 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 18 }}
+                >
+                  <AnimatedIcon
+                    icon={mine ? REACTION_ICONS[mine.id] : HeartIcon}
+                    size={rail ? 24 : 20}
+                    autoplay={Boolean(mine) && mine?.id !== loadedWith}
+                  />
+                </motion.span>
+              </AnimatePresence>
+            </span>
+            <span className="text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums">
+              {state.count > 0 ? formatCount(state.count) : "Reagir"}
+            </span>
+          </>
+        )}
       </button>
 
       <AnimatePresence>
@@ -287,8 +344,10 @@ export function ReactionButton({
             transition={{ duration: 0.16, ease: "easeOut" }}
             // Como no LinkedIn: barra larga acima do botão, um círculo colorido por reação. O vidro (glisse) fica
             // por baixo, à parte, no modo "clear" (o do glisse para vidro sobre vídeo): ele recorta o que tem dentro, e a reação do dedo precisa crescer para fora.
-            className={`absolute bottom-full z-40 mb-3 flex w-[min(calc(100vw-1.5rem),24rem)] items-center justify-between px-2 py-2 ${
-              rail ? "right-0 origin-bottom-right" : "left-1/2 -translate-x-1/2 origin-bottom"
+            className={`absolute bottom-full z-40 mb-3 flex items-center justify-between px-2 py-2 ${
+              inline
+                ? "left-0 w-[min(calc(100vw-5rem),20rem)] origin-bottom-left"
+                : `w-[min(calc(100vw-1.5rem),24rem)] ${rail ? "right-0 origin-bottom-right" : "left-1/2 -translate-x-1/2 origin-bottom"}`
             }`}
           >
             <Glass

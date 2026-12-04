@@ -407,6 +407,56 @@ test("reações: a lista bate com o CHECK do banco e a tela prevê o total", asy
   assert.deepEqual(predictReaction({ mine: "amei", count: 1, top: ["amei"] }, null), none)
 })
 
+test("comentários: filtro, texto, nome curto e cursor", async () => {
+  const lib = await import("../lib/comments.ts")
+  const { REACTIONS } = await import("../lib/reactions.ts")
+  const { readFileSync } = await import("node:fs")
+  const sql = readFileSync(new URL("../sql/026_sticker_comments.sql", import.meta.url), "utf8")
+  // As reações dos comentários são as mesmas das figurinhas, e o limite de texto é o mesmo do banco.
+  const check = sql.match(/comment_reactions_reaction_check\s+CHECK \(reaction IN \(([^)]+)\)/)?.[1] ?? ""
+  assert.deepEqual([...check.matchAll(/'([a-z]+)'/g)].map((m) => m[1]), REACTIONS.map((r) => r.id))
+  assert.match(sql, new RegExp(`BETWEEN 1 AND ${lib.COMMENT_MAX_LENGTH}\\)`))
+
+  assert.equal(lib.normalizeCommentBody("  oi\r\n\n\n\ntchau \u0000 "), "oi\n\ntchau")
+  assert.equal(lib.normalizeCommentBody("   "), null)
+  assert.equal(lib.normalizeCommentBody(42), null)
+  assert.equal(Array.from(lib.normalizeCommentBody("😂".repeat(400)) ?? "").length, lib.COMMENT_MAX_LENGTH)
+
+  const problem = (text: string) => lib.commentProblem(lib.normalizeCommentBody(text))
+  assert.equal(problem("kkkkk que figurinha boa"), null)
+  assert.equal(problem("muito foda essa, tô puto que não achei antes"), null)
+  assert.equal(problem("vou morrer de rir, se mata de rir"), null)
+  assert.equal(problem("computador"), null)
+  assert.equal(problem("PÔRRAAA"), "words")
+  assert.equal(problem("p0rr4 hein"), "words")
+  assert.equal(problem("p o r r a"), "words")
+  assert.equal(problem("seu arrombado"), "words")
+  assert.equal(problem("filho da puta"), "words")
+  assert.equal(problem("vai tomar no cu"), "words")
+  assert.equal(problem("retardada"), "words")
+  assert.equal(problem("olha meu site https://golpe.example"), "link")
+  assert.equal(problem("chama no wa.me/5511999999999"), "link")
+  assert.equal(problem("entra em golpe . com"), "link")
+  assert.equal(problem(""), "empty")
+
+  assert.equal(lib.displayName("Tiago Moraes Diniz"), "Tiago D.")
+  assert.equal(lib.displayName("Ana"), "Ana")
+  assert.equal(lib.displayName("  "), "Alguém")
+  assert.equal(lib.displayName("joão   da silva"), "joão S.")
+
+  const now = Date.parse("2026-12-04T12:00:00Z")
+  assert.equal(lib.commentAge("2026-12-04T11:59:30Z", now), "agora")
+  assert.equal(lib.commentAge("2026-12-04T11:55:00Z", now), "5 min")
+  assert.equal(lib.commentAge("2026-12-04T09:00:00Z", now), "3 h")
+  assert.equal(lib.commentAge("2026-11-20T12:00:00Z", now), "2 sem")
+
+  const cursor = lib.encodeCommentCursor("2026-12-04 12:00:00.123456+00", "abc")
+  assert.deepEqual(lib.decodeCommentCursor(cursor), { createdAt: "2026-12-04 12:00:00.123456+00", id: "abc" })
+  assert.equal(lib.decodeCommentCursor("lixo"), null)
+  assert.equal(lib.decodeCommentCursor(Buffer.from("'; DROP TABLE x|id").toString("base64url")), null)
+  assert.equal(lib.decodeCommentCursor(null), null)
+})
+
 test("phone confirmation text and display", async () => {
   const { displayPhone, phoneConfirmText, PHONE_CODE_PREFIX } = await import("../lib/phone-code.ts")
   assert.match(phoneConfirmText("ABCDEFGHJK"), new RegExp(`${PHONE_CODE_PREFIX}ABCDEFGHJK$`))

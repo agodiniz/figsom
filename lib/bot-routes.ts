@@ -10,6 +10,8 @@ export const BOT_PROTECTED_ROUTES = [
   { path: "/api/stickers", method: "POST" },
   { path: "/api/stickers", method: "GET" },
   { path: "/api/stickers/*/denunciar", method: "POST" },
+  { path: "/api/stickers/*/comentarios", method: "POST" },
+  { path: "/api/stickers/*/comentarios/*/denunciar", method: "POST" },
   { path: "/api/link-video", method: "POST" },
   { path: "/api/remocao", method: "POST" },
 ]

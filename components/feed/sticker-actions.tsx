@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { SendDialog } from "@/components/gallery/sticker-card"
 import { FlagIcon, ReportButton } from "@/components/gallery/report-sticker"
+import { CommentsButton } from "@/components/feed/comments"
 import { ReactionButton } from "@/components/feed/reactions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
@@ -19,7 +20,7 @@ type Layout = "rail" | "row"
 /**
  * Ações da figurinha no modo Assistir ("rail": coluna à direita, sobre o vídeo escuro) e na prévia do toque longo
  * ("row": linha num cartão claro). WhatsApp é a principal: maior e verde. Reagir vem primeiro, como o coração do
- * TikTok; segurar abre as outras reações.
+ * TikTok (segurar abre as outras reações), e Comentar logo depois.
  */
 export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; poster: string; layout: Layout }) {
   const title = sticker.title || "Figurinha"
@@ -41,8 +42,10 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
   )
 
   return (
-    <div className={rail ? "flex flex-col items-center gap-4" : "relative grid grid-cols-5 gap-1"} data-testid="sticker-actions">
+    <div className={rail ? "flex flex-col items-center gap-4" : "relative grid grid-cols-6 gap-0.5"} data-testid="sticker-actions">
       <ReactionButton sticker={sticker} layout={layout} className={item} bubbleClassName={bubble} />
+
+      <CommentsButton sticker={sticker} poster={poster} className={item} bubbleClassName={bubble} iconSize={rail ? 24 : 20} />
 
       {botHref ? (
         <a
