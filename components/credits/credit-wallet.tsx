@@ -96,17 +96,30 @@ function FreeLine({ free, balance }: { free: FreeToday | null; balance: number |
       ? "As grátis de hoje acabaram"
       : `${free.left} de ${free.perDay} grátis hoje`
   return (
-    <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/8 px-3 py-2.5">
-      <span className="flex shrink-0 gap-1" aria-hidden="true">
-        {Array.from({ length: free.perDay }, (_, index) => (
-          <span
-            key={index}
-            className={cn("size-2.5 rounded-full", index < free.left ? "bg-[#25D366]" : "bg-white/20")}
-          />
-        ))}
-      </span>
-      <span className="text-sm font-semibold">{label}</span>
-      <span className="ml-auto shrink-0 text-xs text-white/55">com selo · vira à meia-noite</span>
-    </div>
+    <>
+      <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/8 px-3 py-2.5">
+        <span className="flex shrink-0 flex-wrap gap-1" aria-hidden="true">
+          {Array.from({ length: free.perDay }, (_, index) => (
+            <span
+              key={index}
+              className={cn("size-2.5 rounded-full", index < free.left ? "bg-[#25D366]" : "bg-white/20")}
+            />
+          ))}
+        </span>
+        <span className="text-sm font-semibold">{label}</span>
+        <span className="ml-auto shrink-0 text-xs text-white/55">com selo · vira à meia-noite</span>
+      </div>
+      <ExtraNote free={free} />
+    </>
   )
+}
+
+/** "Inclui +2 do WhatsApp confirmado e +4 de convites." */
+function ExtraNote({ free }: { free: FreeToday }) {
+  const parts = [
+    free.extra.account > 0 ? `+${free.extra.account} do WhatsApp confirmado` : null,
+    free.extra.invite > 0 ? `+${free.extra.invite} de convites` : null,
+  ].filter(Boolean)
+  if (!parts.length) return null
+  return <p className="mt-2 text-xs text-white/60">Inclui {parts.join(" e ")}.</p>
 }

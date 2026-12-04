@@ -80,6 +80,11 @@ export default function PrivacidadePage() {
           judicial. Esse registro é apagado depois de 6 meses.
         </p>
         <p>
+          Convite: quem cria a conta pelo link de convite de outra pessoa fica ligado a ela, e ela vê na Carteira
+          quantos convites valeram, sem o seu nome nem o seu número. Para o mesmo WhatsApp não valer dois convites,
+          guardamos um resumo (hash) do número que confirmou o convite.
+        </p>
+        <p>
           Quem não tem crédito na conta recebe a figurinha com o selo &ldquo;Figurinhas com áudio&rdquo; no canto.
           Com crédito, ela vai sem selo.
         </p>

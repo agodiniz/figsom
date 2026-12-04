@@ -1,7 +1,7 @@
 import { trackServer } from "@/lib/analytics-server"
 import { getSql } from "@/lib/db"
 import { LOW_BALANCE, rechargePackage, type CreditPackage } from "@/lib/credit-packages"
-import { FREE_PER_DAY } from "@/lib/free-quota"
+import { ACCOUNT_EXTRA_PER_DAY, FREE_PER_DAY, inviteExtraToday } from "@/lib/free-quota"
 
 /**
  * Pedidos de créditos e saldo. Creditar e estornar são idempotentes: o pedido só muda de estado uma vez
@@ -151,17 +151,28 @@ export async function rechargeOffer(userId: string, balance: number) {
 }
 
 /**
- * Grátis de hoje (fuso de Brasília) já usadas pelo WhatsApp da conta. O bot só registra as grátis
- * pedidas pelo número cadastrado na conta.
+ * Grátis de hoje (fuso de Brasília) já usadas pelo WhatsApp da conta, e a cota do dia: a base, mais o extra da conta
+ * com o WhatsApp confirmado, mais o extra dos convites que viraram hoje. Mesma conta do bot (bot/src/credits.ts).
+ * O bot só registra as grátis pedidas pelo número confirmado na conta.
  */
 export async function freeToday(userId: string) {
   const rows = await db()`
-    SELECT count(*)::int AS used FROM credit_ledger
-    WHERE "userId" = ${userId} AND reason = 'free'
-      AND "createdAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
+    SELECT
+      (SELECT count(*) FROM credit_ledger
+       WHERE "userId" = ${userId} AND reason = 'free'
+         AND "createdAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
+      )::int AS used,
+      (SELECT "phoneVerified" FROM "user" WHERE id = ${userId}) AS verified,
+      (SELECT count(*) FROM invites
+       WHERE "inviterId" = ${userId}
+         AND "convertedAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
+      )::int AS invites
   `
   const used = Number(rows[0]?.used ?? 0)
-  return { used, left: Math.max(0, FREE_PER_DAY - used), perDay: FREE_PER_DAY }
+  const account = rows[0]?.verified ? ACCOUNT_EXTRA_PER_DAY : 0
+  const invite = rows[0]?.verified ? inviteExtraToday(Number(rows[0]?.invites ?? 0)) : 0
+  const perDay = FREE_PER_DAY + account + invite
+  return { used, left: Math.max(0, perDay - used), perDay, extra: { account, invite } }
 }
 
 export type FreeToday = Awaited<ReturnType<typeof freeToday>>

@@ -11,8 +11,8 @@ import { addStickerMetadata, inspectWebp, readStickerMetadata } from '../src/web
 const account = (balance: number): Account => ({ userId: 'u1', balance, freeToday: 0 });
 
 test('selo em toda grátis; só a figurinha paga com crédito sai sem', () => {
-  assert.equal(needsWatermark({ kind: 'free', left: 3 }), true);
-  assert.equal(needsWatermark({ kind: 'free', left: 3, account: account(0) }), true);
+  assert.equal(needsWatermark({ kind: 'free', left: 3, source: 'base' }), true);
+  assert.equal(needsWatermark({ kind: 'free', left: 3, account: account(0), source: 'base' }), true);
   assert.equal(needsWatermark({ kind: 'credit', account: account(2) }), false);
   assert.equal(needsWatermark({ kind: 'none', hasAccount: true }), true);
 });

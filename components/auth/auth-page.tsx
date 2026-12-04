@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { AuthForm } from "@/components/auth/auth-form"
 import { Logo } from "@/components/brand/logo"
 import { getCurrentUser } from "@/lib/auth"
+import { ACCOUNT_EXTRA_PER_DAY } from "@/lib/free-quota"
 import { safeReturnPath } from "@/lib/return-path"
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
@@ -42,6 +43,24 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
       <div className="grid gap-5">
         <p role="status" className="rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm text-[#103928]">
           Senha nova salva. Entre com ela.
+        </p>
+        <AuthForm mode={mode} returnTo={returnTo} />
+      </div>
+    )
+  }
+  if (mode === "cadastro" && params.convite === "1") {
+    const extra = ACCOUNT_EXTRA_PER_DAY
+    return (
+      <div className="grid gap-5">
+        <p role="status" className="rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm leading-relaxed text-[#103928]">
+          Você foi convidado! Crie a conta com o celular do seu WhatsApp e confirme o número no nosso bot
+          {extra > 0 ? (
+            <>
+              {" "}
+              para ganhar <strong className="font-semibold">+{extra} figurinhas grátis por dia</strong>
+            </>
+          ) : null}
+          .
         </p>
         <AuthForm mode={mode} returnTo={returnTo} />
       </div>

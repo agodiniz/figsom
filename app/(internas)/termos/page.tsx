@@ -80,6 +80,13 @@ export default function TermosPage() {
           figurinha que chega com som.
         </p>
         <p>
+          A conta com o WhatsApp confirmado ganha figurinhas grátis a mais por dia. Quem convida amigos pelo link da
+          Carteira ganha mais grátis no dia em que cada convite vale, com um teto por dia. O convite só vale quando a
+          pessoa convidada confirma o WhatsApp dela e recebe a primeira figurinha. As grátis de convite não viram
+          crédito, não tiram o selo e não acumulam para outro dia. Convites com números falsos ou repetidos podem ser
+          anulados.
+        </p>
+        <p>
           A conta é necessária para comprar créditos e para montar pacotes, que o bot manda de uma vez no
           WhatsApp. Créditos são comprados por Pix, em pacotes, sem assinatura, e não expiram. Eles não podem ser
           trocados por dinheiro nem transferidos para outra conta. O extrato da conta mostra quando os créditos

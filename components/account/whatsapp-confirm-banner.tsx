@@ -26,8 +26,8 @@ export function WhatsappConfirmBanner() {
         <WhatsappIcon className="size-5 shrink-0 text-[#1DAA61]" />
         <p className="min-w-0 flex-1">
           <strong>Ative sua conta no WhatsApp.</strong>{" "}
-          <span className="hidden sm:inline">Falta confirmar seu número para o bot reconhecer sua conta. Leva uns 10 segundos.</span>
-          <span className="sm:hidden">Falta confirmar seu número.</span>
+          <span className="hidden sm:inline">Confirme seu número para o bot reconhecer sua conta e ganhe mais grátis por dia. Leva uns 10 segundos.</span>
+          <span className="sm:hidden">Confirme o número e ganhe mais grátis.</span>
         </p>
         <button
           type="button"

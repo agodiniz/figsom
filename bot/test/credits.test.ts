@@ -23,9 +23,9 @@ test('free quota turns over at midnight in Brasília, not UTC', async () => {
   const night = new Date('2026-12-02T02:00:00Z');
   await quota.use('a', night);
   await quota.use('a', night);
-  assert.equal(await quota.left('a', night), 0);
-  assert.equal(await quota.left('b', night), 2);
-  assert.equal(await quota.left('a', new Date('2026-12-02T04:00:00Z')), 2);
+  assert.equal(await quota.left('a', undefined, night), 0);
+  assert.equal(await quota.left('b', undefined, night), 2);
+  assert.equal(await quota.left('a', undefined, new Date('2026-12-02T04:00:00Z')), 2);
 });
 
 function fakeWallet(
@@ -44,6 +44,9 @@ function fakeWallet(
       return userId ? { userId, balance: balances[userId]!, freeToday: freeToday[userId] ?? 0 } : undefined;
     },
     async confirmPhone() {
+      return undefined;
+    },
+    async convertInvite() {
       return undefined;
     },
     async useFree(userId, detail) {
@@ -83,7 +86,7 @@ test('with credit, every sticker costs 1 credit and the free quota stays for whe
   assert.deepEqual(await billing.charge(chat, await billing.payer(chat, phone)), { freeLeft: 0 });
 
   assert.deepEqual(await billing.payer(chat, phone), { kind: 'none', hasAccount: true });
-  assert.deepEqual(await billing.payer('other', undefined), { kind: 'free', left: 2 });
+  assert.deepEqual(await billing.payer('other', undefined), { kind: 'free', left: 2, source: 'base' });
   const stranger = new Billing(new DailyQuota(0), wallet);
   assert.deepEqual(await stranger.payer('x', '5521999999999'), { kind: 'none', hasAccount: false });
 });
@@ -120,6 +123,9 @@ test('a database error never blocks a free sticker and never charges twice', asy
     confirmPhone: async () => {
       throw new Error('down');
     },
+    convertInvite: async () => {
+      throw new Error('down');
+    },
   };
   const errors: string[] = [];
   const billing = new Billing(new DailyQuota(1), broken, (message) => errors.push(message));
@@ -149,4 +155,42 @@ test('phone confirmation codes hash like the site and emails are masked in the r
   const { createHash } = await import('node:crypto');
   assert.equal(hashPhoneCode('abcd234xyz'), createHash('sha256').update('ABCD234XYZ').digest('hex'));
   assert.equal(maskEmail('maria.silva@gmail.com'), 'ma***@gmail.com');
+});
+
+test('a confirmed account gets the account extra, each converted invite adds more up to the cap, in that order', async () => {
+  const { dailyLimit, freeSource, inviteExtra, invitePhoneHash } = await import('../src/credits.ts');
+  const rules = { base: 3, accountExtra: 2, perInvite: 2, inviteCap: 6 };
+  assert.equal(dailyLimit(rules, undefined), 3);
+  assert.equal(dailyLimit(rules, { userId: 'u', balance: 0, freeToday: 0 }), 5);
+  assert.equal(dailyLimit(rules, { userId: 'u', balance: 0, freeToday: 0, invitesToday: 1 }), 7);
+  assert.equal(inviteExtra(rules, 10), 6);
+  assert.deepEqual([0, 2, 3, 4, 5, 9].map((used) => freeSource(rules, used)), ['base', 'base', 'conta', 'conta', 'convite', 'convite']);
+  assert.equal(invitePhoneHash('551187654321'), invitePhoneHash('5511987654321'));
+
+  const wallet = fakeWallet({ '5511912345678': 0 });
+  const find = wallet.find.bind(wallet);
+  wallet.find = async (phone) => {
+    const account = await find(phone);
+    return account && { ...account, invitesToday: 1 };
+  };
+  const billing = new Billing(new DailyQuota(3), wallet, undefined, rules);
+  const sources: string[] = [];
+  for (;;) {
+    const payer = await billing.payer('chat', '5511912345678');
+    if (payer.kind !== 'free') break;
+    sources.push(payer.source);
+    await billing.charge('chat', payer);
+  }
+  assert.deepEqual(sources, ['base', 'base', 'base', 'conta', 'conta', 'convite', 'convite']);
+  // Sem conta, só a base.
+  const anonymous = new Billing(new DailyQuota(3), wallet, undefined, rules);
+  assert.equal((await anonymous.available('x', undefined)).total, 3);
+});
+
+test('limit messages offer the account extra to strangers and the invite to accounts', async () => {
+  const { phoneConfirmedText } = await import('../src/request.ts');
+  assert.match(noCreditsText('https://site', 3, false, 2), /\+2 grátis por dia/);
+  assert.match(noCreditsText('https://site', 3, true, 2), /Convide amigos.*https:\/\/site\/carteira$/);
+  assert.doesNotMatch(noCreditsText('https://site', 3, false, 0), /grátis por dia/);
+  assert.match(phoneConfirmedText('Maria Silva', 'ma***@x.com', 'https://site', 2), /^Pronto, Maria!.*\+2 grátis por dia/);
 });

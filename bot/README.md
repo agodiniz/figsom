@@ -97,7 +97,10 @@ celular do chip reserva. Localmente: copie `.env` para `.env.reserva`, troque `A
 Cada número recebe `FREE_PER_DAY` figurinhas com som grátis por dia (padrão 3, vira à meia-noite de Brasília),
 com selo. **Quem tem saldo gasta crédito primeiro**: cada figurinha com som usa 1 crédito da conta do site cujo
 celular é o número que pediu, sai sem selo e não mexe na cota grátis. Quando o saldo acaba, as grátis que ainda
-sobram no dia voltam, com selo. O bot lê o
+sobram no dia voltam, com selo. A conta com o WhatsApp confirmado ganha `ACCOUNT_EXTRA_PER_DAY` grátis a mais por
+dia, e quem convida ganha `INVITE_EXTRA` no dia em que cada convite vale, até `INVITE_EXTRA_MAX_PER_DAY` (veja o
+README do site). Na primeira figurinha entregue a uma conta convidada, o bot faz o convite valer
+(`Wallet.convertInvite`). O bot lê o
 número do chat (ou de `key.remoteJidAlt` nos chats `@lid`) e aceita o celular com e sem o 9. Créditos são
 comprados em `/creditos` no site (`sql/007_credits.sql`); o saldo é a soma de `credit_ledger`.
 Quando o número é de uma conta, cada grátis usada entra em `credit_ledger` com `reason = 'free'` e delta 0
@@ -136,7 +139,8 @@ Use o mesmo `FREE_PER_DAY` no bot e no site.
 
 Com `POSTHOG_KEY` (a mesma chave do site) e `POSTHOG_HOST` (região do site), o bot manda: `figurinha_enviada_bot`
 (`com_selo`, `com_som`, `pagamento`: credito, gratis ou nada_sem_som, `origem`), `aviso_sem_selo_enviado`,
-`limite_gratis_mostrado` (`tinha_conta`) e `whatsapp_confirmado`. Quem tem conta vai com o id da conta, o mesmo do
+`limite_gratis_mostrado` (`tinha_conta`), `whatsapp_confirmado`, `extra_gratis_usado` (`motivo`: conta ou convite)
+e `convite_convertido` (`quem_convidou`). Quem tem conta vai com o id da conta, o mesmo do
 site. Quem não tem vai com um hash do número (`src/analytics.ts`), sem perfil de pessoa. O envio é em segundo
 plano e nunca segura a resposta.
 

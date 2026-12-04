@@ -41,7 +41,8 @@ export function dayKey(now: Date, timeZone = 'America/Sao_Paulo'): string {
 /** Cota grátis do dia por pessoa. A compartilhada entre os números fica em shared-limits.ts. */
 export interface Quota {
   readonly limit: number;
-  left(key: string): Promise<number>;
+  /** Grátis que sobram hoje. `limit` troca a cota do dia (quem tem conta confirmada ganha extras). */
+  left(key: string, limit?: number): Promise<number>;
   use(key: string): Promise<void>;
 }
 
@@ -51,9 +52,9 @@ export class DailyQuota implements Quota {
   private readonly used = new Map<string, number>();
   constructor(private readonly perDay: number) {}
 
-  async left(key: string, now = new Date()): Promise<number> {
+  async left(key: string, limit = this.perDay, now = new Date()): Promise<number> {
     this.roll(now);
-    return Math.max(0, this.perDay - (this.used.get(key) ?? 0));
+    return Math.max(0, limit - (this.used.get(key) ?? 0));
   }
 
   async use(key: string, now = new Date()): Promise<void> {
@@ -74,7 +75,46 @@ export class DailyQuota implements Quota {
   }
 }
 
-export type Account = { userId: string; balance: number; /** Grátis já usadas hoje por esta conta. */ freeToday: number };
+export type Account = {
+  userId: string;
+  balance: number;
+  /** Grátis já usadas hoje por esta conta. */
+  freeToday: number;
+  /** Convites desta conta que viraram hoje (a pessoa convidada confirmou o WhatsApp e recebeu a 1ª figurinha). */
+  invitesToday?: number;
+};
+
+/**
+ * Grátis do dia. Todo WhatsApp tem `base`. A conta com o WhatsApp confirmado ganha `accountExtra`, e cada convite que
+ * virou hoje dá `perInvite` a mais, até `inviteCap`. Precisa ser igual a lib/free-quota.ts do site.
+ */
+export type FreeRules = { base: number; accountExtra: number; perInvite: number; inviteCap: number };
+
+/** Quanto do extra de convite a conta tem hoje. */
+export function inviteExtra(rules: FreeRules, invitesToday: number): number {
+  return Math.min(rules.inviteCap, Math.max(0, invitesToday) * rules.perInvite);
+}
+
+/** Cota grátis do dia desta pessoa: a base, mais os extras quando há conta confirmada. */
+export function dailyLimit(rules: FreeRules, account: Account | undefined): number {
+  if (!account) return rules.base;
+  return rules.base + rules.accountExtra + inviteExtra(rules, account.invitesToday ?? 0);
+}
+
+/** De onde sai a próxima grátis, pela ordem: a base do dia, o extra da conta, o extra de convite. */
+export type FreeSource = 'base' | 'conta' | 'convite';
+
+export function freeSource(rules: FreeRules, usedToday: number): FreeSource {
+  if (usedToday < rules.base) return 'base';
+  if (usedToday < rules.base + rules.accountExtra) return 'conta';
+  return 'convite';
+}
+
+/** Hash do WhatsApp para o convite: o mesmo número, com ou sem o 9, dá o mesmo hash. */
+export function invitePhoneHash(phone: string): string {
+  const canonical = phoneCandidates(phone).sort((a, b) => b.length - a.length)[0]!;
+  return createHash('sha256').update(`figsom-convite:${canonical}`).digest('hex');
+}
 
 /** O que entra no extrato do site junto com o gasto: a figurinha da galeria e de onde veio o pedido. */
 export type ChargeDetail = { stickerId?: string; note?: string };
@@ -108,6 +148,11 @@ export type Wallet = {
   spend(userId: string, detail?: ChargeDetail): Promise<number | undefined>;
   /** Registra uma figurinha grátis no extrato da conta. Não mexe no saldo. */
   useFree(userId: string, detail?: ChargeDetail): Promise<void>;
+  /**
+   * A conta recebeu uma figurinha neste WhatsApp confirmado: se ela foi convidada e o convite ainda não virou, vira
+   * agora. Devolve quem convidou, só na vez em que virou. O mesmo número não faz virar dois convites.
+   */
+  convertInvite(userId: string, phone: string): Promise<string | undefined>;
 };
 
 export function createWallet(databaseUrl: string): Wallet {
@@ -119,7 +164,11 @@ export function createWallet(databaseUrl: string): Wallet {
                COUNT(l.id) FILTER (
                  WHERE l.reason = 'free'
                    AND l."createdAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
-               )::int AS "freeToday"
+               )::int AS "freeToday",
+               (SELECT COUNT(*) FROM invites i
+                WHERE i."inviterId" = u.id
+                  AND i."convertedAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
+               )::int AS "invitesToday"
         FROM "user" u
         LEFT JOIN credit_ledger l ON l."userId" = u.id
         WHERE u."phoneVerified" AND u.phone = ANY(${phoneCandidates(phone)})
@@ -178,6 +227,16 @@ export function createWallet(databaseUrl: string): Wallet {
       const row = rows[0];
       return row && row.spent > 0 ? row.balance : undefined;
     },
+    async convertInvite(userId, phone) {
+      const hash = invitePhoneHash(phone);
+      const rows = (await sql`
+        UPDATE invites SET "convertedAt" = NOW(), "phoneHash" = ${hash}
+        WHERE "inviteeId" = ${userId} AND "convertedAt" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM invites WHERE "phoneHash" = ${hash})
+        RETURNING "inviterId"
+      `) as { inviterId: string }[];
+      return rows[0]?.inviterId;
+    },
     async useFree(userId, detail = {}) {
       const stickerId = detail.stickerId ?? null;
       const note = detail.note?.slice(0, 120) ?? null;
@@ -191,7 +250,7 @@ export function createWallet(databaseUrl: string): Wallet {
 
 /** Como uma figurinha vai ser paga. Decidido antes de converter; cobrado só depois de enviar com som. */
 export type Payer =
-  | { kind: 'free'; left: number; account?: Account }
+  | { kind: 'free'; left: number; account?: Account; source: FreeSource }
   | { kind: 'credit'; account: Account }
   | { kind: 'none'; hasAccount: boolean };
 
@@ -201,11 +260,15 @@ export function needsWatermark(payer: Payer): boolean {
 }
 
 export class Billing {
+  private readonly rules: FreeRules;
   constructor(
     private readonly quota: Quota,
     private readonly wallet: Wallet,
     private readonly onError: (message: string) => void = () => undefined,
-  ) {}
+    rules: Partial<FreeRules> = {},
+  ) {
+    this.rules = { base: quota.limit, accountExtra: 0, perInvite: 0, inviteCap: 0, ...rules };
+  }
 
   /** Quantas figurinhas com som este chat ainda pode receber agora (cota + saldo). */
   async available(chat: string, phone: string | undefined): Promise<{ total: number; hasAccount: boolean }> {
@@ -219,7 +282,10 @@ export class Billing {
     // Crédito primeiro: quem pagou recebe sem selo e não queima as grátis do dia.
     if (account && account.balance > 0) return { kind: 'credit', account };
     const left = await this.freeLeft(chat, account);
-    if (left > 0) return account ? { kind: 'free', left, account } : { kind: 'free', left };
+    if (left > 0) {
+      const source = freeSource(this.rules, dailyLimit(this.rules, account) - left);
+      return account ? { kind: 'free', left, account, source } : { kind: 'free', left, source };
+    }
     return { kind: 'none', hasAccount: !!account };
   }
 
@@ -251,10 +317,14 @@ export class Billing {
     return {};
   }
 
-  /** Grátis que sobram hoje: a cota do chat, limitada pelo que a conta já usou (de outro chat ou antes de reiniciar). */
+  /**
+   * Grátis que sobram hoje: a cota do chat com os extras da conta, limitada pelo que a conta já usou (de outro chat ou
+   * antes de reiniciar).
+   */
   private async freeLeft(chat: string, account: Account | undefined): Promise<number> {
-    const left = await this.quota.left(chat);
-    return account ? Math.min(left, Math.max(0, this.quota.limit - account.freeToday)) : left;
+    const limit = dailyLimit(this.rules, account);
+    const left = await this.quota.left(chat, limit);
+    return account ? Math.min(left, Math.max(0, limit - account.freeToday)) : left;
   }
 
   private async account(phone: string | undefined): Promise<Account | undefined> {

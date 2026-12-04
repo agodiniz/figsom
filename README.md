@@ -231,6 +231,28 @@ No painel da AbacatePay, cadastre um webhook v2 com URL `https://<site>/api/webh
 desenvolvimento, `abacatepay listen --forward-to http://localhost:43123/api/webhooks/abacatepay` repassa os
 eventos do Modo Teste, e `POST /v2/transparents/simulate-payment?id=<pix_char_…>` marca um Pix como pago.
 
+## Grátis a mais e convite
+
+As grátis do dia vêm em três camadas, nesta ordem, contadas igual no site ([lib/free-quota.ts](lib/free-quota.ts)) e
+no bot (`bot/src/credits.ts`), com as mesmas variáveis:
+
+- `FREE_PER_DAY` (3): todo WhatsApp, sem conta.
+- `ACCOUNT_EXTRA_PER_DAY` (2): a conta com o WhatsApp **confirmado no bot**. Conta só com e-mail não ganha: nasceria
+  conta falsa.
+- `INVITE_EXTRA` (2) por convite que valeu hoje, até `INVITE_EXTRA_MAX_PER_DAY` (6), para quem convidou.
+
+Todas saem com selo e só valem sem saldo: com crédito, o bot gasta crédito. **A recompensa do convite nunca é
+crédito**, porque qualquer saldo tira o selo.
+
+O convite fica na **Carteira**: link `/convite/<código>` (8 letras, `sql/028_invites.sql`), copiar ou mandar no Zap,
+quantos valeram e os extras de hoje. O link guarda o código no cookie `figsom_convite` (30 dias) e leva ao cadastro,
+que liga a conta nova a quem convidou ([lib/invites.ts](lib/invites.ts)). O convite só **vale** quando a pessoa
+convidada confirma o WhatsApp e recebe a primeira figurinha: o bot marca `convertedAt` e um hash do número, e o mesmo
+número não faz valer dois convites. Abrir o link ou só criar a conta não conta.
+
+Eventos: `convite_aberto` (servidor), `convite_copiado` e `convite_enviado_whatsapp` (navegador), `convite_convertido`
+e `extra_gratis_usado` (bot, `motivo`: conta ou convite).
+
 ## Busca e categorias
 
 A home mostra 12 figurinhas e leva ao feed, que fica em `/feed`, com busca pelo nome e filtro por categoria guardados na URL (`/feed?q=risada&categoria=memes`), então

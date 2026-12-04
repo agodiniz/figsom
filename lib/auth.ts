@@ -9,6 +9,7 @@ import { botVerdict } from "@/lib/bot-check"
 import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
 import { captureServer } from "@/lib/analytics-server"
+import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
 import { emailConfigured, sendResetPasswordEmail, sendVerificationEmail } from "@/lib/email"
 import { safeErrorMessage } from "@/lib/sanitize"
 import {
@@ -115,6 +116,12 @@ function createAuth(url: string) {
               image: null,
             },
           }),
+          // Veio pelo link de convite (cookie de /convite/<código>): liga a conta nova a quem convidou. O convite só
+          // vira depois, no bot. Falha aqui nunca derruba o cadastro.
+          after: async (user, ctx) => {
+            const code = readCookie(ctx?.headers ?? ctx?.request?.headers, INVITE_COOKIE)
+            if (code) await recordInvite(user.id, code).catch(() => undefined)
+          },
         },
         update: {
           before: async (user) => {
@@ -206,4 +213,13 @@ export async function getCurrentUser(requestHeaders?: Headers): Promise<CurrentU
     console.error("getCurrentUser failed", safeErrorMessage(error))
     return null
   }
+}
+
+function readCookie(requestHeaders: Headers | undefined, name: string) {
+  const prefix = `${name}=`
+  const raw = (requestHeaders?.get("cookie") ?? "")
+    .split(/;\s*/)
+    .find((part) => part.startsWith(prefix))
+    ?.slice(prefix.length)
+  return raw ? decodeURIComponent(raw) : null
 }

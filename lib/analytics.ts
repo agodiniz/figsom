@@ -14,6 +14,8 @@ export type ClientEvent =
   | "cadastro_concluido"
   | "cadastro_idade_barrada"
   | "pacote_escolhido"
+  | "convite_copiado"
+  | "convite_enviado_whatsapp"
 
 /** Manda um evento. Sem PostHog configurado (ou bloqueado), não faz nada: analytics nunca quebra o site. */
 export function track(event: ClientEvent, properties?: Record<string, string | number | boolean | null>) {

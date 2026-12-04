@@ -51,6 +51,13 @@ const MAX_PACKS_PER_SENDER = Number(process.env.MAX_PACKS_PER_SENDER || 3);
 /** 0 = número principal; 1 = reserva, que o site só usa quando o principal está fora do ar. */
 const BOT_PRIORITY = parsePriority(process.env.BOT_PRIORITY);
 const FREE_PER_DAY = Math.max(0, Number(process.env.FREE_PER_DAY ?? 3));
+/** Extras de grátis por dia (iguais a lib/free-quota.ts do site): conta com WhatsApp confirmado e convites que viraram. */
+const FREE_RULES = {
+  base: FREE_PER_DAY,
+  accountExtra: Math.max(0, Number(process.env.ACCOUNT_EXTRA_PER_DAY ?? 2)),
+  perInvite: Math.max(0, Number(process.env.INVITE_EXTRA ?? 2)),
+  inviteCap: Math.max(0, Number(process.env.INVITE_EXTRA_MAX_PER_DAY ?? 6)),
+};
 /** Pausa entre as figurinhas de um pacote, para não parecer disparo em massa. */
 const PACK_GAP_MS = 1_500;
 const MAX_AGE_SECONDS = 120;
@@ -102,6 +109,7 @@ const billing = new Billing(
   new SharedDailyQuota(FREE_PER_DAY, hits, (message) => logError(message)),
   wallet,
   (message) => logError(message),
+  FREE_RULES,
 );
 /** Confirmações de WhatsApp por chat a cada 10 minutos: o código tem 50 bits, mas não custa barrar chute. */
 const confirmLimiter = shared('confirm', 5, 10 * 60_000);
@@ -137,6 +145,30 @@ function paidWith(payer: Payer, withSound: boolean): string {
 
 function accountId(payer: Payer): string | undefined {
   return payer.kind === 'none' ? undefined : payer.account?.userId;
+}
+
+/** Contas já conferidas nesta execução: o convite só precisa ser tentado uma vez por conta. */
+const inviteChecked = new Set<string>();
+
+/**
+ * Depois de entregar: conta a grátis extra usada e, na primeira figurinha de uma conta convidada com o WhatsApp
+ * confirmado, faz o convite virar (convite_convertido). Nunca derruba a entrega.
+ */
+async function afterDelivery(payer: Payer, phone: string | undefined, who: { person: string; userId?: string }, withSound: boolean) {
+  if (withSound && payer.kind === 'free' && payer.source !== 'base') {
+    analytics.capture('extra_gratis_usado', who, { motivo: payer.source });
+  }
+  const userId = accountId(payer);
+  if (!userId || !phone || inviteChecked.has(userId)) return;
+  inviteChecked.add(userId);
+  if (inviteChecked.size > 20_000) inviteChecked.clear();
+  try {
+    const inviterId = await wallet.convertInvite(userId, phone);
+    if (inviterId) analytics.capture('convite_convertido', who, { quem_convidou: inviterId });
+  } catch (error) {
+    inviteChecked.delete(userId);
+    logError('Não consegui conferir o convite:', errorText(error));
+  }
 }
 
 /** Tem conta com o WhatsApp confirmado: a oferta do selo leva direto à compra, sem cadastro. */
@@ -281,7 +313,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
     const who = { person: personKey(jid, phone) };
     const available = await billing.available(personKey(jid, phone), phone);
     if (available.total === 0) {
-      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount));
+      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount, FREE_RULES.accountExtra));
       analytics.capture('limite_gratis_mostrado', who, { tinha_conta: available.hasAccount, pedido: 'pacote' });
       return;
     }
@@ -309,6 +341,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
           if (withSound) await billing.charge(personKey(jid, phone), payer, detail);
           sent++;
           if (watermarked) sealed = payer;
+          await afterDelivery(payer, phone, { ...who, userId: payer.account?.userId }, withSound);
           analytics.capture('figurinha_enviada_bot', { ...who, userId: payer.account?.userId }, {
             com_selo: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound), origem: 'pacote',
           });
@@ -341,7 +374,7 @@ async function deliver(
     const payer = await billing.payer(personKey(jid, phone), phone);
     const who = { person: personKey(jid, phone), userId: accountId(payer) };
     if (payer.kind === 'none') {
-      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount));
+      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount, FREE_RULES.accountExtra));
       analytics.capture('limite_gratis_mostrado', who, { tinha_conta: payer.hasAccount, pedido: origin });
       return;
     }
@@ -364,6 +397,7 @@ async function deliver(
       com_selo: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound), origem: origin,
     });
     if (watermarked) analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
+    await afterDelivery(payer, phone, who, withSound);
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
     logError('Pedido falhou:', errorText(error));
@@ -392,7 +426,7 @@ async function confirmPhone(jid: string, phone: string | undefined, code: string
   }
   try {
     const account = await wallet.confirmPhone(phone, code);
-    await say(jid, account ? phoneConfirmedText(account.name, account.email, SITE_URL) : PHONE_NOT_CONFIRMED_TEXT);
+    await say(jid, account ? phoneConfirmedText(account.name, account.email, SITE_URL, FREE_RULES.accountExtra) : PHONE_NOT_CONFIRMED_TEXT);
     if (account) analytics.capture('whatsapp_confirmado', { userId: account.userId, person: personKey(jid, phone) });
   } catch (error) {
     logError('Não consegui confirmar o WhatsApp:', errorText(error));

@@ -5,7 +5,7 @@ import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { CREDIT_PACKAGES, pricePerCredit } from "@/lib/credit-packages"
 import { formatBRL } from "@/lib/format"
-import { freeStickersLabel } from "@/lib/free-quota"
+import { ACCOUNT_EXTRA_PER_DAY, freeStickersLabel } from "@/lib/free-quota"
 
 /** Apresenta os créditos na home: o que são, quanto custam e o que vem grátis. */
 export function CreditsSection() {
@@ -30,6 +30,12 @@ export function CreditsSection() {
             créditos, toda figurinha sai <strong className="font-semibold text-white">sem selo</strong> e cada uma usa 1
             crédito. Compre no Pix, sem assinatura.
           </p>
+          {ACCOUNT_EXTRA_PER_DAY > 0 ? (
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/65">
+              Crie sua conta, confirme o Zap e ganhe +{ACCOUNT_EXTRA_PER_DAY} grátis por dia. Convide amigos e ganhe mais
+              ainda.
+            </p>
+          ) : null}
           <Link
             href="/creditos"
             className="mt-6 inline-flex h-12 items-center gap-1.5 rounded-full bg-[#25D366] px-6 text-base font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"

@@ -22,9 +22,10 @@ export function parsePhoneCode(text: string): string | undefined {
   return PHONE_CODE.exec(text)?.[1]?.toUpperCase();
 }
 
-export function phoneConfirmedText(name: string, email: string, site: string): string {
+export function phoneConfirmedText(name: string, email: string, site: string, accountExtra = 0): string {
   const first = name.trim().split(/\s+/)[0] || 'tudo certo';
-  return `Pronto, ${first}! Este WhatsApp agora está confirmado na conta ${email}. Seus créditos e suas grátis do dia valem aqui. Saldo e extrato: ${site}/carteira`;
+  const extra = accountExtra > 0 ? ` Agora você ganha *+${accountExtra} grátis por dia*.` : '';
+  return `Pronto, ${first}! Este WhatsApp agora está confirmado na conta ${email}. Seus créditos e suas grátis do dia valem aqui.${extra} Convide amigos e ganhe mais. Saldo, extrato e convite: ${site}/carteira`;
 }
 
 export const PHONE_NOT_CONFIRMED_TEXT =
@@ -175,8 +176,11 @@ export function signUpLink(site: string): string {
   return `${site}/cadastro?volta=${encodeURIComponent('/creditos?de=bot')}`;
 }
 
-/** Sem cota grátis nem crédito. Quem ainda não tem conta é mandado ao cadastro com este número. */
-export function noCreditsText(site: string, freePerDay: number, hasAccount: boolean): string {
+/**
+ * Sem cota grátis nem crédito. Quem ainda não tem conta é mandado ao cadastro com este número (e ouve que ganha grátis
+ * a mais confirmando o WhatsApp); quem tem, ouve do convite.
+ */
+export function noCreditsText(site: string, freePerDay: number, hasAccount: boolean, accountExtra = 0): string {
   const free =
     freePerDay > 0
       ? `Suas ${freePerDay === 1 ? 'figurinha grátis' : `${freePerDay} figurinhas grátis`} com som de hoje acabaram. Amanhã tem mais.`
@@ -184,7 +188,12 @@ export function noCreditsText(site: string, freePerDay: number, hasAccount: bool
   const how = hasAccount
     ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${creditsLink(site)}`
     : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${signUpLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
-  return `${free}\n\n${how}`;
+  const more = hasAccount
+    ? `Convide amigos pela Carteira e ganhe mais grátis por dia: ${site}/carteira`
+    : accountExtra > 0
+      ? `Ou crie a conta e confirme este WhatsApp para ganhar *+${accountExtra} grátis por dia*, sem pagar nada.`
+      : '';
+  return more ? `${free}\n\n${how}\n\n${more}` : `${free}\n\n${how}`;
 }
 
 /**

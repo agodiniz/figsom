@@ -101,12 +101,12 @@ export class SharedDailyQuota implements Quota {
     return this.perDay;
   }
 
-  async left(key: string): Promise<number> {
+  async left(key: string, limit = this.perDay): Promise<number> {
     try {
-      return Math.max(0, this.perDay - (await this.store.countToday('free', hitKeyHash(key))));
+      return Math.max(0, limit - (await this.store.countToday('free', hitKeyHash(key))));
     } catch (error) {
       this.onError(`Cota compartilhada falhou, usando a da memória: ${errorText(error)}`);
-      return this.local.left(key);
+      return this.local.left(key, limit);
     }
   }
 

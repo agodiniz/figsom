@@ -9,7 +9,9 @@ export type BotEvent =
   | 'figurinha_enviada_bot'
   | 'aviso_sem_selo_enviado'
   | 'limite_gratis_mostrado'
-  | 'whatsapp_confirmado';
+  | 'whatsapp_confirmado'
+  | 'extra_gratis_usado'
+  | 'convite_convertido';
 
 export type Properties = Record<string, string | number | boolean | null | undefined>;
 

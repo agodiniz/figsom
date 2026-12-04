@@ -24,6 +24,12 @@ const COOKIES = [
     time: "1 ano",
   },
   {
+    name: "figsom_convite",
+    kind: "Essencial",
+    use: "Só existe se você abriu o link de convite de alguém: guarda o código até você criar a conta, para quem convidou ganhar as grátis dele.",
+    time: "30 dias",
+  },
+  {
     name: "figsom_measure",
     kind: "Medição (opcional)",
     use: "Marca que você aceitou a medição de uso. Hoje nenhum script de análise é carregado e nada é enviado.",
