@@ -1,6 +1,6 @@
 import { getSql } from "@/lib/db"
 import { MAX_PACKS_PER_USER, MAX_STICKERS_PER_PACK } from "@/lib/pack-rules"
-import { mapSticker } from "@/lib/stickers"
+import { mapSticker, stickerStatsColumns } from "@/lib/stickers"
 import type { Sticker } from "@/lib/types"
 
 /**
@@ -92,7 +92,8 @@ export async function getPack(userId: string, packId: string): Promise<PackWithS
   `) as PackRow[]
   if (!packs[0]) return null
   const rows = await sql`
-    SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s.duration, s."createdAt", s.category, s."isPrivate"
+    SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s.duration, s."createdAt", s.category, s."isPrivate",
+      ${stickerStatsColumns(sql, sql`s.id`, userId)}
     FROM pack_stickers fs
     JOIN stickers s ON s.id = fs."stickerId"
     WHERE fs."packId" = ${packId} AND s."hiddenAt" IS NULL AND (NOT s."isPrivate" OR s."userId" IS NULL OR s."userId" = ${userId})

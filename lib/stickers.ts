@@ -136,15 +136,7 @@ export async function listStickers(
     // Envios, reações e comentários ficam por fora da página já cortada: só contam as figurinhas que vão aparecer.
     const rows = (await sql`
       SELECT page.*,
-        (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = page.id) AS "sendCount",
-        (SELECT count(*) FROM sticker_reactions r WHERE r."stickerId" = page.id) AS "reactionCount",
-        (SELECT array_agg(t.reaction ORDER BY t.n DESC, t.reaction) FROM (
-          SELECT r.reaction, count(*) AS n FROM sticker_reactions r WHERE r."stickerId" = page.id
-          GROUP BY r.reaction ORDER BY n DESC, r.reaction LIMIT ${TOP_REACTIONS}
-        ) AS t) AS "topReactions",
-        (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = page.id AND r."userId" = ${viewer}) AS "myReaction",
-        (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = page.id AND c."hiddenAt" IS NULL) AS "commentCount",
-        ${commentPreviewColumn(sql, sql`page.id`)}
+        ${stickerStatsColumns(sql, sql`page.id`, viewer)}
       FROM (
         SELECT * FROM (
           SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
@@ -209,17 +201,14 @@ export async function getPublicSticker(id: string, viewer: string | null = null)
   try {
     const rows = (await sql`
       SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
-        (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = stickers.id) AS "sendCount",
-        (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = stickers.id AND r."userId" = ${viewer}) AS "myReaction",
-        (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = stickers.id AND c."hiddenAt" IS NULL) AS "commentCount",
-        ${commentPreviewColumn(sql, sql`stickers.id`)}
+        ${stickerStatsColumns(sql, sql`stickers.id`, viewer)}
       FROM stickers
       WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
         AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
       LIMIT 1
     `) as StickerRow[]
     if (!rows[0]) return null
-    return { ...mapSticker(rows[0]), ...(await reactionSummary(sql, id)) }
+    return mapSticker(rows[0])
   } catch (error) {
     unstable_rethrow(error)
     console.error("getPublicSticker failed", safeErrorMessage(error))
@@ -241,11 +230,33 @@ export async function reactionSummary(sql: NonNullable<ReturnType<typeof getSql>
   }
 }
 
+type Sql = NonNullable<ReturnType<typeof getSql>>
+type SqlFragment = ReturnType<Sql>
+
+/**
+ * Envios, reações (total, as mais usadas e a de quem pede), comentários e a prévia de comentário de cada figurinha.
+ * `stickerId`: a coluna do id na consulta de fora (como sql`page.id`). `viewer`: conta de quem pede, ou null.
+ * Feed, /feed/[id] e pacotes usam as mesmas, para o modo Assistir mostrar o mesmo em todo lugar.
+ */
+export function stickerStatsColumns(sql: Sql, stickerId: SqlFragment, viewer: string | null) {
+  return sql`
+    (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = ${stickerId}) AS "sendCount",
+    (SELECT count(*) FROM sticker_reactions r WHERE r."stickerId" = ${stickerId}) AS "reactionCount",
+    (SELECT array_agg(t.reaction ORDER BY t.n DESC, t.reaction) FROM (
+      SELECT r.reaction, count(*) AS n FROM sticker_reactions r WHERE r."stickerId" = ${stickerId}
+      GROUP BY r.reaction ORDER BY n DESC, r.reaction LIMIT ${TOP_REACTIONS}
+    ) AS t) AS "topReactions",
+    (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = ${stickerId} AND r."userId" = ${viewer}::text) AS "myReaction",
+    (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = ${stickerId} AND c."hiddenAt" IS NULL) AS "commentCount",
+    ${commentPreviewColumn(sql, stickerId)}
+  `
+}
+
 /**
  * O comentário da prévia embaixo do vídeo (só comentário, não resposta): o com mais reações; empatado, o mais novo.
  * `stickerId`: a coluna do id da figurinha na consulta de fora.
  */
-function commentPreviewColumn(sql: NonNullable<ReturnType<typeof getSql>>, stickerId: ReturnType<NonNullable<ReturnType<typeof getSql>>>) {
+function commentPreviewColumn(sql: Sql, stickerId: SqlFragment) {
   return sql`(
     SELECT json_build_object('name', u.name, 'body', c.body)
     FROM sticker_comments c JOIN "user" u ON u.id = c."userId"

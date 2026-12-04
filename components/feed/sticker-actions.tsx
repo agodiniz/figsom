@@ -28,6 +28,8 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
   const botNumber = useBotNumber()
   const botHref = botDown ? null : soundStickerChatHref(sticker.id, botNumber)
   const rail = layout === "rail"
+  // Privada (só aparece no pacote de quem fez): sem reações nem comentários, que o servidor recusa.
+  const social = !sticker.isPrivate
   const item = rail ? railItem : rowItem
   const bubble = rail ? railBubble : rowBubble
   const whatsappBubble = `${bubble} ${rail ? "size-14" : ""} !bg-[#25D366] !text-[#103928] shadow-lg shadow-black/20`
@@ -42,17 +44,23 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
   )
 
   return (
-    <div className={rail ? "flex flex-col items-center gap-4" : "relative grid grid-cols-6 gap-0.5"} data-testid="sticker-actions">
-      <ReactionButton sticker={sticker} layout={layout} className={item} bubbleClassName={bubble} />
-
-      <CommentsButton
-        sticker={sticker}
-        poster={poster}
-        className={item}
-        bubbleClassName={bubble}
-        iconSize={rail ? 24 : 20}
-        listen={rail}
-      />
+    <div
+      className={rail ? "flex flex-col items-center gap-4" : `relative grid ${social ? "grid-cols-6" : "grid-cols-4"} gap-0.5`}
+      data-testid="sticker-actions"
+    >
+      {social ? (
+        <>
+          <ReactionButton sticker={sticker} layout={layout} className={item} bubbleClassName={bubble} />
+          <CommentsButton
+            sticker={sticker}
+            poster={poster}
+            className={item}
+            bubbleClassName={bubble}
+            iconSize={rail ? 24 : 20}
+            listen
+          />
+        </>
+      ) : null}
 
       {botHref ? (
         <a

@@ -46,7 +46,10 @@ export function CommentsButton({
   className: string
   bubbleClassName: string
   iconSize: number
-  /** Abre também pelo pedido da prévia embaixo do vídeo (só o botão do modo Assistir: um por figurinha). */
+  /**
+   * Abre também pelo pedido da CommentPreview. Só um botão por figurinha deve escutar: o do modo Assistir ou o da
+   * prévia do toque longo, que nunca ficam abertos juntos.
+   */
   listen?: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -94,12 +97,24 @@ export function CommentsButton({
 
 /**
  * Embaixo do vídeo, como no Instagram: o comentário com mais reações e "Ver os N comentários". Sem comentário,
- * um convite para comentar. Tocar abre a folha (pelo botão do trilho de ações).
+ * um convite para comentar. Tocar abre a folha (pelo botão de comentar das ações da mesma figurinha).
  */
-export function CommentPreview({ sticker, className = "" }: { sticker: Sticker; className?: string }) {
+export function CommentPreview({
+  sticker,
+  tone = "dark",
+  className = "",
+}: {
+  sticker: Sticker
+  /** "dark": texto branco sobre o vídeo (modo Assistir). "light": texto escuro no cartão da prévia do toque longo. */
+  tone?: "dark" | "light"
+  className?: string
+}) {
+  const dark = tone === "dark"
   const count = useStickerCommentCount(sticker)
   const preview = count > 0 ? sticker.commentPreview : null
   const title = sticker.title || "Figurinha"
+  // Figurinha privada (num pacote) não recebe comentários.
+  if (sticker.isPrivate) return null
   const label =
     count === 0 ? "Adicionar um comentário..." : count === 1 ? "Ver 1 comentário" : `Ver os ${formatCount(count)} comentários`
 
@@ -109,14 +124,17 @@ export function CommentPreview({ sticker, className = "" }: { sticker: Sticker; 
       onClick={() => openStickerComments(sticker.id)}
       aria-label={count === 0 ? `Comentar ${title}` : `${label} de ${title}`}
       data-testid="comment-preview"
-      className={`grid w-full touch-manipulation justify-items-start gap-0.5 rounded-lg text-left text-[13px] leading-snug outline-none [text-shadow:0_1px_2px_rgb(0_0_0/0.6)] focus-visible:ring-2 focus-visible:ring-[#25D366] ${className}`}
+      className={`grid w-full touch-manipulation justify-items-start gap-0.5 rounded-lg text-left text-[13px] leading-snug outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] ${
+        dark ? "[text-shadow:0_1px_2px_rgb(0_0_0/0.6)]" : ""
+      } ${className}`}
     >
       {preview ? (
-        <span className="line-clamp-1 w-full break-all text-white/95">
-          <strong className="font-semibold text-white">{preview.author}</strong> {preview.body.replace(/\s+/g, " ")}
+        <span className={`line-clamp-1 w-full break-all ${dark ? "text-white/95" : "text-[#111B21]/85"}`}>
+          <strong className={`font-semibold ${dark ? "text-white" : "text-[#111B21]"}`}>{preview.author}</strong>{" "}
+          {preview.body.replace(/\s+/g, " ")}
         </span>
       ) : null}
-      <span className="font-medium text-white/65">{label}</span>
+      <span className={`font-medium ${dark ? "text-white/65" : "text-[#111B21]/55"}`}>{label}</span>
     </button>
   )
 }

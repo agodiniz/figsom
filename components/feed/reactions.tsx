@@ -69,6 +69,8 @@ export function useReactToSticker(sticker: Sticker) {
 
   const react = useCallback(
     (next: Reaction | null) => {
+      // Privada não recebe reação (o toque duplo no modo Assistir, por exemplo, não faz nada).
+      if (sticker.isPrivate) return false
       if (!signedIn) {
         askLogin(LOGIN_TO_REACT)
         return false

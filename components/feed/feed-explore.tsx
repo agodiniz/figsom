@@ -228,10 +228,10 @@ export function FeedExplore({
 }
 
 /**
- * Capa do mosaico. Toque abre o modo Assistir; segurar abre a prévia; mouse em cima toca a prévia muda. Os destaques
+ * Capa do mosaico (também na página do pacote). Toque abre o modo Assistir; segurar abre a prévia; mouse em cima toca a prévia muda. Os destaques
  * tocam sozinhos, mudos, enquanto estão na tela (só em aparelho que aguenta).
  */
-function FeedTile({
+export function FeedTile({
   sticker,
   featured,
   onOpen,

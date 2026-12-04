@@ -1,7 +1,8 @@
 "use client"
 
 import { motion } from "motion/react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { CommentPreview } from "@/components/feed/comments"
 import { StickerActions } from "@/components/feed/sticker-actions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
@@ -16,7 +17,18 @@ import type { Sticker } from "@/lib/types"
  * Prévia do toque longo na grade, como o "peek" do Instagram: a figurinha maior, tocando, com as ações embaixo.
  * Tenta tocar com som; se o navegador não deixar (ainda não houve toque na página), toca muda e o toque liga o som.
  */
-export function FeedPeek({ sticker, onClose, onWatch }: { sticker: Sticker; onClose: () => void; onWatch: () => void }) {
+export function FeedPeek({
+  sticker,
+  onClose,
+  onWatch,
+  extra,
+}: {
+  sticker: Sticker
+  onClose: () => void
+  onWatch: () => void
+  /** Ação a mais, embaixo de "Assistir em tela cheia" (na página do pacote, "Tirar do pacote"). */
+  extra?: ReactNode
+}) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const [muted, setMuted] = useState(true)
@@ -118,7 +130,10 @@ export function FeedPeek({ sticker, onClose, onWatch }: { sticker: Sticker; onCl
           </button>
         </div>
         <div className="grid gap-3 p-4">
-          <p className="truncate text-base font-bold">{title}</p>
+          <div className="grid gap-1.5">
+            <p className="truncate text-base font-bold">{title}</p>
+            <CommentPreview sticker={sticker} tone="light" />
+          </div>
           <StickerActions sticker={sticker} poster={poster} layout="row" />
           <button
             type="button"
@@ -127,6 +142,7 @@ export function FeedPeek({ sticker, onClose, onWatch }: { sticker: Sticker; onCl
           >
             Assistir em tela cheia
           </button>
+          {extra}
         </div>
       </motion.div>
     </motion.div>
