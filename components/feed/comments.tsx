@@ -353,10 +353,11 @@ function CommentComposer({
   return (
     <form
       onSubmit={send}
-      className="sticky bottom-0 -mx-1 grid gap-2 rounded-3xl bg-[#FCF5EB]/95 px-1 pt-2 pb-1 backdrop-blur"
+      // Mesmo respiro nos quatro lados; o canto da caixa acompanha o do campo (raio dele + o respiro).
+      className="sticky bottom-0 grid gap-2 rounded-[2rem] bg-[#FCF5EB]/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(17_27_33/0.18)] ring-1 ring-[#111B21]/6 backdrop-blur"
     >
       {replyTo ? (
-        <div className="flex items-center justify-between gap-2 px-3 text-xs text-[#111B21]/65">
+        <div className="flex items-center justify-between gap-2 pt-1 pr-1 pl-3 text-xs text-[#111B21]/65">
           <span className="truncate">
             Respondendo a <strong className="text-[#111B21]">{replyTo.name}</strong>
           </span>
@@ -402,16 +403,19 @@ function CommentComposer({
           {sending ? <Spinner size={18} /> : <AnimatedIcon icon={ArrowUpIcon} size={20} />}
         </button>
       </div>
-      <div className="flex min-h-4 items-start justify-between gap-3 px-3 text-xs">
-        <p id={errorId} role={error ? "alert" : undefined} className="text-[#C2410C]">
-          {error}
-        </p>
-        {length > COMMENT_MAX_LENGTH - 50 ? (
-          <span className="shrink-0 text-[#111B21]/50 tabular-nums">
-            {length}/{COMMENT_MAX_LENGTH}
-          </span>
-        ) : null}
-      </div>
+      {/* Erro e contador só ocupam espaço quando aparecem. */}
+      {error || length > COMMENT_MAX_LENGTH - 50 ? (
+        <div className="flex items-start justify-between gap-3 px-3 pb-1 text-xs">
+          <p id={errorId} role={error ? "alert" : undefined} className="text-[#C2410C]">
+            {error}
+          </p>
+          {length > COMMENT_MAX_LENGTH - 50 ? (
+            <span className="shrink-0 text-[#111B21]/50 tabular-nums">
+              {length}/{COMMENT_MAX_LENGTH}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </form>
   )
 }
