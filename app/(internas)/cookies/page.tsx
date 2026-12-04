@@ -32,7 +32,13 @@ const COOKIES = [
   {
     name: "figsom_measure",
     kind: "Medição (opcional)",
-    use: "Marca que você aceitou a medição de uso. Hoje nenhum script de análise é carregado e nada é enviado.",
+    use: "Marca que você aceitou a medição de uso.",
+    time: "1 ano",
+  },
+  {
+    name: "ph_<chave>_posthog",
+    kind: "Medição (opcional)",
+    use: "Do PostHog, nossa ferramenta de medição. Reconhece a mesma visita entre páginas e dias, para sabermos quais telas são usadas e onde as pessoas desistem. Só é gravado se você aceitar a medição.",
     time: "1 ano",
   },
 ]
@@ -44,12 +50,20 @@ export default function CookiesPage() {
       intro={
         <p>
           Cookies são pequenos arquivos que o site guarda no seu navegador. O Figurinhas com áudio usa o mínimo:
-          só o necessário para funcionar e, se você aceitar, um cookie de medição.
+          só o necessário para funcionar e, se você aceitar, os de medição.
         </p>
       }
     >
       <LegalSection title="Sua escolha">
         <p>Os essenciais ficam sempre ligados. A medição é opcional e você pode mudar quando quiser.</p>
+        <p>
+          Medimos o uso do site com o PostHog, para saber quais telas são usadas, onde as pessoas desistem e quais
+          erros aparecem. <strong>Sem aceitar</strong>, ele só conta as páginas e os toques de forma anônima, enquanto a
+          aba está aberta: não grava cookie nem nada no seu navegador e não grava a tela. <strong>Aceitando</strong>,
+          ele guarda um cookie para reconhecer a sua visita entre páginas e dias e pode gravar a sessão (o que aparece
+          na tela, com o que você digita escondido), para acharmos problemas. Se você tem conta e está conectado, a
+          medição fica ligada à sua conta. Recusar depois apaga o cookie e para a gravação.
+        </p>
         <div>
           <CookiePreferencesButton
             label="Mudar minha escolha"
@@ -85,16 +99,18 @@ export default function CookiesPage() {
           A escolha também fica guardada no armazenamento local do navegador (figsom-consent), para o aviso não
           voltar a cada página. O mesmo armazenamento lembra quando você fechou o convite para instalar o site
           (figsom-install) e o aviso de saldo (figsom-saldo), quais novidades você já viu (figsom-novidades) e o Pix que
-          está esperando pagamento (figsom-pix). Para abrir sem internet, o navegador guarda cópias das páginas, das
+          está esperando pagamento (figsom-pix). Com a medição aceita, o PostHog também guarda a visita no armazenamento
+          local (ph_&lt;chave&gt;_posthog). Para abrir sem internet, o navegador guarda cópias das páginas, das
           figurinhas vistas e, se você estiver conectado, da sua conta; as da conta são apagadas quando você sai. A
-          figurinha criada sem internet fica no aparelho até ser publicada. Não usamos cookies de publicidade nem de terceiros.
+          figurinha criada sem internet fica no aparelho até ser publicada. Não usamos cookies de publicidade. O único de terceiros é o do PostHog, e só com a medição aceita.
         </p>
       </LegalSection>
 
       <LegalSection title="Como apagar">
         <p>
           Você pode apagar os cookies nas configurações do navegador a qualquer momento. Se apagar o da sessão, você
-          sai da conta; se apagar o figsom_consent, o aviso de cookies aparece de novo.
+          sai da conta; se apagar o figsom_consent, o aviso de cookies aparece de novo. Mudar a escolha para &ldquo;só o
+          essencial&rdquo; também apaga o cookie do PostHog.
         </p>
       </LegalSection>
 

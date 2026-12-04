@@ -116,7 +116,12 @@ export default function PrivacidadePage() {
             <strong>Registros de compra</strong> (pedido, valor e status do Pix): cumprimento de obrigação legal.
           </li>
           <li>
-            <strong>Cookie de medição</strong>: consentimento, que você pode retirar a qualquer momento.
+            <strong>Medição de uso sem cookie</strong> (páginas e toques, de forma anônima, enquanto a aba está aberta,
+            e as etapas de cadastro, confirmação do WhatsApp e Pix): legítimo interesse, para melhorar o serviço.
+          </li>
+          <li>
+            <strong>Cookie de medição e gravação da sessão</strong>: consentimento, que você pode retirar a qualquer
+            momento.
           </li>
         </LegalList>
         <p>Não vendemos dados pessoais e não usamos os seus dados para publicidade.</p>
@@ -131,6 +136,10 @@ export default function PrivacidadePage() {
           </li>
           <li>Neon, que hospeda o banco de dados;</li>
           <li>Asaas, que processa o Pix;</li>
+          <li>
+            PostHog, que mede o uso do site e do bot (páginas, toques, erros e as etapas do cadastro e do Pix). Do bot,
+            recebe só o resultado de cada pedido, ligado à conta ou a um resumo (hash) do número, nunca o número;
+          </li>
           <li>o servidor que mantém o nosso número de WhatsApp ligado, e o próprio WhatsApp, por onde a figurinha é entregue.</li>
         </LegalList>
         <p>
@@ -153,8 +162,9 @@ export default function PrivacidadePage() {
 
       <LegalSection title="9. Cookies">
         <p>
-          Cookies essenciais mantêm você conectado e registram a sua escolha sobre cookies. O cookie de medição,
-          figsom_measure, só é gravado se você aceitar. Os detalhes e o lugar para mudar a escolha estão em{" "}
+          Cookies essenciais mantêm você conectado e registram a sua escolha sobre cookies. Os de medição
+          (figsom_measure e o do PostHog) e a gravação da sessão só entram se você aceitar; sem isso, a medição é
+          anônima e não grava nada no seu navegador. Os detalhes e o lugar para mudar a escolha estão em{" "}
           <Link href="/cookies" className={link}>
             Preferências de cookies
           </Link>

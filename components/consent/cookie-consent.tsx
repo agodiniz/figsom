@@ -101,8 +101,9 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
             <div className="max-w-2xl">
               <p className="text-sm font-semibold">Cookies neste aparelho</p>
               <p className="mt-1 text-sm leading-relaxed text-[#111B21]/75">
-                Os cookies essenciais ficam sempre ligados para lembrar esta escolha. Cookies de medição só
-                entram se você aceitar. Hoje o Figurinhas com áudio não envia análise para lugar nenhum.{" "}
+                Os essenciais ficam sempre ligados. Sem aceitar, medimos o uso só de forma anônima, sem cookie e
+                sem gravar a tela. Aceitando, o PostHog guarda um cookie e pode gravar a sessão para acharmos
+                problemas.{" "}
                 <Link href="/cookies" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
                   Saiba mais
                 </Link>
@@ -131,8 +132,8 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
           <DialogHeader>
             <DialogTitle>Preferências de cookies</DialogTitle>
             <DialogDescription>
-              Essenciais ficam ligados. Medição é opcional e, por enquanto, só guarda a sua escolha — nenhum
-              script de análise é carregado.
+              Essenciais ficam ligados. Medição é opcional: sem ela, contamos o uso só de forma anônima, sem cookie
+              e sem gravar a tela.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
@@ -149,7 +150,7 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
               <span>
                 <span className="block text-sm font-semibold">Medição</span>
                 <span className="mt-1 block text-sm text-[#111B21]/70">
-                  Cookie figsom_measure. Nada é enviado enquanto não houver uma ferramenta de análise.
+                  PostHog: cookie para reconhecer a visita e gravação da sessão, com o que você digita escondido.
                 </span>
               </span>
               <input
