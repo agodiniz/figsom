@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { SendDialog } from "@/components/gallery/sticker-card"
 import { FlagIcon, ReportButton } from "@/components/gallery/report-sticker"
+import { ReactionButton } from "@/components/feed/reactions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { SendIcon } from "@/components/icons/send"
@@ -17,22 +18,10 @@ type Layout = "rail" | "row"
 
 /**
  * Ações da figurinha no modo Assistir ("rail": coluna à direita, sobre o vídeo escuro) e na prévia do toque longo
- * ("row": linha num cartão claro). WhatsApp é a principal: maior e verde. `saveOpen` deixa o toque duplo abrir o
- * "Salvar no pacote".
+ * ("row": linha num cartão claro). WhatsApp é a principal: maior e verde. Reagir vem primeiro, como o coração do
+ * TikTok; segurar abre as outras reações.
  */
-export function StickerActions({
-  sticker,
-  poster,
-  layout,
-  saveOpen,
-  onSaveOpenChange,
-}: {
-  sticker: Sticker
-  poster: string
-  layout: Layout
-  saveOpen?: boolean
-  onSaveOpenChange?: (open: boolean) => void
-}) {
+export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; poster: string; layout: Layout }) {
   const title = sticker.title || "Figurinha"
   const botDown = useBotDown()
   const botNumber = useBotNumber()
@@ -52,7 +41,9 @@ export function StickerActions({
   )
 
   return (
-    <div className={rail ? "flex flex-col items-center gap-4" : "grid grid-cols-4 gap-1"} data-testid="sticker-actions">
+    <div className={rail ? "flex flex-col items-center gap-4" : "relative grid grid-cols-5 gap-1"} data-testid="sticker-actions">
+      <ReactionButton sticker={sticker} layout={layout} className={item} bubbleClassName={bubble} />
+
       {botHref ? (
         <a
           href={botHref}
@@ -73,8 +64,6 @@ export function StickerActions({
       <SaveToPack
         stickerId={sticker.id}
         title={title}
-        open={saveOpen}
-        onOpenChange={onSaveOpenChange}
         trigger={
           <button type="button" aria-label={`Salvar ${title} num pacote`} className={item}>
             <span className={bubble}>

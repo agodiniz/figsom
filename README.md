@@ -17,14 +17,20 @@ nossa colado na busca abre a figurinha; outro link procura pelo vídeo de origem
 modo **Assistir**: uma figurinha por tela, rolando na vertical. Ligado uma vez, o som vale para todas (e nas próximas
 visitas) até a pessoa tirar: o modo usa três `<video>` reaproveitados ([video-pool.ts](components/feed/video-pool.ts)),
 liberados no toque que ligou o som, porque o Safari do iPhone só deixa tocar com som um elemento que já tocou num toque.
-Toque duplo salva no pacote; segurar a capa abre uma prévia. Cada figurinha tem o endereço `/feed/<id>`, que é o
-link compartilhado.
+Segurar a capa abre uma prévia. Cada figurinha tem o endereço `/feed/<id>`, que é o link compartilhado.
+
+Com conta, dá para **reagir** às figurinhas, como no LinkedIn ([lib/reactions.ts](lib/reactions.ts)): o botão do topo
+das ações (e o toque duplo no modo Assistir) reage com "amei"; segurar o botão, ou parar o mouse em cima, abre as seis
+reações (Amei, Divertido, Top, Uau, Triste e Raiva), e no celular dá para arrastar o dedo até uma e soltar. Cada conta tem
+uma reação por figurinha, na tabela `sticker_reactions`, gravada por `PUT`/`DELETE /api/stickers/<id>/reagir`. O feed
+mostra o total e a pilha das 3 reações mais usadas. Os ícones são animados, no padrão dos outros
+([components/icons/reactions.tsx](components/icons/reactions.tsx)), brancos sobre a cor de cada reação.
 
 Para não repetir figurinha, o feed lembra as que a pessoa viu (1,5 s no modo assistir ou 1 s com a capa na tela): o cookie
 `figsom_vistas` guarda o começo do id das últimas 150 ([lib/seen-stickers.ts](lib/seen-stickers.ts)). Com conta, as vistas
 também vão para a tabela `sticker_views` (em lotes, por `/api/stickers/vistas`), então valem em qualquer aparelho, e o
-feed aprende o gosto: as 3 categorias que a conta mais envia (peso 3), põe em pacote (2) e assiste até o fim (1) nos
-últimos 90 dias ("outros" não conta). A ordem tem quatro faixas, cada uma sorteada: novas (até 7 dias) não vistas, não
+feed aprende o gosto: as 3 categorias que a conta mais envia (peso 3), põe em pacote (2), reage (2; triste e raiva não
+contam) e assiste até o fim (1) nos últimos 90 dias ("outros" não conta). A ordem tem quatro faixas, cada uma sorteada: novas (até 7 dias) não vistas, não
 vistas das categorias preferidas, as outras não vistas e, por último, as já vistas. As categorias preferidas ficam no
 cursor, para nenhuma figurinha trocar de faixa no meio da rolagem. Na busca não há faixas.
 

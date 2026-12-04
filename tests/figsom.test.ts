@@ -384,6 +384,29 @@ test("report reasons match the database check", async () => {
   assert.equal(isReportReason("nada"), false)
 })
 
+test("reações: a lista bate com o CHECK do banco e a tela prevê o total", async () => {
+  const { REACTIONS, DEFAULT_REACTION, isReaction, parseReactionList, TASTE_REACTIONS } = await import("../lib/reactions.ts")
+  const { predictReaction } = await import("../lib/reaction-store.ts")
+  const { readFileSync } = await import("node:fs")
+  const sql = readFileSync(new URL("../sql/025_sticker_reactions.sql", import.meta.url), "utf8")
+  const check = sql.match(/reaction IN \(([^)]+)\)/)?.[1] ?? ""
+  assert.deepEqual([...check.matchAll(/'([a-z]+)'/g)].map((m) => m[1]), REACTIONS.map((r) => r.id))
+  assert.equal(isReaction(DEFAULT_REACTION), true)
+  assert.equal(isReaction("curti"), false)
+  assert.deepEqual(TASTE_REACTIONS.includes("raiva"), false)
+  assert.deepEqual(parseReactionList(["kkkk", "lixo", "kkkk", "amei", "uau", "brabo"]), ["kkkk", "amei", "uau"])
+  assert.deepEqual(parseReactionList(null), [])
+
+  const none = { mine: null, count: 0, top: [] }
+  assert.deepEqual(predictReaction(none, "amei"), { mine: "amei", count: 1, top: ["amei"] })
+  const mine = { mine: "amei" as const, count: 5, top: ["amei" as const, "kkkk" as const] }
+  // Trocar de reação não muda o total; tirar diminui; a última sozinha zera a pilha.
+  assert.equal(predictReaction(mine, "uau").count, 5)
+  assert.deepEqual(predictReaction(mine, "uau").top, ["amei", "kkkk", "uau"])
+  assert.equal(predictReaction(mine, null).count, 4)
+  assert.deepEqual(predictReaction({ mine: "amei", count: 1, top: ["amei"] }, null), none)
+})
+
 test("phone confirmation text and display", async () => {
   const { displayPhone, phoneConfirmText, PHONE_CODE_PREFIX } = await import("../lib/phone-code.ts")
   assert.match(phoneConfirmText("ABCDEFGHJK"), new RegExp(`${PHONE_CODE_PREFIX}ABCDEFGHJK$`))

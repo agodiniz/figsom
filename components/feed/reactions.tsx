@@ -1,0 +1,389 @@
+"use client"
+
+import { Glass } from "glisse"
+import { AnimatePresence, motion } from "motion/react"
+import { usePathname, useRouter } from "next/navigation"
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
+import { toast } from "sonner"
+import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { HeartIcon } from "@/components/icons/heart"
+import { REACTION_ICONS } from "@/components/icons/reactions"
+import { authClient } from "@/lib/auth-client"
+import { formatCount } from "@/lib/format"
+import { DEFAULT_REACTION, REACTIONS, reactionInfo, type Reaction } from "@/lib/reactions"
+import { setStickerReaction, useStickerReaction, type ReactionState } from "@/lib/reaction-store"
+import type { Sticker } from "@/lib/types"
+
+/** Segurar o botão (ou parar o mouse em cima) por este tempo abre as reações. */
+const HOLD_MS = 420
+/** Mouse saiu de cima: espera um pouco antes de fechar, para dar tempo de chegar nas reações. */
+const LEAVE_MS = 350
+/** Dedo andou mais que isso antes de abrir: é rolagem, não toque longo. */
+const MOVE_TOLERANCE = 10
+
+/**
+ * Reagir a uma figurinha, com a sessão e o aviso de entrar na conta. `react(null)` tira a reação.
+ * Devolve false quando não reagiu (sem conta).
+ */
+export function useReactToSticker(sticker: Sticker) {
+  const state = useStickerReaction(sticker)
+  const { data: session } = authClient.useSession()
+  const router = useRouter()
+  const pathname = usePathname()
+  const signedIn = Boolean(session?.user)
+
+  const askLogin = useCallback(() => {
+    const back = encodeURIComponent(pathname === "/feed" ? `/feed/${sticker.id}` : pathname)
+    toast("Entre na sua conta para reagir às figurinhas.", {
+      action: { label: "Entrar", onClick: () => router.push(`/entrar?volta=${back}`) },
+    })
+  }, [pathname, router, sticker.id])
+
+  const react = useCallback(
+    (next: Reaction | null) => {
+      if (!signedIn) {
+        askLogin()
+        return false
+      }
+      navigator.vibrate?.(10)
+      void setStickerReaction(sticker, state, next).then(({ result, message }) => {
+        if (result === "login") askLogin()
+        else if (result === "error") toast.error(message || "Não deu para reagir agora. Tenta de novo.")
+      })
+      return true
+    },
+    [askLogin, signedIn, state, sticker],
+  )
+
+  return { state, react }
+}
+
+/**
+ * Botão de reagir, como no LinkedIn: o toque reage com "amei" (ou tira a reação); segurar, ou parar o mouse em cima,
+ * abre as seis reações. No celular dá para segurar, arrastar o dedo até a reação e soltar.
+ * Teclado: Enter reage; seta para cima abre as reações.
+ */
+export function ReactionButton({
+  sticker,
+  layout,
+  className,
+  bubbleClassName,
+}: {
+  sticker: Sticker
+  layout: "rail" | "row"
+  className: string
+  bubbleClassName: string
+}) {
+  const { state, react } = useReactToSticker(sticker)
+  const [open, setOpen] = useState(false)
+  const [hovered, setHovered] = useState<Reaction | null>(null)
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const holdTimer = useRef<number | undefined>(undefined)
+  const leaveTimer = useRef<number | undefined>(undefined)
+  const press = useRef<{ x: number; y: number; dragging: boolean } | null>(null)
+  // O toque longo já abriu as reações: o "click" que vem ao soltar não reage.
+  const skipClick = useRef(false)
+  const title = sticker.title || "Figurinha"
+  const rail = layout === "rail"
+  const mine = state.mine ? reactionInfo(state.mine) : null
+  // A reação que já veio da página não anima ao aparecer; a que a pessoa escolhe agora, sim.
+  const [loadedWith] = useState(state.mine)
+
+  const clearTimers = useCallback(() => {
+    window.clearTimeout(holdTimer.current)
+    window.clearTimeout(leaveTimer.current)
+  }, [])
+
+  const close = useCallback(() => {
+    clearTimers()
+    setOpen(false)
+    setHovered(null)
+    press.current = null
+  }, [clearTimers])
+
+  useEffect(() => clearTimers, [clearTimers])
+
+  // Toque fora fecha; Esc também (sem fechar o modo Assistir junto).
+  useEffect(() => {
+    if (!open) return
+    function onDown(event: globalThis.PointerEvent) {
+      if (!wrapperRef.current?.contains(event.target as Node)) close()
+    }
+    function onKey(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape") return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+      buttonRef.current?.focus()
+    }
+    document.addEventListener("pointerdown", onDown)
+    window.addEventListener("keydown", onKey, true)
+    return () => {
+      document.removeEventListener("pointerdown", onDown)
+      window.removeEventListener("keydown", onKey, true)
+    }
+  }, [open, close])
+
+  function choose(reaction: Reaction) {
+    close()
+    react(state.mine === reaction ? null : reaction)
+  }
+
+  function onClick() {
+    if (skipClick.current) {
+      skipClick.current = false
+      return
+    }
+    close()
+    react(state.mine ? null : DEFAULT_REACTION)
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return
+    skipClick.current = false
+    press.current = { x: event.clientX, y: event.clientY, dragging: false }
+    window.clearTimeout(holdTimer.current)
+    holdTimer.current = window.setTimeout(() => {
+      if (!press.current) return
+      press.current.dragging = true
+      skipClick.current = true
+      navigator.vibrate?.(8)
+      setOpen(true)
+    }, HOLD_MS)
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLButtonElement>) {
+    const current = press.current
+    if (!current) return
+    if (!current.dragging) {
+      if (Math.hypot(event.clientX - current.x, event.clientY - current.y) > MOVE_TOLERANCE) {
+        window.clearTimeout(holdTimer.current)
+        press.current = null
+      }
+      return
+    }
+    // Arrastando o dedo depois do toque longo: a reação embaixo dele fica em destaque.
+    const target = document.elementFromPoint(event.clientX, event.clientY)
+    const id = target?.closest<HTMLElement>("[data-reaction]")?.dataset.reaction
+    setHovered(REACTIONS.some((item) => item.id === id) ? (id as Reaction) : null)
+  }
+
+  function onPointerUp() {
+    window.clearTimeout(holdTimer.current)
+    const current = press.current
+    press.current = null
+    if (current?.dragging && hovered) {
+      const reaction = hovered
+      setHovered(null)
+      choose(reaction)
+    }
+  }
+
+  function onPointerEnter(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse") return
+    window.clearTimeout(leaveTimer.current)
+    if (open) return
+    window.clearTimeout(holdTimer.current)
+    holdTimer.current = window.setTimeout(() => setOpen(true), HOLD_MS)
+  }
+
+  function onPointerLeave(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse") return
+    window.clearTimeout(holdTimer.current)
+    if (open) leaveTimer.current = window.setTimeout(close, LEAVE_MS)
+  }
+
+  function onButtonKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key !== "ArrowUp" && !(rail && event.key === "ArrowLeft")) return
+    event.preventDefault()
+    event.stopPropagation()
+    setOpen(true)
+    requestAnimationFrame(() => wrapperRef.current?.querySelector<HTMLButtonElement>("[data-reaction]")?.focus())
+  }
+
+  function onPickerKey(event: KeyboardEvent<HTMLDivElement>) {
+    const buttons = [...(wrapperRef.current?.querySelectorAll<HTMLButtonElement>("[data-reaction]") ?? [])]
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    let next = -1
+    if (event.key === "ArrowRight") next = (index + 1) % buttons.length
+    else if (event.key === "ArrowLeft") next = (index - 1 + buttons.length) % buttons.length
+    else if (event.key === "Home") next = 0
+    else if (event.key === "End") next = buttons.length - 1
+    else if (event.key === "Tab") close()
+    if (next < 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    buttons[next]?.focus()
+  }
+
+  const label = state.mine
+    ? `Você reagiu com ${mine?.label} a ${title}. Tocar tira a reação; segurar troca`
+    : `Reagir a ${title}. Segure para escolher a reação`
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={rail ? "relative" : "contents"}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        data-testid="react-sticker"
+        aria-label={label}
+        aria-pressed={Boolean(state.mine)}
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={onClick}
+        onKeyDown={onButtonKey}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          window.clearTimeout(holdTimer.current)
+          press.current = null
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+        className={`${className} touch-none select-none [-webkit-touch-callout:none]`}
+      >
+        {/* Com reação, a bolha ganha a cor dela e o ícone fica branco, como na barra. */}
+        <span
+          className={`${bubbleClassName} transition-colors duration-200`}
+          style={mine ? { backgroundColor: mine.color, color: "#fff" } : undefined}
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span
+              key={mine?.id ?? "none"}
+              className="inline-flex"
+              initial={{ scale: 0.2, rotate: -20 }}
+              animate={{ scale: 1, rotate: 0 }}
+              exit={{ scale: 0.2, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 520, damping: 18 }}
+            >
+              <AnimatedIcon
+                icon={mine ? REACTION_ICONS[mine.id] : HeartIcon}
+                size={rail ? 24 : 20}
+                autoplay={Boolean(mine) && mine?.id !== loadedWith}
+              />
+            </motion.span>
+          </AnimatePresence>
+        </span>
+        <span className="text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums">
+          {state.count > 0 ? formatCount(state.count) : "Reagir"}
+        </span>
+      </button>
+
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            role="toolbar"
+            aria-label={`Reações para ${title}`}
+            onKeyDown={onPickerKey}
+            initial={{ opacity: 0, scale: 0.85, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 8 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            // Como no LinkedIn: barra larga acima do botão, um círculo colorido por reação. O vidro (glisse) fica
+            // por baixo, à parte, no modo "clear" (o do glisse para vidro sobre vídeo): ele recorta o que tem dentro, e a reação do dedo precisa crescer para fora.
+            className={`absolute bottom-full z-40 mb-3 flex w-[min(calc(100vw-1.5rem),24rem)] items-center justify-between px-2 py-2 ${
+              rail ? "right-0 origin-bottom-right" : "left-1/2 -translate-x-1/2 origin-bottom"
+            }`}
+          >
+            <Glass
+              variant="clear"
+              aria-hidden="true"
+              className="pointer-events-none shadow-2xl"
+              style={{ position: "absolute", inset: 0, borderRadius: 9999 }}
+            />
+            {REACTIONS.map((reaction, index) => {
+              const active = hovered === reaction.id
+              const chosen = state.mine === reaction.id
+              // A do dedo cresce para cima; as outras encolhem um pouco para dar espaço. As das pontas crescem
+              // para dentro, sem sair da tela.
+              const scale = active ? 1.65 : hovered ? 0.88 : 1
+              const originX = index === 0 ? 0 : index === REACTIONS.length - 1 ? 1 : 0.5
+              return (
+                <motion.button
+                  key={reaction.id}
+                  type="button"
+                  data-reaction={reaction.id}
+                  aria-label={chosen ? `${reaction.label} (sua reação; tocar tira)` : reaction.label}
+                  aria-pressed={chosen}
+                  onClick={() => choose(reaction.id)}
+                  onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(reaction.id)}
+                  onPointerLeave={(event) => event.pointerType === "mouse" && setHovered(null)}
+                  initial={{ opacity: 0, y: 14, scale: 0.4 }}
+                  animate={{ opacity: 1, y: active ? -6 : 0, scale }}
+                  transition={{ delay: hovered ? 0 : index * 0.03, type: "spring", stiffness: 620, damping: 26 }}
+                  style={{ backgroundColor: reaction.color, zIndex: active ? 2 : 1, originX, originY: 1 }}
+                  className={`group relative grid size-11 shrink-0 place-items-center rounded-full text-white shadow-md outline-none focus-visible:ring-4 focus-visible:ring-[#111B21]/40 ${
+                    chosen ? "ring-[3px] ring-[#111B21] ring-offset-2" : ""
+                  }`}
+                >
+                  {/* Mouse e foco animam pelo botão; o dedo arrastando (sem passar por ele) anima ao chegar. */}
+                  <AnimatedIcon key={active ? "on" : "off"} icon={REACTION_ICONS[reaction.id]} size={24} autoplay={active} />
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -top-8 scale-[0.6] rounded-full bg-[#111B21] px-3 py-1 text-[15px] font-semibold whitespace-nowrap text-white shadow-lg transition-opacity ${
+                      active ? "opacity-100" : "opacity-0 group-focus-visible:opacity-100"
+                    }`}
+                  >
+                    {reaction.label}
+                  </span>
+                </motion.button>
+              )
+            })}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+/** Pilha das reações mais usadas e o total, como embaixo de um post do LinkedIn. Nada sem reações. */
+export function ReactionSummary({ sticker, className = "" }: { sticker: Sticker; className?: string }) {
+  const state = useStickerReaction(sticker)
+  return <ReactionSummaryView state={state} className={className} />
+}
+
+function ReactionSummaryView({ state, className }: { state: ReactionState; className: string }) {
+  if (state.count === 0 || state.top.length === 0) return null
+  const names = state.top.map((id) => reactionInfo(id).label.toLowerCase()).join(", ")
+  return (
+    <span className={`inline-flex items-center gap-1.5 tabular-nums ${className}`}>
+      <span className="flex -space-x-1" aria-hidden="true">
+        {state.top.map((id) => (
+          <ReactionBadge key={id} reaction={id} className="size-5 ring-2 ring-black/25" iconSize={12} />
+        ))}
+      </span>
+      <span>
+        {formatCount(state.count)}
+        <span className="sr-only"> {state.count === 1 ? "reação" : "reações"} ({names})</span>
+      </span>
+    </span>
+  )
+}
+
+/** Círculo na cor da reação com o ícone branco: pilha do resumo e o estouro do toque duplo. */
+export function ReactionBadge({
+  reaction,
+  className = "",
+  iconSize,
+  autoplay = false,
+}: {
+  reaction: Reaction
+  className?: string
+  iconSize: number
+  autoplay?: boolean
+}) {
+  return (
+    <span
+      className={`grid shrink-0 place-items-center rounded-full text-white ${className}`}
+      style={{ backgroundColor: reactionInfo(reaction).color }}
+    >
+      <AnimatedIcon icon={REACTION_ICONS[reaction]} size={iconSize} autoplay={autoplay} />
+    </span>
+  )
+}

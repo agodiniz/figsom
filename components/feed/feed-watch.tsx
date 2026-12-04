@@ -12,9 +12,9 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react"
 import { Logo } from "@/components/brand/logo"
+import { ReactionBadge, ReactionSummary, useReactToSticker } from "@/components/feed/reactions"
 import { StickerActions } from "@/components/feed/sticker-actions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
 import { PlayIcon } from "@/components/icons/play"
 import { pooledVideo, unlockPooledVideos } from "@/components/feed/video-pool"
@@ -22,6 +22,7 @@ import { XIcon } from "@/components/icons/x"
 import { categoryLabel } from "@/lib/categories"
 import { formatClock, formatCount } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { DEFAULT_REACTION, type Reaction } from "@/lib/reactions"
 import { markSeen } from "@/lib/seen-stickers"
 import { WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
 import type { Sticker } from "@/lib/types"
@@ -37,7 +38,7 @@ const DOUBLE_TAP_MS = 300
 /**
  * Modo Assistir: uma figurinha por tela, rolando na vertical com encaixe (scroll-snap), como TikTok e Reels.
  * O primeiro toque liga o som para a sessão inteira; daí em diante cada figurinha que entra já toca com som
- * (quando o navegador deixa; se não deixar, toca muda e pede um toque). Toque pausa; toque duplo salva no pacote.
+ * (quando o navegador deixa; se não deixar, toca muda e pede um toque). Toque pausa; toque duplo reage com "amei".
  * Só existe <video> para a figurinha atual e as vizinhas.
  */
 export function FeedWatch({
@@ -63,8 +64,7 @@ export function FeedWatch({
   const closeRef = useRef<HTMLButtonElement>(null)
   const [active, setActive] = useState(startIndex)
   const [paused, setPaused] = useState(false)
-  const [saveFor, setSaveFor] = useState<string | null>(null)
-  const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([])
+  const [bursts, setBursts] = useState<{ id: number; x: number; y: number; reaction: Reaction }[]>([])
   const soundOn = useSessionSound()
   const autoplay = useAutoplayAllowed()
   const total = stickers.length + 1 // + a tela do fim
@@ -152,12 +152,11 @@ export function FeedWatch({
     return () => window.removeEventListener("keydown", onKey)
   }, [active, goTo, onClose, soundOn])
 
-  const onDoubleTap = useCallback((sticker: Sticker, x: number, y: number) => {
-    const id = Date.now()
-    setBursts((list) => [...list, { id, x, y }])
+  // Toque duplo reagiu: a reação sobe do ponto do toque, como o coração do Instagram.
+  const onReactBurst = useCallback((reaction: Reaction, x: number, y: number) => {
+    const id = Date.now() + Math.random()
+    setBursts((list) => [...list, { id, x, y, reaction }])
     window.setTimeout(() => setBursts((list) => list.filter((burst) => burst.id !== id)), 800)
-    navigator.vibrate?.(12)
-    setSaveFor(sticker.id)
   }, [])
 
   return (
@@ -186,9 +185,7 @@ export function FeedWatch({
             setPaused={setPaused}
             soundOn={soundOn}
             autoplay={autoplay}
-            saveOpen={saveFor === sticker.id}
-            onSaveOpenChange={(open) => setSaveFor(open ? sticker.id : null)}
-            onDoubleTap={onDoubleTap}
+            onReactBurst={onReactBurst}
           />
         ))}
         <EndSlide hasMore={hasMore} failed={loadFailed} onRetry={onNeedMore} onClose={onClose} />
@@ -231,14 +228,14 @@ export function FeedWatch({
           <motion.span
             key={burst.id}
             aria-hidden="true"
-            className="pointer-events-none fixed z-30 grid size-24 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#25D366] text-[#103928] shadow-2xl"
+            className="pointer-events-none fixed z-30 -translate-x-1/2 -translate-y-1/2"
             style={{ left: burst.x, top: burst.y }}
             initial={{ scale: 0, opacity: 0, rotate: -15 }}
             animate={{ scale: [0, 1.25, 1], opacity: [0, 1, 1], rotate: 0 }}
             exit={{ scale: 1.4, opacity: 0, y: -60 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
           >
-            <AnimatedIcon icon={BookmarkPlusIcon} size={44} autoplay />
+            <ReactionBadge reaction={burst.reaction} className="size-24 shadow-2xl" iconSize={48} autoplay />
           </motion.span>
         ))}
       </AnimatePresence>
@@ -257,9 +254,7 @@ function WatchSlide({
   setPaused,
   soundOn,
   autoplay,
-  saveOpen,
-  onSaveOpenChange,
-  onDoubleTap,
+  onReactBurst,
 }: {
   index: number
   sticker: Sticker
@@ -271,9 +266,7 @@ function WatchSlide({
   setPaused: (update: (value: boolean) => boolean) => void
   soundOn: boolean
   autoplay: boolean
-  saveOpen: boolean
-  onSaveOpenChange: (open: boolean) => void
-  onDoubleTap: (sticker: Sticker, x: number, y: number) => void
+  onReactBurst: (reaction: Reaction, x: number, y: number) => void
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const videoHostRef = useRef<HTMLDivElement>(null)
@@ -293,6 +286,7 @@ function WatchSlide({
   const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : sticker.thumbnailUrl
   const category = categoryLabel(sticker.category)
   const waiting = !autoplay && !started
+  const { state: reaction, react } = useReactToSticker(sticker)
 
   // Põe na tela o <video> reaproveitado desta vaga (ver video-pool): é ele que já foi liberado para tocar com som.
   const attached = near && !broken
@@ -400,13 +394,15 @@ function WatchSlide({
     const last = lastTap.current
     if (last && now - last.time < DOUBLE_TAP_MS) {
       lastTap.current = null
-      // O primeiro toque pausou ou retomou: desfaz, o toque duplo é só para salvar.
+      // O primeiro toque pausou ou retomou: desfaz, o toque duplo é só para reagir.
       if (last.action !== "sound") {
         setPaused((value) => !value)
         if (video?.paused) void video.play().catch(() => undefined)
         else video?.pause()
       }
-      onDoubleTap(sticker, event.clientX, event.clientY)
+      // Como no Instagram, toque duplo só reage: quem já reagiu continua com a reação (e vê ela subir de novo).
+      const shown = reaction.mine ?? DEFAULT_REACTION
+      if (reaction.mine || react(DEFAULT_REACTION)) onReactBurst(shown, event.clientX, event.clientY)
       return
     }
 
@@ -517,6 +513,7 @@ function WatchSlide({
                       ↗ {formatCount(sticker.sendCount)} {sticker.sendCount === 1 ? "envio" : "envios"}
                     </span>
                   ) : null}
+                  <ReactionSummary sticker={sticker} />
                 </p>
                 {sticker.duration > WHATSAPP_STICKER_SECONDS + 0.05 ? (
                   <p className="mt-1 text-xs text-white/60">No WhatsApp vão os 5 segundos iniciais.</p>
@@ -526,13 +523,7 @@ function WatchSlide({
 
             <div className="absolute right-3 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:static sm:self-center">
               {near ? (
-                <StickerActions
-                  sticker={sticker}
-                  poster={poster}
-                  layout="rail"
-                  saveOpen={saveOpen}
-                  onSaveOpenChange={onSaveOpenChange}
-                />
+                <StickerActions sticker={sticker} poster={poster} layout="rail" />
               ) : null}
             </div>
           </div>

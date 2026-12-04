@@ -1,3 +1,5 @@
+import type { Reaction } from "@/lib/reactions"
+
 export type Sticker = {
   id: string
   title: string | null
@@ -12,6 +14,12 @@ export type Sticker = {
   isHidden?: boolean
   /** Quantas vezes foi mandada pelo nosso WhatsApp (o bot guarda 6 meses). Só no feed público. */
   sendCount?: number
+  /** Total de reações. Só no feed público. */
+  reactionCount?: number
+  /** As reações mais usadas, da mais para a menos (até 3). */
+  topReactions?: Reaction[]
+  /** A reação da conta de quem pede; null sem reação ou sem conta. */
+  myReaction?: Reaction | null
 }
 
 export type GalleryFilters = {

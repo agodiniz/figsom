@@ -6,6 +6,15 @@ export type ReleaseNote = { id: string; title: string; items: string[] }
  */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    id: "2026-12-04-reacoes",
+    title: "Reaja às figurinhas",
+    items: [
+      "Toque no coração ou dê dois toques na figurinha para curtir.",
+      "Segure o coração para escolher outra reação: divertido, top, uau, triste ou raiva.",
+      "O feed traz mais das categorias que você curte.",
+    ],
+  },
+  {
     id: "2026-12-04-feed-conta",
     title: "Feed do seu jeito",
     items: [

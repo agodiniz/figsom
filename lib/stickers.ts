@@ -3,6 +3,7 @@ import { io } from "next/cache"
 import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { isCategory, likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
+import { isReaction, parseReactionList, TASTE_REACTIONS, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
 
 type StickerRow = {
@@ -18,6 +19,9 @@ type StickerRow = {
   hiddenAt?: string | Date | null
   sortKey?: string
   sendCount?: number | string | null
+  reactionCount?: number | string | null
+  topReactions?: unknown
+  myReaction?: string | null
 }
 
 /** Figurinhas por página do feed (divisível por 2, 3 e 4 colunas). */
@@ -65,7 +69,8 @@ export function decodeCursor(
 }
 
 /**
- * Categorias de que a conta mais gosta nos últimos 90 dias: enviar pesa 3, pôr num pacote 2, assistir até o fim 1.
+ * Categorias de que a conta mais gosta nos últimos 90 dias: enviar pesa 3, pôr num pacote 2, reagir (amei, kkkk,
+ * brabo, uau; ver lib/reactions.ts) 2, assistir até o fim 1.
  * Precisa de algum sinal (peso 3) para contar; sem conta, nenhuma. "Outros" não diz nada do gosto e fica de fora.
  */
 async function favoriteCategories(sql: NonNullable<ReturnType<typeof getSql>>, userId: string | null | undefined) {
@@ -80,6 +85,12 @@ async function favoriteCategories(sql: NonNullable<ReturnType<typeof getSql>>, u
       SELECT s.category, count(*) * 2
       FROM pack_stickers ps JOIN packs p ON p.id = ps."packId" JOIN stickers s ON s.id = ps."stickerId"
       WHERE p."userId" = ${userId} AND ps."addedAt" > now() - interval '90 days' AND s.category IS NOT NULL
+      GROUP BY s.category
+      UNION ALL
+      SELECT s.category, count(*) * 2
+      FROM sticker_reactions r JOIN stickers s ON s.id = r."stickerId"
+      WHERE r."userId" = ${userId} AND r.reaction = ANY(${TASTE_REACTIONS}::text[])
+        AND r."createdAt" > now() - interval '90 days' AND s.category IS NOT NULL
       GROUP BY s.category
       UNION ALL
       SELECT s.category, count(*)
@@ -117,10 +128,18 @@ export async function listStickers(
     const seen = ranked ? (filters.seen ?? []) : []
     const userId = ranked ? (filters.userId ?? null) : null
     const favorites = cursor ? cursor.favorites : ranked ? await favoriteCategories(sql, userId) : []
-    // A contagem de envios fica por fora da página já cortada: só conta as figurinhas que vão aparecer.
+    // A reação de quem pede aparece também na busca (lá a conta não ordena nada).
+    const viewer = filters.userId ?? null
+    // Envios e reações ficam por fora da página já cortada: só contam as figurinhas que vão aparecer.
     const rows = (await sql`
       SELECT page.*,
-        (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = page.id) AS "sendCount"
+        (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = page.id) AS "sendCount",
+        (SELECT count(*) FROM sticker_reactions r WHERE r."stickerId" = page.id) AS "reactionCount",
+        (SELECT array_agg(t.reaction ORDER BY t.n DESC, t.reaction) FROM (
+          SELECT r.reaction, count(*) AS n FROM sticker_reactions r WHERE r."stickerId" = page.id
+          GROUP BY r.reaction ORDER BY n DESC, r.reaction LIMIT ${TOP_REACTIONS}
+        ) AS t) AS "topReactions",
+        (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = page.id AND r."userId" = ${viewer}) AS "myReaction"
       FROM (
         SELECT * FROM (
           SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
@@ -176,23 +195,39 @@ export async function listStickers(
 }
 
 /** Uma figurinha do feed público, para /feed/[id]. Privada, fora do ar ou inexistente: null. */
-export async function getPublicSticker(id: string): Promise<Sticker | null> {
+export async function getPublicSticker(id: string, viewer: string | null = null): Promise<Sticker | null> {
   await io()
   const sql = getSql()
   if (!sql) return null
   try {
     const rows = (await sql`
       SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
-        (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = stickers.id) AS "sendCount"
+        (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = stickers.id) AS "sendCount",
+        (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = stickers.id AND r."userId" = ${viewer}) AS "myReaction"
       FROM stickers
       WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
       LIMIT 1
     `) as StickerRow[]
-    return rows[0] ? mapSticker(rows[0]) : null
+    if (!rows[0]) return null
+    return { ...mapSticker(rows[0]), ...(await reactionSummary(sql, id)) }
   } catch (error) {
     unstable_rethrow(error)
     console.error("getPublicSticker failed", safeErrorMessage(error))
     return null
+  }
+}
+
+export type ReactionSummary = { reactionCount: number; topReactions: Reaction[] }
+
+/** Total de reações da figurinha e as mais usadas (para a pilha de ícones ao lado do total). */
+export async function reactionSummary(sql: NonNullable<ReturnType<typeof getSql>>, stickerId: string): Promise<ReactionSummary> {
+  const rows = (await sql`
+    SELECT reaction, count(*) AS n FROM sticker_reactions WHERE "stickerId" = ${stickerId}
+    GROUP BY reaction ORDER BY n DESC, reaction
+  `) as { reaction: string; n: number | string }[]
+  return {
+    reactionCount: rows.reduce((total, row) => total + (Number(row.n) || 0), 0),
+    topReactions: parseReactionList(rows.map((row) => row.reaction)),
   }
 }
 
@@ -211,5 +246,8 @@ export function mapSticker(row: StickerRow): Sticker {
     isPrivate: row.isPrivate === true,
     ...(row.hiddenAt ? { isHidden: true } : {}),
     ...(row.sendCount != null ? { sendCount: Number(row.sendCount) || 0 } : {}),
+    ...(row.reactionCount != null ? { reactionCount: Number(row.reactionCount) || 0 } : {}),
+    ...(row.topReactions !== undefined ? { topReactions: parseReactionList(row.topReactions) } : {}),
+    ...(row.myReaction !== undefined ? { myReaction: isReaction(row.myReaction) ? row.myReaction : null } : {}),
   }
 }

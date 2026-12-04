@@ -42,7 +42,11 @@ export default function FeedStickerPage({ params }: PageProps<"/feed/[id]">) {
 async function StickerWatch({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!STICKER_ID.test(id)) notFound()
-  const [sticker, page] = await Promise.all([getPublicSticker(id), listStickers({ search: null, category: null, ...(await readFeedViewer()) })])
+  const viewer = await readFeedViewer()
+  const [sticker, page] = await Promise.all([
+    getPublicSticker(id, viewer.userId),
+    listStickers({ search: null, category: null, ...viewer }),
+  ])
   if (!sticker) notFound()
   const rest = page.stickers.filter((item) => item.id !== sticker.id)
   return <FeedWatchPage stickers={[sticker, ...rest]} nextCursor={page.nextCursor} />
