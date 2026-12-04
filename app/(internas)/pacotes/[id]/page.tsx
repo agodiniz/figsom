@@ -1,19 +1,27 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import Link from "next/link"
-import { notFound, redirect } from "next/navigation"
+import { headers } from "next/headers"
+import { notFound } from "next/navigation"
+import { after } from "next/server"
+import { StickerWall } from "@/components/feed/sticker-wall"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { CompassIcon } from "@/components/icons/custom"
 import { WhatsappConfirmHint } from "@/components/account/whatsapp-confirm-hint"
 import { PackHeader } from "@/components/packs/pack-header"
 import { PackStickerGrid } from "@/components/packs/pack-sticker-grid"
+import { PublicPackHeader } from "@/components/packs/public-pack-header"
+import { SharePackButton } from "@/components/packs/share-pack-button"
 import { getCurrentUser } from "@/lib/auth"
 import { isUuid } from "@/lib/pack-rules"
+import { getPublicPack, packViewerKey, packViewers, recordPackView } from "@/lib/home-activity"
 import { getPack } from "@/lib/packs"
+import { safeErrorMessage } from "@/lib/sanitize"
 import { botNumber } from "@/lib/whatsapp-bot"
 
-// Página privada e dinâmica: o cabeçalho lê o caminho, então ela renderiza na hora do pedido.
+// Página dinâmica: o dono vê o pacote dele para editar; quem abre o link de outra pessoa vê o pacote aberto, com o
+// nome de quem fez, e recebe tudo pelo bot. Renderiza na hora do pedido.
 export const instant = false
 
 export const metadata: Metadata = {
@@ -33,11 +41,11 @@ export default function PacotePage({ params }: PageProps<"/pacotes/[id]">) {
 
 async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const user = await getCurrentUser()
-  if (!user) redirect(`/entrar?volta=${encodeURIComponent(`/pacotes/${id}`)}`)
   if (!isUuid(id)) notFound()
-  const pack = await getPack(user.id, id)
-  if (!pack) notFound()
+  const user = await getCurrentUser()
+  const pack = user ? await getPack(user.id, id) : null
+  if (!pack) return <SharedPack id={id} userId={user?.id ?? null} />
+  const viewers = pack.stickers.length > 0 ? await packViewers(pack.id).catch(() => 0) : 0
 
   return (
     <>
@@ -47,6 +55,16 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
         count={pack.stickers.length}
         botReady={Boolean(botNumber())}
       />
+      {pack.stickers.length > 0 ? (
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <SharePackButton id={pack.id} name={pack.name} />
+          <p className="text-sm text-[#111B21]/65" data-testid="pack-viewers">
+            {viewers === 0
+              ? "Mande o link no grupo: quem abrir vê que foi você que fez."
+              : `Aberto por ${viewers === 1 ? "1 pessoa" : `${viewers} pessoas`} · você é o figurinheiro do grupo.`}
+          </p>
+        </div>
+      ) : null}
       {pack.stickers.length > 0 ? <WhatsappConfirmHint className="mt-4" /> : null}
       {pack.stickers.length === 0 ? (
         <div className="mt-8 grid justify-items-center gap-2 rounded-[2rem] bg-white p-8 text-center ring-1 ring-[#111B21]/8">
@@ -69,6 +87,26 @@ async function PackDetail({ params }: { params: Promise<{ id: string }> }) {
       ) : (
         <PackStickerGrid packId={pack.id} stickers={pack.stickers} />
       )}
+    </>
+  )
+}
+
+/** Pacote de outra pessoa, aberto pelo link. Conta quem abriu (uma vez por pessoa) depois de responder. */
+async function SharedPack({ id, userId }: { id: string; userId: string | null }) {
+  const pack = await getPublicPack(id, userId).catch(() => null)
+  if (!pack) notFound()
+  if (pack.ownerId !== userId) {
+    const viewer = packViewerKey(userId, await headers())
+    after(() =>
+      recordPackView(pack.id, viewer).catch((error) => console.error("recordPackView failed", safeErrorMessage(error))),
+    )
+  }
+  return (
+    <>
+      <PublicPackHeader id={pack.id} name={pack.name} ownerName={pack.ownerName} count={pack.stickers.length} />
+      <div className="mt-8">
+        <StickerWall stickers={pack.stickers} testId="public-pack-grid" />
+      </div>
     </>
   )
 }
