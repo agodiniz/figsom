@@ -14,9 +14,16 @@ Seu vídeo vira figurinha com som. Criar e baixar não pede conta. O vídeo orig
 O feed ([components/feed](components/feed)) segue o Explorar do Instagram: busca no topo (nome ou link, em `?q=`) e um
 mosaico de capas em 3 colunas, com destaques 2×2 que tocam mudos, carregando sozinho ao rolar. Link de uma figurinha
 nossa colado na busca abre a figurinha; outro link procura pelo vídeo de origem (`sourceUrl`). Tocar numa capa abre o
-modo **Assistir**: uma figurinha por tela, rolando na vertical, com o som ligado para a sessão depois do primeiro
-toque. Toque duplo salva no pacote; segurar a capa abre uma prévia. Cada figurinha tem o endereço `/feed/<id>`, que é o
+modo **Assistir**: uma figurinha por tela, rolando na vertical. Ligado uma vez, o som vale para todas (e nas próximas
+visitas) até a pessoa tirar: o modo usa três `<video>` reaproveitados ([video-pool.ts](components/feed/video-pool.ts)),
+liberados no toque que ligou o som, porque o Safari do iPhone só deixa tocar com som um elemento que já tocou num toque.
+Toque duplo salva no pacote; segurar a capa abre uma prévia. Cada figurinha tem o endereço `/feed/<id>`, que é o
 link compartilhado.
+
+Para não repetir figurinha, o feed lembra as que a pessoa viu (1,5 s no modo assistir ou 1 s com a capa na tela): o cookie
+`figsom_vistas` guarda o começo do id das últimas 150 ([lib/seen-stickers.ts](lib/seen-stickers.ts)). A ordem tem três
+faixas, cada uma sorteada: novas (até 7 dias) que a pessoa não viu, as outras não vistas e, por último, as já vistas.
+Na busca não há faixas.
 
 O feed toca o corte inteiro, de até **8 segundos**. **Baixar para WhatsApp** entrega no máximo **5 segundos**, vídeo e áudio juntos, a partir do início do trecho. Figurinha com som feita de vídeo no WhatsApp guarda no máximo 5 segundos de áudio (O Globo, 27 nov 2026). Se o trecho já tem 5 segundos ou menos, um arquivo serve para os dois.
 

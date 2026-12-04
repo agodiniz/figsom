@@ -10,9 +10,12 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { formatCount } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { markSeen } from "@/lib/seen-stickers"
 import type { Sticker } from "@/lib/types"
 
 const LONG_PRESS_MS = 450
+/** Tempo com a capa na tela para contar como vista. */
+const TILE_SEEN_AFTER_MS = 1000
 
 /**
  * Mosaico: no celular 3 colunas, com um destaque 2×2 a cada 6 capas, alternando esquerda e direita; no computador
@@ -68,6 +71,40 @@ export function FeedExplore({
     const { hash } = window.location
     if (hash.startsWith("#figurinha-")) router.replace(`/feed/${encodeURIComponent(hash.slice("#figurinha-".length))}`)
   }, [router])
+
+  // Capa que ficou na tela por um tempo conta como vista: na próxima visita ela vai para o fim do feed.
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return
+    const timers = new Map<Element, number>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset.stickerId
+          if (!id) continue
+          if (entry.isIntersecting) {
+            if (!timers.has(entry.target)) {
+              timers.set(
+                entry.target,
+                window.setTimeout(() => {
+                  markSeen(id)
+                  observer.unobserve(entry.target)
+                }, TILE_SEEN_AFTER_MS),
+              )
+            }
+          } else {
+            window.clearTimeout(timers.get(entry.target))
+            timers.delete(entry.target)
+          }
+        }
+      },
+      { threshold: 0.6 },
+    )
+    for (const tile of document.querySelectorAll("[data-sticker-id]")) observer.observe(tile)
+    return () => {
+      observer.disconnect()
+      for (const timer of timers.values()) window.clearTimeout(timer)
+    }
+  }, [stickers])
 
   // Rolagem infinita: perto do fim da grade, a próxima página já vem.
   useEffect(() => {
@@ -254,6 +291,7 @@ function FeedTile({
       type="button"
       id={`figurinha-${sticker.id}`}
       data-testid="feed-tile"
+      data-sticker-id={sticker.id}
       aria-label={`Assistir ${title}`}
       onClick={(event) => {
         if (longPressed.current) {

@@ -6,6 +6,14 @@ export type ReleaseNote = { id: string; title: string; items: string[] }
  */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    id: "2026-12-04-feed-novidades",
+    title: "Feed sempre com novidade",
+    items: [
+      "Ligou o som uma vez, todas as figurinhas tocam com som até você tirar.",
+      "As figurinhas que você já viu vão para o fim: o feed mostra primeiro as que você ainda não viu.",
+    ],
+  },
+  {
     id: "2026-12-03-feed-assistir",
     title: "Feed novo, para assistir com som",
     items: [

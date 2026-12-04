@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { FeedWatchPage } from "@/components/feed/feed-watch-page"
 import { getPublicSticker, listStickers } from "@/lib/stickers"
+import { readSeenStickers } from "@/lib/seen-stickers-server"
 
 // Rota dinâmica: o cabeçalho lê o caminho, então ela renderiza na hora do pedido (como /pacotes/[id]).
 export const instant = false
@@ -41,7 +42,7 @@ export default function FeedStickerPage({ params }: PageProps<"/feed/[id]">) {
 async function StickerWatch({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!STICKER_ID.test(id)) notFound()
-  const [sticker, page] = await Promise.all([getPublicSticker(id), listStickers()])
+  const [sticker, page] = await Promise.all([getPublicSticker(id), listStickers({ search: null, category: null, seen: await readSeenStickers() })])
   if (!sticker) notFound()
   const rest = page.stickers.filter((item) => item.id !== sticker.id)
   return <FeedWatchPage stickers={[sticker, ...rest]} nextCursor={page.nextCursor} />

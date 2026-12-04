@@ -17,15 +17,19 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
 import { PlayIcon } from "@/components/icons/play"
+import { pooledVideo, unlockPooledVideos } from "@/components/feed/video-pool"
 import { XIcon } from "@/components/icons/x"
 import { categoryLabel } from "@/lib/categories"
 import { formatClock, formatCount } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { markSeen } from "@/lib/seen-stickers"
 import { WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
 import type { Sticker } from "@/lib/types"
 
 /** Quantas telas de cada lado do vídeo atual têm conteúdo montado. O resto é só a altura. */
 const MOUNTED_AROUND = 2
+/** Tempo na tela para a figurinha contar como vista (e ir para o fim do feed na próxima visita). */
+const SEEN_AFTER_MS = 1500
 /** Faltando isso para o fim, a próxima página já é pedida. */
 const PREFETCH_AHEAD = 5
 const DOUBLE_TAP_MS = 300
@@ -98,6 +102,13 @@ export function FeedWatch({
     if (current) onActiveChange?.(current, active)
   }, [current, active, onActiveChange])
 
+  const currentId = current?.id
+  useEffect(() => {
+    if (!currentId) return
+    const timer = window.setTimeout(() => markSeen(currentId), SEEN_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [currentId])
+
   useEffect(() => {
     if (hasMore && !loadingMore && !loadFailed && active >= stickers.length - PREFETCH_AHEAD) onNeedMore()
   }, [active, stickers.length, hasMore, loadingMore, loadFailed, onNeedMore])
@@ -165,6 +176,7 @@ export function FeedWatch({
         {stickers.map((sticker, index) => (
           <WatchSlide
             key={sticker.id}
+            index={index}
             sticker={sticker}
             mounted={Math.abs(index - active) <= MOUNTED_AROUND}
             near={Math.abs(index - active) <= 1}
@@ -235,6 +247,7 @@ export function FeedWatch({
 }
 
 function WatchSlide({
+  index,
   sticker,
   mounted,
   near,
@@ -248,6 +261,7 @@ function WatchSlide({
   onSaveOpenChange,
   onDoubleTap,
 }: {
+  index: number
   sticker: Sticker
   mounted: boolean
   near: boolean
@@ -261,13 +275,15 @@ function WatchSlide({
   onSaveOpenChange: (open: boolean) => void
   onDoubleTap: (sticker: Sticker, x: number, y: number) => void
 }) {
-  const videoRef = useRef<HTMLVideoElement>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const videoHostRef = useRef<HTMLDivElement>(null)
   const progressRef = useRef<HTMLSpanElement>(null)
   const lastTap = useRef<{ time: number; action: "sound" | "pause" | "play" } | null>(null)
   const [viaProxy, setViaProxy] = useState(false)
   const [broken, setBroken] = useState(false)
   const [posterViaProxy, setPosterViaProxy] = useState(false)
-  const [ready, setReady] = useState(false)
+  // Endereço do vídeo que já tem imagem: o <video> reaproveitado pode ainda estar com o da figurinha anterior.
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   // O navegador recusou tocar com som sem um toque nesta figurinha: toca muda e pede o toque.
   const [needsTap, setNeedsTap] = useState(false)
   // Sem autoplay (economia de dados, reduzir movimento), cada figurinha espera o toque para começar.
@@ -277,6 +293,41 @@ function WatchSlide({
   const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : sticker.thumbnailUrl
   const category = categoryLabel(sticker.category)
   const waiting = !autoplay && !started
+
+  // Põe na tela o <video> reaproveitado desta vaga (ver video-pool): é ele que já foi liberado para tocar com som.
+  const attached = near && !broken
+  useEffect(() => {
+    const host = videoHostRef.current
+    if (!attached || !host) return
+    const video = pooledVideo(index)
+    const onLoaded = () => setLoadedSrc(video.getAttribute("src"))
+    const onError = () => {
+      if (viaProxy) setBroken(true)
+      else setViaProxy(true)
+    }
+    video.addEventListener("loadeddata", onLoaded)
+    video.addEventListener("error", onError)
+    video.muted = true
+    if (video.getAttribute("src") !== source) video.src = source
+    // Mesmo vídeo de antes, já carregado: o "loadeddata" não vem de novo.
+    else if (video.readyState >= 2) queueMicrotask(onLoaded)
+    host.appendChild(video)
+    videoRef.current = video
+    return () => {
+      video.removeEventListener("loadeddata", onLoaded)
+      video.removeEventListener("error", onError)
+      if (video.parentNode === host) {
+        video.pause()
+        host.removeChild(video)
+      }
+      if (videoRef.current === video) videoRef.current = null
+    }
+  }, [attached, index, source, viaProxy])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (video) video.preload = active || next ? "auto" : "metadata"
+  }, [active, next, attached])
 
   // Toca, pausa e liga o som conforme a figurinha atual, a pausa e o som da sessão.
   useEffect(() => {
@@ -298,7 +349,7 @@ function WatchSlide({
       setNeedsTap(true)
       void video.play().catch(() => undefined)
     })
-  }, [active, paused, soundOn, waiting, near])
+  }, [active, paused, soundOn, waiting, attached, source])
 
   // Saindo da tela, esquece o "toque para ouvir" e o "começou"; o <video> que sai do DOM volta invisível.
   const [seen, setSeen] = useState({ active, near })
@@ -308,7 +359,7 @@ function WatchSlide({
       setNeedsTap(false)
       setStarted(false)
     }
-    if (!near) setReady(false)
+    if (!near) setLoadedSrc(null)
   }
 
   // Barra de progresso do loop, sem re-render: só o transform muda.
@@ -405,23 +456,11 @@ function WatchSlide({
                   className="absolute inset-0 size-full object-cover"
                   onError={() => setPosterViaProxy(true)}
                 />
-                {near && !broken ? (
-                  <video
-                    ref={videoRef}
-                    src={source}
-                    playsInline
-                    muted
-                    loop
-                    preload={active || next ? "auto" : "metadata"}
-                    className={`absolute inset-0 size-full object-cover transition-opacity duration-150 ${ready ? "opacity-100" : "opacity-0"}`}
-                    onLoadedData={() => setReady(true)}
-                    onError={() => {
-                      setReady(false)
-                      if (viaProxy) setBroken(true)
-                      else setViaProxy(true)
-                    }}
-                  />
-                ) : null}
+                <div
+                  ref={videoHostRef}
+                  aria-hidden="true"
+                  className={`absolute inset-0 transition-opacity duration-150 ${attached && loadedSrc === source ? "opacity-100" : "opacity-0"}`}
+                />
 
                 <button
                   type="button"
@@ -537,24 +576,26 @@ function Chevron({ up = false }: { up?: boolean }) {
   )
 }
 
-// Som da sessão: ligado uma vez, vale para todas as figurinhas até fechar a aba.
+// Som do feed: ligado uma vez, vale para todas as figurinhas (e nas próximas visitas) até a pessoa tirar o som.
 const SOUND_KEY = "figsom:som"
 const SOUND_EVENT = "figsom:som"
 
 function readSound() {
   try {
-    return sessionStorage.getItem(SOUND_KEY) === "1"
+    return localStorage.getItem(SOUND_KEY) === "1"
   } catch {
     return false
   }
 }
 
 export function setSessionSound(on: boolean) {
+  // Chamado dentro do toque: aproveita para liberar os players das próximas figurinhas.
+  if (on) unlockPooledVideos()
   try {
-    if (on) sessionStorage.setItem(SOUND_KEY, "1")
-    else sessionStorage.removeItem(SOUND_KEY)
+    if (on) localStorage.setItem(SOUND_KEY, "1")
+    else localStorage.removeItem(SOUND_KEY)
   } catch {
-    // Modo privado sem sessionStorage: vale só até recarregar.
+    // Sem localStorage (modo privado antigo): vale só até recarregar.
     memorySound = on
   }
   window.dispatchEvent(new Event(SOUND_EVENT))

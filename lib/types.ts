@@ -21,6 +21,8 @@ export type GalleryFilters = {
   cursor?: string | null
   /** Link do vídeo de origem, já normalizado (normalizeLink). */
   sourceLink?: string | null
+  /** Começo do id das figurinhas já vistas (cookie de seen-stickers): vão para o fim do feed. */
+  seen?: string[]
 }
 
 export type GalleryResult = {

@@ -304,13 +304,28 @@ test("cursor do feed guarda a semente da mistura e recusa lixo", async () => {
   const seed = newFeedSeed()
   assert.match(seed, /^[a-z0-9]{12}$/)
   assert.notEqual(seed, newFeedSeed())
-  const key = "0123456789abcdef0123456789abcdef"
+  const key = "10123456789abcdef0123456789abcdef"
+  assert.equal(decodeCursor(encodeCursor(seed, "0123456789abcdef0123456789abcdef", "abc")), null)
   const cursor = encodeCursor(seed, key, "abc")
   assert.deepEqual(decodeCursor(cursor), { seed, key, id: "abc" })
   assert.equal(decodeCursor("lixo"), null)
   assert.equal(decodeCursor(null), null)
   assert.equal(decodeCursor(Buffer.from(JSON.stringify([seed, "zz", "x"])).toString("base64url")), null)
   assert.equal(decodeCursor(Buffer.from(JSON.stringify(["x';--", key, "x"])).toString("base64url")), null)
+})
+
+test("figurinhas vistas: cookie curto, sem repetição, só as mais recentes", async () => {
+  const { addSeen, parseSeen, seenPrefix, SEEN_LIMIT } = await import("../lib/seen-stickers")
+  const id = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+  assert.equal(seenPrefix(id), "0f1e2d3c")
+  assert.deepEqual(parseSeen("0f1e2d3c.lixo.ABCDEF12.0f1e2d3c.aaaaaaaa"), ["0f1e2d3c", "aaaaaaaa"])
+  assert.deepEqual(parseSeen(undefined), [])
+  assert.deepEqual(addSeen(["0f1e2d3c", "aaaaaaaa"], id), ["aaaaaaaa", "0f1e2d3c"])
+  let list: string[] = []
+  for (let n = 0; n < SEEN_LIMIT + 10; n++) list = addSeen(list, n.toString(16).padStart(8, "0") + "-0000")
+  assert.equal(list.length, SEEN_LIMIT)
+  assert.equal(list.at(-1), (SEEN_LIMIT + 9).toString(16).padStart(8, "0"))
+  assert.ok(list.join(".").length < 1400)
 })
 
 test("visibilidade: sem campo é pública, valor desconhecido é recusado", async () => {

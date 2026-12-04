@@ -12,6 +12,7 @@ import { normalizeLink, searchFilters } from "@/lib/search-link"
 import { parseVideoLink } from "@/lib/whatsapp-bot"
 import { isUuid } from "@/lib/pack-rules"
 import { listStickers } from "@/lib/stickers"
+import { readSeenStickers } from "@/lib/seen-stickers-server"
 import { parseVisibility } from "@/lib/visibility"
 import { validateSticker } from "@/lib/validate-sticker"
 import { DURATION_TOLERANCE_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES } from "@/lib/constants"
@@ -47,6 +48,7 @@ export async function GET(request: Request) {
     sourceLink,
     category: isCategory(category) ? category : null,
     cursor: params.get("cursor"),
+    seen: await readSeenStickers(),
   })
   return NextResponse.json(gallery)
 }

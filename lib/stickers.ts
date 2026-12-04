@@ -24,7 +24,9 @@ type StickerRow = {
 export const GALLERY_PAGE_SIZE = 24
 
 const SEED = /^[a-z0-9]{8,16}$/
-const SORT_KEY = /^[0-9a-f]{32}$/
+const SORT_KEY = /^[0-2][0-9a-f]{32}$/
+/** Publicadas há menos que isso, e ainda não vistas, vêm antes das outras. */
+const NEW_STICKER_DAYS = 7
 
 /** Semente nova a cada visita: o feed vem misturado e cada carregamento sai numa ordem diferente. */
 export function newFeedSeed() {
@@ -32,8 +34,9 @@ export function newFeedSeed() {
 }
 
 /**
- * Cursor = semente da ordem + chave da última figurinha (md5 de id + semente) + id, para desempatar.
- * A semente viaja no cursor, então "Carregar mais" continua a mesma mistura sem repetir nem pular.
+ * Cursor = semente da ordem + chave da última figurinha + id, para desempatar.
+ * A chave é a faixa (0 = nova e não vista, 1 = não vista, 2 = já vista) seguida do md5 de id + semente: dentro de
+ * cada faixa a ordem é sorteada. A semente viaja no cursor, então a próxima página continua a mesma mistura.
  */
 export function encodeCursor(seed: string, sortKey: string, id: string) {
   return Buffer.from(JSON.stringify([seed, sortKey, id])).toString("base64url")
@@ -71,6 +74,9 @@ export async function listStickers(
     const cursor = decodeCursor(filters.cursor)
     // Um cursor inválido recomeça do zero com outra mistura, em vez de dar erro.
     const seed = cursor?.seed ?? newFeedSeed()
+    // Busca mostra tudo na mesma faixa: quem procura pode estar atrás justamente de uma que já viu.
+    const ranked = !pattern && !filters.sourceLink
+    const seen = ranked ? (filters.seen ?? []) : []
     // A contagem de envios fica por fora da página já cortada: só conta as figurinhas que vão aparecer.
     const rows = (await sql`
       SELECT page.*,
@@ -78,7 +84,12 @@ export async function listStickers(
       FROM (
         SELECT * FROM (
           SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
-            md5(id || ${seed}::text) COLLATE "C" AS "sortKey"
+            (CASE
+              WHEN NOT ${ranked}::boolean THEN '1'
+              WHEN lower(left(id, 8)) = ANY(${seen}::text[]) THEN '2'
+              WHEN "createdAt" > now() - make_interval(days => ${NEW_STICKER_DAYS}) THEN '0'
+              ELSE '1'
+            END || md5(id || ${seed}::text)) COLLATE "C" AS "sortKey"
           FROM stickers
           WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
             AND (${filters.category}::text IS NULL OR category = ${filters.category})
