@@ -24,7 +24,7 @@ import { formatCount } from "@/lib/format"
 import { predictReaction, type ReactionState } from "@/lib/reaction-store"
 import { reactionInfo, type Reaction } from "@/lib/reactions"
 import { REPORT_REASONS, type ReportReason } from "@/lib/report-reasons"
-import type { Sticker } from "@/lib/types"
+import { isSocialSticker, type Sticker } from "@/lib/types"
 
 const LOGIN_TO_COMMENT = "Entre na sua conta para comentar."
 const LOGIN_TO_REACT = "Entre na sua conta para reagir aos comentários."
@@ -113,8 +113,8 @@ export function CommentPreview({
   const count = useStickerCommentCount(sticker)
   const preview = count > 0 ? sticker.commentPreview : null
   const title = sticker.title || "Figurinha"
-  // Figurinha privada (num pacote) não recebe comentários.
-  if (sticker.isPrivate) return null
+  // Privada ou fora do ar não recebe comentários.
+  if (!isSocialSticker(sticker)) return null
   const label =
     count === 0 ? "Adicionar um comentário..." : count === 1 ? "Ver 1 comentário" : `Ver os ${formatCount(count)} comentários`
 

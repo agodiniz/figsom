@@ -1,6 +1,6 @@
 import { getSql } from "@/lib/db"
 import { PackError } from "@/lib/packs"
-import { mapSticker } from "@/lib/stickers"
+import { mapSticker, stickerStatsColumns } from "@/lib/stickers"
 import type { Sticker } from "@/lib/types"
 
 /** Figurinhas criadas por um usuário. Toda função recebe o id do dono e filtra por ele. */
@@ -12,13 +12,16 @@ function db() {
 }
 
 export async function listMyStickers(userId: string): Promise<Sticker[]> {
-  const rows = await db()`
-    SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category, "isPrivate", "hiddenAt"
+  const sql = db()
+  // Com envios, reações e comentários, para o modo Assistir mostrar o mesmo que o feed.
+  const rows = await sql`
+    SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category, "isPrivate", "hiddenAt",
+      ${stickerStatsColumns(sql, sql`stickers.id`, userId)}
     FROM stickers
     WHERE "userId" = ${userId}
     ORDER BY "createdAt" DESC, id
   `
-  return (rows as Parameters<typeof mapSticker>[0][]).map(mapSticker)
+  return (rows as Parameters<typeof mapSticker>[0][]).map((row) => ({ ...mapSticker(row), isMine: true }))
 }
 
 /** False quando a figurinha não existe ou é de outra pessoa. */

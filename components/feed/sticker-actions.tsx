@@ -13,7 +13,7 @@ import { SaveToPack } from "@/components/packs/save-to-pack"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { shareSticker } from "@/lib/share-sticker"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
-import type { Sticker } from "@/lib/types"
+import { isSocialSticker, type Sticker } from "@/lib/types"
 
 type Layout = "rail" | "row"
 
@@ -28,8 +28,11 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
   const botNumber = useBotNumber()
   const botHref = botDown ? null : soundStickerChatHref(sticker.id, botNumber)
   const rail = layout === "rail"
-  // Privada (só aparece no pacote de quem fez): sem reações nem comentários, que o servidor recusa.
-  const social = !sticker.isPrivate
+  // Privada ou fora do ar (só quem fez vê): sem reações, comentários nem link, que o servidor recusa ou dá 404.
+  const social = isSocialSticker(sticker)
+  // A própria figurinha (em "Minhas figurinhas") não tem "Denunciar".
+  const reportable = !sticker.isMine
+  const columns = 2 + (social ? 3 : 0) + (reportable ? 1 : 0)
   const item = rail ? railItem : rowItem
   const bubble = rail ? railBubble : rowBubble
   const whatsappBubble = `${bubble} ${rail ? "size-14" : ""} !bg-[#25D366] !text-[#103928] shadow-lg shadow-black/20`
@@ -45,7 +48,8 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
 
   return (
     <div
-      className={rail ? "flex flex-col items-center gap-4" : `relative grid ${social ? "grid-cols-6" : "grid-cols-4"} gap-0.5`}
+      className={rail ? "flex flex-col items-center gap-4" : "relative grid gap-0.5"}
+      style={rail ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       data-testid="sticker-actions"
     >
       {social ? (
@@ -92,24 +96,28 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
         }
       />
 
-      <button
-        type="button"
-        onClick={() => void shareSticker(sticker.id, title)}
-        aria-label={`Compartilhar o link de ${title}`}
-        className={item}
-      >
-        <span className={bubble}>
-          <AnimatedIcon icon={SendIcon} size={rail ? 24 : 20} />
-        </span>
-        <Caption>Enviar link</Caption>
-      </button>
+      {social ? (
+        <button
+          type="button"
+          onClick={() => void shareSticker(sticker.id, title)}
+          aria-label={`Compartilhar o link de ${title}`}
+          className={item}
+        >
+          <span className={bubble}>
+            <AnimatedIcon icon={SendIcon} size={rail ? 24 : 20} />
+          </span>
+          <Caption>Enviar link</Caption>
+        </button>
+      ) : null}
 
-      <ReportButton stickerId={sticker.id} title={title} poster={poster} className={item}>
-        <span className={bubble}>
-          <FlagIcon className={rail ? "size-5" : "size-[18px]"} />
-        </span>
-        <Caption>Denunciar</Caption>
-      </ReportButton>
+      {reportable ? (
+        <ReportButton stickerId={sticker.id} title={title} poster={poster} className={item}>
+          <span className={bubble}>
+            <FlagIcon className={rail ? "size-5" : "size-[18px]"} />
+          </span>
+          <Caption>Denunciar</Caption>
+        </ReportButton>
+      ) : null}
     </div>
   )
 }

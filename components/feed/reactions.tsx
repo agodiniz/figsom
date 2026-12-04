@@ -13,7 +13,7 @@ import { authClient } from "@/lib/auth-client"
 import { formatCount } from "@/lib/format"
 import { DEFAULT_REACTION, REACTIONS, reactionInfo, type Reaction } from "@/lib/reactions"
 import { setStickerReaction, useStickerReaction, type ReactionState } from "@/lib/reaction-store"
-import type { Sticker } from "@/lib/types"
+import { isSocialSticker, type Sticker } from "@/lib/types"
 
 /** Segurar o botão (ou parar o mouse em cima) por este tempo abre as reações. */
 const HOLD_MS = 420
@@ -69,8 +69,8 @@ export function useReactToSticker(sticker: Sticker) {
 
   const react = useCallback(
     (next: Reaction | null) => {
-      // Privada não recebe reação (o toque duplo no modo Assistir, por exemplo, não faz nada).
-      if (sticker.isPrivate) return false
+      // Privada ou fora do ar não recebe reação (o toque duplo no modo Assistir, por exemplo, não faz nada).
+      if (!isSocialSticker(sticker)) return false
       if (!signedIn) {
         askLogin(LOGIN_TO_REACT)
         return false

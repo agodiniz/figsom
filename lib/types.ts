@@ -12,6 +12,8 @@ export type Sticker = {
   isPrivate: boolean
   /** Saiu do ar por denúncia. Só o dono vê (em "Minhas figurinhas"). */
   isHidden?: boolean
+  /** Feita pela conta de quem vê (em "Minhas figurinhas"): sem "Denunciar". */
+  isMine?: boolean
   /** Quantas vezes foi mandada pelo nosso WhatsApp (o bot guarda 6 meses). Só no feed público. */
   sendCount?: number
   /** Total de reações. Só no feed público. */
@@ -45,4 +47,9 @@ export type GalleryResult = {
   error: string | null
   /** Cursor para a próxima página; null quando acabou. */
   nextCursor: string | null
+}
+
+/** Aceita reações e comentários: pública e no ar (o servidor recusa as outras). */
+export function isSocialSticker(sticker: Pick<Sticker, "isPrivate" | "isHidden">) {
+  return !sticker.isPrivate && !sticker.isHidden
 }

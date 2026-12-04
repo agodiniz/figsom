@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { FeedPeek } from "@/components/feed/feed-peek"
 import { FeedWatch } from "@/components/feed/feed-watch"
 import { FeedSearch } from "@/components/feed/feed-search"
@@ -236,11 +236,14 @@ export function FeedTile({
   featured,
   onOpen,
   onPeek,
+  overlay,
 }: {
   sticker: Sticker
   featured: boolean
   onOpen: () => void
   onPeek: () => void
+  /** Selos a mais sobre a capa (só texto e ícones: fica dentro do botão). */
+  overlay?: ReactNode
 }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [hover, setHover] = useState(false)
@@ -358,6 +361,7 @@ export function FeedTile({
           {formatCount(sticker.sendCount)}
         </span>
       ) : null}
+      {overlay}
     </button>
   )
 }
