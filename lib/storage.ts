@@ -42,11 +42,15 @@ const CACHE_CONTROL = "public, max-age=604800"
 export async function putFile(path: string, body: Buffer, contentType: string): Promise<string> {
   const r2 = r2Config()
   if (!r2) throw new Error("R2 não configurado")
-  const response = await r2.client.fetch(`${r2.endpoint}/${path}`, {
+  const bytes = new Uint8Array(body)
+  const signed = await r2.client.sign(`${r2.endpoint}/${path}`, {
     method: "PUT",
-    body: new Uint8Array(body),
+    body: bytes,
     headers: { "Content-Type": contentType, "Cache-Control": CACHE_CONTROL },
   })
+  // Só a assinatura vem do aws4fetch. Um Request pronto passado ao fetch do Next é remontado com o corpo como
+  // stream: sai sem Content-Length (chunked) e o R2 recusa com 411. Com os bytes no init, o tamanho vai junto.
+  const response = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: bytes })
   if (!response.ok) throw new Error(`R2 PUT ${response.status}`)
   return `${r2.publicUrl}/${path}`
 }
