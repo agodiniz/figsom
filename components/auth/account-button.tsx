@@ -9,10 +9,12 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { LogoutIcon } from "@/components/icons/logout"
+import { SendIcon } from "@/components/icons/send"
 import { UserIcon } from "@/components/icons/user"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
 import { authClient } from "@/lib/auth-client"
+import { useInviteOffer } from "@/lib/invite-link"
 import { openConfirmPrompt } from "@/lib/phone-status"
 import { openInstall, readInstallOffer, subscribeInstall, type InstallMode } from "@/lib/install"
 
@@ -56,6 +58,8 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
   const router = useRouter()
   const installOffer = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallOffer, () => "none")
   const needsConfirm = useNeedsPhoneConfirm()
+  // Só com o convite ligado (INVITE_EXTRA > 0): components/invite/invite-links.tsx busca o código da conta.
+  const inviteOn = useInviteOffer() !== null
   async function signOut() {
     await authClient.signOut().catch(() => undefined)
     // Apaga as páginas e figurinhas da conta guardadas para uso sem internet.
@@ -121,6 +125,18 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
               Carteira
             </Link>
           </DropdownMenu.Item>
+          {inviteOn ? (
+            <DropdownMenu.Item asChild>
+              <Link
+                href="/carteira#convite"
+                data-testid="account-invite"
+                className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+              >
+                <AnimatedIcon icon={SendIcon} size={18} trigger="[role='menuitem']" />
+                Convidar amigos
+              </Link>
+            </DropdownMenu.Item>
+          ) : null}
           {installOffer === "none" ? null : (
             <DropdownMenu.Item
               data-testid="account-install"

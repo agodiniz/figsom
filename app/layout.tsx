@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
+import { InviteLinks } from "@/components/invite/invite-links"
 import { AnalyticsIdentify } from "@/components/analytics/identify"
 import { FREE_PER_DAY } from "@/lib/free-quota"
 import { WhatsappConfirmBanner } from "@/components/account/whatsapp-confirm-banner"
@@ -77,6 +78,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <WhatsappConfirmPrompt />
         <ServiceWorker />
         <AnalyticsIdentify freePerDay={FREE_PER_DAY} />
+        <InviteLinks />
         <PublishQueue />
         <PendingPixWatcher />
         <AppUpdate />

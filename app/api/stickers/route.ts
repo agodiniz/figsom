@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { io, revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { getSql } from "@/lib/db"
+import { captureServer } from "@/lib/analytics-server"
+import { convertInvite } from "@/lib/invites"
 import { deleteFile, putFile, storageConfigured } from "@/lib/storage"
 import { blockBots } from "@/lib/bot-check"
 import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log"
@@ -230,6 +232,7 @@ export async function POST(request: Request) {
       VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${sealedUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)}, ${originLink})
     `
     forgetOldPublisherAddresses(sql)
+    if (user) after(() => convertInviteAfterPublish(user.id))
     if (!isPrivate) {
       try {
         revalidatePath("/")
@@ -259,5 +262,19 @@ export async function POST(request: Request) {
       { error: "Não deu para publicar agora. Seu arquivo continua disponível para baixar." },
       { status: 502 },
     )
+  }
+}
+
+/**
+ * A primeira figurinha publicada no site por uma conta convidada, com o WhatsApp confirmado, faz o convite valer
+ * (como a primeira entregue pelo bot). Roda depois da resposta e nunca derruba a publicação.
+ */
+async function convertInviteAfterPublish(userId: string) {
+  try {
+    const inviterId = await convertInvite(userId)
+    if (inviterId) await captureServer("convite_convertido", userId, { quem_convidou: inviterId, origem: "site" })
+  } catch (error) {
+    // Corrida com o bot pelo mesmo número (índice único do hash): o outro lado já marcou.
+    console.error("invite conversion failed", safeErrorMessage(error))
   }
 }

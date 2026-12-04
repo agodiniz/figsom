@@ -244,14 +244,29 @@ no bot (`bot/src/credits.ts`), com as mesmas variáveis:
 Todas saem com selo e só valem sem saldo: com crédito, o bot gasta crédito. **A recompensa do convite nunca é
 crédito**, porque qualquer saldo tira o selo.
 
-O convite fica na **Carteira**: link `/convite/<código>` (8 letras, `sql/028_invites.sql`), copiar ou mandar no Zap,
-quantos valeram e os extras de hoje. O link guarda o código no cookie `figsom_convite` (30 dias) e leva ao cadastro,
-que liga a conta nova a quem convidou ([lib/invites.ts](lib/invites.ts)). O convite só **vale** quando a pessoa
-convidada confirma o WhatsApp e recebe a primeira figurinha: o bot marca `convertedAt` e um hash do número, e o mesmo
-número não faz valer dois convites. Abrir o link ou só criar a conta não conta.
+O convite fica na **Carteira** (`/carteira#convite`, também no menu da conta como "Convidar amigos"): link
+`/convite/<código>` (8 letras, `sql/028_invites.sql`), copiar ou mandar no Zap, quantos valeram e os extras de hoje. O
+link guarda o código no cookie `figsom_convite` (30 dias) e leva ao cadastro, que liga a conta nova a quem convidou
+([lib/invites.ts](lib/invites.ts)) e mostra o nome curto de quem convidou.
 
-Eventos: `convite_aberto` (servidor), `convite_copiado` e `convite_enviado_whatsapp` (navegador), `convite_convertido`
-e `extra_gratis_usado` (bot, `motivo`: conta ou convite).
+**Link de figurinha também é convite.** Com conta, [components/invite/invite-links.tsx](components/invite/invite-links.tsx)
+busca uma vez o código em `GET /api/convite` (guardado no `sessionStorage`), e todo link de figurinha compartilhado
+(`galleryStickerUrl`: o "Compartilhar" e a mensagem do Zap) leva `?c=<código>` ([lib/invite-link.ts](lib/invite-link.ts)).
+Quem abre sem conta manda o código a `POST /api/convite`, que grava o mesmo cookie; o `?c=` sai da barra de endereço.
+
+Outros lugares: depois de publicar no editor, "Mostra pra um amigo" manda a figurinha no Zap com o código
+([components/invite/invite-nudge.tsx](components/invite/invite-nudge.tsx)); em `/creditos`, quando as grátis do dia
+acabam, um aviso leva ao convite.
+
+O convite só **vale** quando a pessoa convidada confirma o WhatsApp e faz a primeira figurinha: **recebe pelo bot**
+(`Wallet.convertInvite`) **ou publica no site logada** (`convertInvite` em [lib/invites.ts](lib/invites.ts), chamado
+depois da resposta de `POST /api/stickers`). Os dois marcam `convertedAt` e um hash do número com a mesma regra
+(`invitePhoneHash`, conferido em `tests/invites.test.ts`), e o mesmo número não faz valer dois convites. O bot lê os
+convites do banco, então o que o site marca já dá as grátis no bot. Abrir o link ou só criar a conta não conta.
+
+Eventos: `convite_aberto` (servidor, `origem`: link ou figurinha), `convite_copiado` e `convite_enviado_whatsapp`
+(navegador; `origem: figurinha_criada` quando vem do editor), `convite_convertido` (bot, ou servidor com
+`origem: site`) e `extra_gratis_usado` (bot, `motivo`: conta ou convite).
 
 ## Link de um toque do bot
 

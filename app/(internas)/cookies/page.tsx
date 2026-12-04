@@ -26,7 +26,7 @@ const COOKIES = [
   {
     name: "figsom_convite",
     kind: "Essencial",
-    use: "Só existe se você abriu o link de convite de alguém: guarda o código até você criar a conta, para quem convidou ganhar as grátis dele.",
+    use: "Só existe se você abriu o link de convite de alguém, ou o link de uma figurinha que alguém compartilhou: guarda o código até você criar a conta, para quem convidou ganhar as grátis dele.",
     time: "30 dias",
   },
   {
@@ -99,7 +99,8 @@ export default function CookiesPage() {
           A escolha também fica guardada no armazenamento local do navegador (figsom-consent), para o aviso não
           voltar a cada página. O mesmo armazenamento lembra quando você fechou o convite para instalar o site
           (figsom-install) e o aviso de saldo (figsom-saldo), quais novidades você já viu (figsom-novidades) e o Pix que
-          está esperando pagamento (figsom-pix). Com a medição aceita, o PostHog também guarda a visita no armazenamento
+          está esperando pagamento (figsom-pix). Com a conta aberta, o armazenamento da sessão guarda o seu código de
+          convite (figsom_convite:&lt;conta&gt;) até você fechar o navegador. Com a medição aceita, o PostHog também guarda a visita no armazenamento
           local (ph_&lt;chave&gt;_posthog). Para abrir sem internet, o navegador guarda cópias das páginas, das
           figurinhas vistas e, se você estiver conectado, da sua conta; as da conta são apagadas quando você sai. A
           figurinha criada sem internet fica no aparelho até ser publicada. Não usamos cookies de publicidade. O único de terceiros é o do PostHog, e só com a medição aceita.

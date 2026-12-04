@@ -5,6 +5,7 @@ import { AuthForm } from "@/components/auth/auth-form"
 import { Logo } from "@/components/brand/logo"
 import { getCurrentUser } from "@/lib/auth"
 import { ACCOUNT_EXTRA_PER_DAY } from "@/lib/free-quota"
+import { INVITE_COOKIE, inviterNameByCode } from "@/lib/invites"
 import { safeReturnPath } from "@/lib/return-path"
 import { formatPhone } from "@/lib/signup-rules"
 import { linkPhone, WHATSAPP_LINK_COOKIE } from "@/lib/whatsapp-link"
@@ -40,7 +41,7 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
   const params = await searchParams
   const raw = Array.isArray(params.volta) ? params.volta[0] : params.volta
   const returnTo = safeReturnPath(raw) ?? undefined
-  if (await getCurrentUser()) redirect(returnTo ?? "/pacotes")
+  if (await getCurrentUser()) redirect(returnTo ?? "/")
   if (mode === "entrar" && params.senha === "nova") {
     return (
       <div className="grid gap-5">
@@ -82,12 +83,22 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
       )
     }
   }
-  if (mode === "cadastro" && params.convite === "1") {
+  // Veio por um convite: o link /convite/<código> ou uma figurinha compartilhada com ?c=<código> (cookie).
+  const inviteCode = mode === "cadastro" ? (await cookies()).get(INVITE_COOKIE)?.value : undefined
+  if (mode === "cadastro" && (inviteCode || params.convite === "1")) {
+    const inviter = inviteCode ? await inviterNameByCode(inviteCode).catch(() => null) : null
     const extra = ACCOUNT_EXTRA_PER_DAY
     return (
       <div className="grid gap-5">
         <p role="status" className="rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm leading-relaxed text-[#103928]">
-          Você foi convidado! Crie a conta com o celular do seu WhatsApp e confirme o número no nosso bot
+          {inviter ? (
+            <>
+              <strong className="font-semibold">{inviter}</strong> te convidou!
+            </>
+          ) : (
+            "Você recebeu um convite!"
+          )}{" "}
+          Crie a conta com o celular do seu WhatsApp e confirme o número no nosso bot
           {extra > 0 ? (
             <>
               {" "}

@@ -1,11 +1,14 @@
+import { withInviteCode } from "@/lib/invite-link"
+
 export const WHATSAPP_SHARE_FILENAME = "figurinha-com-audio.mp4"
 
 export function whatsappFile(blob: Blob) {
   return new File([blob], WHATSAPP_SHARE_FILENAME, { type: "video/mp4" })
 }
 
+/** Link da figurinha no feed. Com conta, leva o código de convite de quem compartilha (lib/invite-link.ts). */
 export function galleryStickerUrl(id: string) {
-  return `${location.origin}/feed/${id}`
+  return withInviteCode(`${location.origin}/feed/${id}`)
 }
 
 export function whatsappFallbackText(galleryUrl?: string | null) {

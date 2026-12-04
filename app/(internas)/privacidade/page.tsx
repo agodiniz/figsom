@@ -84,9 +84,11 @@ export default function PrivacidadePage() {
           judicial. Esse registro é apagado depois de 6 meses.
         </p>
         <p>
-          Convite: quem cria a conta pelo link de convite de outra pessoa fica ligado a ela, e ela vê na Carteira
-          quantos convites valeram, sem o seu nome nem o seu número. Para o mesmo WhatsApp não valer dois convites,
-          guardamos um resumo (hash) do número que confirmou o convite.
+          Convite: quem cria a conta pelo link de convite de outra pessoa, ou pelo link de uma figurinha que ela
+          compartilhou, fica ligado a ela, e ela vê na Carteira quantos convites valeram, sem o seu nome nem o seu
+          número. Os links de figurinha que você compartilha com a conta aberta levam o seu código de convite, e quem
+          abre um convite seu vê o seu nome curto (como &ldquo;Tiago D.&rdquo;) ao criar a conta. Para o mesmo
+          WhatsApp não valer dois convites, guardamos um resumo (hash) do número que confirmou o convite.
         </p>
         <p>
           Quem não tem crédito na conta recebe a figurinha com o selo &ldquo;Figurinhas com áudio&rdquo; no canto.

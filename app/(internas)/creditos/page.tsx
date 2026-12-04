@@ -9,6 +9,8 @@ import { WhatsappConfirm } from "@/components/account/whatsapp-confirm"
 import { phoneStatus } from "@/lib/phone-confirmation"
 import { displayPhone } from "@/lib/phone-code"
 import { botNumber } from "@/lib/whatsapp-bot"
+import { INVITE_EXTRA } from "@/lib/free-quota"
+import Link from "next/link"
 
 // Lê a sessão e o saldo na hora do pedido. Sem conta, mostra os preços; a conta só é pedida ao tocar num pacote.
 export const instant = false
@@ -73,6 +75,7 @@ async function Store() {
       {/* Sem confirmação, o aviso vem antes do saldo: o bot manda para cá quem ainda não confirmou. */}
       {confirm && !phone?.verified ? confirm : null}
       <CreditWallet balance={balance} free={free} />
+      {free && free.left === 0 && INVITE_EXTRA > 0 ? <InviteOutOfFree perInvite={INVITE_EXTRA} /> : null}
       {confirm && phone?.verified ? confirm : null}
 
       <h2 className="mt-2 text-xl font-bold tracking-tight">Quantos créditos você quer?</h2>
@@ -89,5 +92,18 @@ async function Store() {
         Pagamento por Pix, processado {pixProcessedBy()}. Créditos não expiram.
       </p>
     </div>
+  )
+}
+
+/** Grátis do dia acabaram: além de comprar, dá para convidar. A recompensa é grátis a mais, nunca crédito. */
+function InviteOutOfFree({ perInvite }: { perInvite: number }) {
+  return (
+    <p className="rounded-2xl bg-[#E6FFDA] p-4 text-sm leading-relaxed text-[#103928]">
+      Acabaram as grátis de hoje? Cada amigo que entrar pelo seu convite e fizer a primeira figurinha te dá{" "}
+      <strong className="font-semibold">+{perInvite} grátis</strong> no mesmo dia.{" "}
+      <Link href="/carteira#convite" className="font-semibold underline underline-offset-4">
+        Convidar amigos
+      </Link>
+    </p>
   )
 }

@@ -27,6 +27,7 @@ import { authClient } from "@/lib/auth-client"
 import type { Visibility } from "@/lib/visibility"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { SaveToPack } from "@/components/packs/save-to-pack"
+import { InviteNudge } from "@/components/invite/invite-nudge"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { canCapturePreview, captureTrim } from "@/components/editor/capture"
 import { CropStage } from "@/components/editor/crop-stage"
@@ -514,6 +515,9 @@ function Editor() {
             publish={publish}
             downloadHref={withSeal && sealedUrl ? sealedUrl : (whatsappUrl ?? resultUrl)}
           />
+          {publish.status === "published" && signedIn ? (
+            <InviteNudge stickerId={publish.id} isPrivate={isPrivate} />
+          ) : null}
           <Button type="button" variant="outline" className="h-14 bg-white text-base" onClick={reset}>
             Fazer outra
             <AnimatedIcon icon={RotateCCWIcon} />

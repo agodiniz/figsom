@@ -6,7 +6,7 @@ import { FREE_PER_DAY } from "@/lib/free-quota"
  * captura do PostHog. O distinct_id é o id da conta, o mesmo que o navegador usa em posthog.identify. Todo evento leva
  * `cota_base` (FREE_PER_DAY), como os do bot, para comparar períodos com cotas grátis diferentes.
  */
-export type ServerEvent = "pix_gerado" | "pix_pago" | "pix_expirou" | "email_confirmado" | "convite_aberto" | "whatsapp_confirmado"
+export type ServerEvent = "pix_gerado" | "pix_pago" | "pix_expirou" | "email_confirmado" | "convite_aberto" | "convite_convertido" | "whatsapp_confirmado"
 
 const region = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
 
@@ -46,5 +46,23 @@ export function trackServer(
     after(() => captureServer(event, distinctId, properties))
   } catch {
     void captureServer(event, distinctId, properties)
+  }
+}
+
+/** Id anônimo do PostHog deste navegador, quando ele já passou pelo site: liga a abertura ao resto do funil. */
+export function posthogVisitor(request: Request): string | null {
+  const key = process.env.NEXT_PUBLIC_POSTHOG_KEY
+  if (!key) return null
+  const name = `ph_${key}_posthog=`
+  const raw = (request.headers.get("cookie") ?? "")
+    .split(/;\s*/)
+    .find((part) => part.startsWith(name))
+    ?.slice(name.length)
+  if (!raw) return null
+  try {
+    const id = (JSON.parse(decodeURIComponent(raw)) as { distinct_id?: unknown }).distinct_id
+    return typeof id === "string" && id.length <= 200 ? id : null
+  } catch {
+    return null
   }
 }
