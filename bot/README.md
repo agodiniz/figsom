@@ -94,8 +94,10 @@ celular do chip reserva. Localmente: copie `.env` para `.env.reserva`, troque `A
 
 ## Créditos
 
-Cada número recebe `FREE_PER_DAY` figurinhas com som grátis por dia (padrão 3, vira à meia-noite de Brasília).
-Depois, cada figurinha com som gasta 1 crédito da conta do site cujo celular é o número que pediu. O bot lê o
+Cada número recebe `FREE_PER_DAY` figurinhas com som grátis por dia (padrão 3, vira à meia-noite de Brasília),
+com selo. **Quem tem saldo gasta crédito primeiro**: cada figurinha com som usa 1 crédito da conta do site cujo
+celular é o número que pediu, sai sem selo e não mexe na cota grátis. Quando o saldo acaba, as grátis que ainda
+sobram no dia voltam, com selo. O bot lê o
 número do chat (ou de `key.remoteJidAlt` nos chats `@lid`) e aceita o celular com e sem o 9. Créditos são
 comprados em `/creditos` no site (`sql/007_credits.sql`); o saldo é a soma de `credit_ledger`.
 Quando o número é de uma conta, cada grátis usada entra em `credit_ledger` com `reason = 'free'` e delta 0
@@ -112,9 +114,10 @@ Use o mesmo `FREE_PER_DAY` no bot e no site.
 
 ## Selo e código de rastreio
 
-- **Selo**: quem não tem saldo de crédito recebe a figurinha com o selo "Figurinhas com áudio" no canto
-  (`assets/selo.png`, aplicado pelo ffmpeg na conversão). Quem tem saldo recebe sem selo, mesmo quando a
-  figurinha sai pela cota grátis. `WATERMARK=off` desliga; `WATERMARK_FILE` troca a imagem (PNG 512×512
+- **Selo**: toda figurinha grátis sai com o selo "Figurinhas com áudio" no canto (`assets/selo.png`, aplicado
+  pelo ffmpeg na conversão). Só a paga com crédito sai sem. Depois de cada figurinha com selo, a resposta do bot
+  oferece tirar o selo com créditos, com o link de `/creditos?de=bot` (ou do cadastro, para quem não tem conta);
+  num pacote, a oferta vai uma vez, no fim. `WATERMARK=off` desliga; `WATERMARK_FILE` troca a imagem (PNG 512×512
   transparente). Para mudar o desenho, edite `assets/selo.svg` e rode `node scripts/render-watermark.mjs` na raiz
   do projeto.
 - **Rastreio**: cada envio leva um código aleatório no EXIF do WebP (`sticker-pack-id`), e o bot grava em
@@ -128,6 +131,14 @@ Use o mesmo `FREE_PER_DAY` no bot e no site.
   ```
 
   O registro some depois de 6 meses. Quem refaz a figurinha em outro app perde o código.
+
+## Eventos (PostHog)
+
+Com `POSTHOG_KEY` (a mesma chave do site) e `POSTHOG_HOST` (região do site), o bot manda: `figurinha_enviada_bot`
+(`com_selo`, `com_som`, `pagamento`: credito, gratis ou nada_sem_som, `origem`), `aviso_sem_selo_enviado`,
+`limite_gratis_mostrado` (`tinha_conta`) e `whatsapp_confirmado`. Quem tem conta vai com o id da conta, o mesmo do
+site. Quem não tem vai com um hash do número (`src/analytics.ts`), sem perfil de pessoa. O envio é em segundo
+plano e nunca segura a resposta.
 
 ## Regras
 

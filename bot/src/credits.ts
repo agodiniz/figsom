@@ -1,6 +1,7 @@
 /**
- * Quem paga cada figurinha com som: primeiro a cota grátis do dia do número, depois 1 crédito da conta do site
- * cujo celular é este WhatsApp. O saldo é a soma de credit_ledger (sql/007_credits.sql do site).
+ * Quem paga cada figurinha com som: com saldo, 1 crédito da conta do site cujo celular é este WhatsApp (sem selo);
+ * sem saldo, a cota grátis do dia do número (com selo). Quem tem crédito não gasta a cota: as grátis do dia ficam
+ * guardadas e voltam quando o saldo acaba. O saldo é a soma de credit_ledger (sql/007_credits.sql do site).
  * A cota fica em memória, como os outros limites: o bot não grava números. Quando o número é de uma conta,
  * a grátis usada também entra em credit_ledger (reason 'free', delta 0), para o site mostrar no extrato e a
  * cota não voltar inteira se o bot reiniciar.
@@ -84,7 +85,7 @@ export function hashPhoneCode(code: string): string {
 }
 
 /** Conta que confirmou este WhatsApp: nome e e-mail mascarado, para a resposta do bot. */
-export type ConfirmedAccount = { name: string; email: string };
+export type ConfirmedAccount = { userId: string; name: string; email: string };
 
 /** "maria.silva@gmail.com" → "ma***@gmail.com". */
 export function maskEmail(email: string): string {
@@ -148,7 +149,7 @@ export function createWallet(databaseUrl: string): Wallet {
           UPDATE "user" u SET "phoneVerified" = TRUE, "updatedAt" = NOW()
           FROM phone_confirmations c
           WHERE c."codeHash" = ${hash} AND c."expiresAt" > NOW() AND u.id = c."userId" AND u.phone = ANY(${candidates})
-          RETURNING u.name, u.email
+          RETURNING u.id AS "userId", u.name, u.email
         `,
         sql`
           DELETE FROM phone_confirmations c USING "user" u
@@ -156,7 +157,7 @@ export function createWallet(databaseUrl: string): Wallet {
         `,
       ]);
       const row = (confirmed as ConfirmedAccount[])[0];
-      return row ? { name: row.name, email: maskEmail(row.email) } : undefined;
+      return row ? { userId: row.userId, name: row.name, email: maskEmail(row.email) } : undefined;
     },
     async spend(userId, detail = {}) {
       const stickerId = detail.stickerId ?? null;
@@ -194,12 +195,9 @@ export type Payer =
   | { kind: 'credit'; account: Account }
   | { kind: 'none'; hasAccount: boolean };
 
-/**
- * Selo do site na figurinha: só para quem não tem crédito. Quem tem saldo na conta recebe sem selo,
- * inclusive quando a figurinha sai pela cota grátis do dia.
- */
+/** Selo do site na figurinha: só a paga com crédito sai sem. A grátis sempre leva o selo. */
 export function needsWatermark(payer: Payer): boolean {
-  return !(payer.kind !== 'none' && payer.account && payer.account.balance > 0);
+  return payer.kind !== 'credit';
 }
 
 export class Billing {
@@ -218,9 +216,10 @@ export class Billing {
 
   async payer(chat: string, phone: string | undefined): Promise<Payer> {
     const account = await this.account(phone);
+    // Crédito primeiro: quem pagou recebe sem selo e não queima as grátis do dia.
+    if (account && account.balance > 0) return { kind: 'credit', account };
     const left = await this.freeLeft(chat, account);
     if (left > 0) return account ? { kind: 'free', left, account } : { kind: 'free', left };
-    if (account && account.balance > 0) return { kind: 'credit', account };
     return { kind: 'none', hasAccount: !!account };
   }
 

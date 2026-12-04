@@ -26,7 +26,9 @@ export function CreditsSection() {
             direto no seu WhatsApp
           </h2>
           <p className="mt-4 max-w-lg leading-relaxed text-white/75">
-            Todo dia, cada WhatsApp recebe {freeStickersLabel()} com som pelo nosso número. Depois, cada figurinha usa 1 crédito da sua conta. Compre no Pix, sem assinatura.
+            Todo dia, cada WhatsApp recebe {freeStickersLabel()} com som pelo nosso número, com o nosso selo no canto. Com
+            créditos, toda figurinha sai <strong className="font-semibold text-white">sem selo</strong> e cada uma usa 1
+            crédito. Compre no Pix, sem assinatura.
           </p>
           <Link
             href="/creditos"

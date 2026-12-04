@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils"
 
 function hint(balance: number | null) {
   if (balance === null) return "Não deu para carregar o saldo agora. Atualize a página."
-  if (balance <= 0) return "Sem créditos por enquanto. Cada crédito vira 1 figurinha com som no WhatsApp."
-  if (balance === 1) return "Dá para 1 figurinha com som pelo WhatsApp."
-  return `Dá para ${balance} figurinhas com som pelo WhatsApp.`
+  if (balance <= 0) return "Sem créditos por enquanto. Cada crédito vira 1 figurinha com som no WhatsApp, sem selo."
+  if (balance === 1) return "Dá para 1 figurinha com som pelo WhatsApp, sem selo."
+  return `Dá para ${balance} figurinhas com som pelo WhatsApp, sem selo.`
 }
 
 /**
@@ -61,7 +61,7 @@ export function CreditWallet({
       </div>
 
       <p className="mt-3 text-sm leading-relaxed text-white/70">{hint(balance)}</p>
-      {free !== undefined ? <FreeLine free={free} /> : null}
+      {free !== undefined ? <FreeLine free={free} balance={balance} /> : null}
       {statement ? (
         <Link
           href="/carteira"
@@ -74,8 +74,19 @@ export function CreditWallet({
   )
 }
 
-/** Grátis do dia: uma bolinha por figurinha, cheia enquanto ainda dá para usar. */
-function FreeLine({ free }: { free: FreeToday | null }) {
+/**
+ * Grátis do dia: uma bolinha por figurinha, cheia enquanto ainda dá para usar. Com saldo, o bot gasta crédito
+ * (sem selo) e não mexe nas grátis, que voltam quando o saldo acaba (bot/src/credits.ts).
+ */
+function FreeLine({ free, balance }: { free: FreeToday | null; balance: number | null }) {
+  if (balance !== null && balance > 0) {
+    return (
+      <p className="mt-3 rounded-2xl bg-white/8 px-3 py-2.5 text-sm leading-relaxed text-white/80">
+        Enquanto você tem créditos, cada figurinha usa 1 crédito e sai sem selo. As grátis do dia voltam, com selo,
+        quando o saldo acaba.
+      </p>
+    )
+  }
   if (free === null) {
     return <p className="mt-3 text-sm text-white/70">Não deu para ver suas grátis de hoje agora.</p>
   }
@@ -95,7 +106,7 @@ function FreeLine({ free }: { free: FreeToday | null }) {
         ))}
       </span>
       <span className="text-sm font-semibold">{label}</span>
-      <span className="ml-auto shrink-0 text-xs text-white/55">vira à meia-noite</span>
+      <span className="ml-auto shrink-0 text-xs text-white/55">com selo · vira à meia-noite</span>
     </div>
   )
 }

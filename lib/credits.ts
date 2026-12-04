@@ -1,3 +1,4 @@
+import { trackServer } from "@/lib/analytics-server"
 import { getSql } from "@/lib/db"
 import { LOW_BALANCE, rechargePackage, type CreditPackage } from "@/lib/credit-packages"
 import { FREE_PER_DAY } from "@/lib/free-quota"
@@ -51,7 +52,24 @@ export async function failOrder(orderId: string) {
 }
 
 export async function expireOrder(orderId: string) {
-  await db()`UPDATE credit_orders SET status = 'EXPIRED' WHERE id = ${orderId} AND status = 'PENDING'`
+  const rows = await db()`
+    UPDATE credit_orders SET status = 'EXPIRED' WHERE id = ${orderId} AND status = 'PENDING'
+    RETURNING "userId", "packageId", "amountCents"
+  `
+  trackOrder("pix_expirou", rows[0], { motivo: "venceu" })
+}
+
+type OrderRow = { userId: string; packageId: string; amountCents: number }
+
+/** pix_gerado, pix_pago e pix_expirou com o pacote e o valor em reais. */
+export function trackOrder(
+  event: "pix_gerado" | "pix_pago" | "pix_expirou",
+  row: Record<string, unknown> | undefined,
+  extra: Record<string, string> = {},
+) {
+  if (!row) return
+  const order = row as OrderRow
+  trackServer(event, order.userId, { pacote: order.packageId, valor: Number(order.amountCents) / 100, ...extra })
 }
 
 /**
@@ -62,8 +80,9 @@ export async function cancelOrder(userId: string, orderId: string) {
   const rows = await db()`
     UPDATE credit_orders SET status = 'EXPIRED'
     WHERE id = ${orderId} AND "userId" = ${userId} AND status = 'PENDING'
-    RETURNING id
+    RETURNING id, "userId", "packageId", "amountCents"
   `
+  trackOrder("pix_expirou", rows[0], { motivo: "fechou" })
   return rows.length > 0
 }
 
@@ -84,13 +103,16 @@ export async function markPaid(pixId: string, amountCents: number) {
     WITH paid AS (
       UPDATE credit_orders SET status = 'PAID', "paidAt" = NOW()
       WHERE "pixId" = ${pixId} AND status IN ('PENDING', 'EXPIRED') AND "amountCents" = ${amountCents}
-      RETURNING id, "userId", credits
+      RETURNING id, "userId", credits, "packageId", "amountCents"
+    ), credited AS (
+      INSERT INTO credit_ledger ("userId", delta, reason, "orderId")
+      SELECT "userId", credits, 'purchase', id FROM paid
+      ON CONFLICT DO NOTHING
+      RETURNING "orderId"
     )
-    INSERT INTO credit_ledger ("userId", delta, reason, "orderId")
-    SELECT "userId", credits, 'purchase', id FROM paid
-    ON CONFLICT DO NOTHING
-    RETURNING "orderId"
+    SELECT p."userId", p."packageId", p."amountCents" FROM paid p JOIN credited c ON c."orderId" = p.id
   `
+  trackOrder("pix_pago", rows[0])
   return rows.length > 0
 }
 

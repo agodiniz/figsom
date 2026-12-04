@@ -34,6 +34,7 @@ import { TrimBar } from "@/components/editor/trim-bar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { track, videoOrigin } from "@/lib/analytics"
 
 type Source = Awaited<ReturnType<typeof readSource>>
 type Phase = "pick" | "edit" | "exporting" | "done"
@@ -270,6 +271,7 @@ function Editor() {
       setWhatsappUrl(waUrl)
       setPhase("done")
       ready.play()
+      track("figurinha_criada", { origem: videoOrigin(originLink), duracao: Math.round(duration * 10) / 10 })
       if (full.size > MAX_PUBLISH_VIDEO_BYTES || !whatsapp) {
         setPublish({
           status: "failed",

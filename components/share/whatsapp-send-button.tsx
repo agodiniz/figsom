@@ -10,6 +10,7 @@ import { DownloadIcon } from "@/components/icons/download"
 import { MessageCircleIcon } from "@/components/icons/message-circle"
 import { SendIcon } from "@/components/icons/send"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
+import { track } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 import { isIOSDevice } from "@/lib/export-plan"
 import {
@@ -89,6 +90,7 @@ export function WhatsappSendButton({
   }
 
   function onCreate() {
+    track("mp4_baixado", { botao: "criar_figurinha" })
     const ready = readyFile()
     if (isIOSDevice() && ready) {
       const opened = shareWhatsappFile(ready, {
@@ -107,6 +109,7 @@ export function WhatsappSendButton({
   }
 
   function onSendVideo() {
+    track("mp4_baixado", { botao: "enviar_video" })
     const ready = readyFile()
     if (ready && shareWhatsappFile(ready, { onFail: fallbackVideo })) {
       setHint(null)
@@ -161,7 +164,12 @@ export function WhatsappSendButton({
       <button type="button" data-testid="share-sticker" onClick={onSendVideo} className={optionClass(false)}>
         <OptionContent icon={SendIcon} title="Enviar como vídeo" description="Manda o MP4 com som numa conversa." />
       </button>
-      <a href={downloadHref} download={downloadName} className={optionClass(false)}>
+      <a
+        href={downloadHref}
+        download={downloadName}
+        onClick={() => track("mp4_baixado", { botao: "baixar" })}
+        className={optionClass(false)}
+      >
         <OptionContent icon={DownloadIcon} title="Baixar o arquivo" description="MP4 quadrado com som, até 5 segundos." />
       </a>
       {hint ? (

@@ -8,6 +8,7 @@ import { Pool } from "pg"
 import { botVerdict } from "@/lib/bot-check"
 import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
+import { captureServer } from "@/lib/analytics-server"
 import { emailConfigured, sendResetPasswordEmail, sendVerificationEmail } from "@/lib/email"
 import { safeErrorMessage } from "@/lib/sanitize"
 import {
@@ -80,6 +81,9 @@ function createAuth(url: string) {
       expiresIn: 60 * 60,
       sendVerificationEmail: async ({ user, url }) => {
         await sendVerificationEmail(user, url).catch(() => undefined)
+      },
+      afterEmailVerification: async (user) => {
+        await captureServer("email_confirmado", user.id)
       },
     },
     user: { additionalFields: USER_FIELDS },

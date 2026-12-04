@@ -62,7 +62,8 @@ async function Statement() {
       )}
 
       <p className="text-center text-xs leading-relaxed text-[#111B21]/55">
-        As grátis do dia não gastam crédito. Aparecem aqui as pedidas pelo WhatsApp confirmado na sua conta.
+        Com saldo, cada figurinha usa 1 crédito e sai sem selo. As grátis do dia só valem quando o saldo acaba, e
+        aparecem aqui as pedidas pelo WhatsApp confirmado na sua conta.
       </p>
     </div>
   )

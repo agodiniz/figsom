@@ -27,9 +27,10 @@ import {
   BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, noCreditsText, NOT_FOUND_TEXT,
   PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText, packShortText, packStartText, parseLinkRequest, parsePackCode,
   parsePhoneCode, parseStickerCode, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
-  SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
+  sealOfferText, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
 } from './request.ts';
-import { Billing, createWallet, needsWatermark, phoneFromJid, type ChargeDetail } from './credits.ts';
+import { createAnalytics } from './analytics.ts';
+import { Billing, createWallet, needsWatermark, phoneFromJid, type ChargeDetail, type Payer } from './credits.ts';
 import { botNumberFromId, createHeartbeat, parsePriority } from './heartbeat.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
@@ -41,7 +42,7 @@ import { addStickerMetadata } from './webp.ts';
 
 const DATABASE_URL = process.env.DATABASE_URL?.trim();
 const AUTH_DIR = process.env.AUTH_DIR || './sessao';
-const SITE_URL = (process.env.SITE_URL || 'https://figsom.vercel.app').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://figurinhascomaudio.vercel.app').replace(/\/+$/, '');
 const MAX_PER_SENDER = Number(process.env.MAX_PER_SENDER || 6);
 const MAX_PENDING = Number(process.env.MAX_PENDING || 20);
 /** Pacotes por chat a cada 10 minutos. Cada pacote tem até 30 figurinhas. */
@@ -123,6 +124,25 @@ const heartbeat = createHeartbeat(
   (message) => logError(message),
 );
 const traceLog = createTraceLog(DATABASE_URL);
+/** Eventos do funil no PostHog (analytics.ts). Sem POSTHOG_KEY, desligado. */
+const analytics = createAnalytics(process.env.POSTHOG_KEY?.trim(), process.env.POSTHOG_HOST?.trim() || undefined, (message) =>
+  logError(message),
+);
+
+/** Como a figurinha foi paga, para o evento figurinha_enviada_bot. A que saiu sem som não é cobrada. */
+function paidWith(payer: Payer, withSound: boolean): string {
+  if (!withSound) return 'nada_sem_som';
+  return payer.kind === 'credit' ? 'credito' : payer.kind === 'free' ? 'gratis' : 'nada';
+}
+
+function accountId(payer: Payer): string | undefined {
+  return payer.kind === 'none' ? undefined : payer.account?.userId;
+}
+
+/** Tem conta com o WhatsApp confirmado: a oferta do selo leva direto à compra, sem cadastro. */
+function hasAccount(payer: Payer): boolean {
+  return payer.kind === 'none' ? payer.hasAccount : !!payer.account;
+}
 
 let socket: WASocket;
 let reconnectAttempt = 0;
@@ -258,14 +278,17 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
       await say(jid, PACK_NOT_FOUND_TEXT);
       return;
     }
+    const who = { person: personKey(jid, phone) };
     const available = await billing.available(personKey(jid, phone), phone);
     if (available.total === 0) {
       await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount));
+      analytics.capture('limite_gratis_mostrado', who, { tinha_conta: available.hasAccount, pedido: 'pacote' });
       return;
     }
     await say(jid, packStartText(pack.name, pack.stickers.length));
     let sent = 0;
     let short = false;
+    let sealed: Payer | undefined;
     for (const [index, source] of pack.stickers.entries()) {
       if (stopping) break;
       const payer = await billing.payer(personKey(jid, phone), phone);
@@ -285,13 +308,21 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
           });
           if (withSound) await billing.charge(personKey(jid, phone), payer, detail);
           sent++;
+          if (watermarked) sealed = payer;
+          analytics.capture('figurinha_enviada_bot', { ...who, userId: payer.account?.userId }, {
+            com_selo: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound), origem: 'pacote',
+          });
         }
       } catch (error) {
         logError('Figurinha do pacote falhou:', errorText(error));
       }
       if (index < pack.stickers.length - 1) await pause(PACK_GAP_MS);
     }
-    await say(jid, short ? packShortText(sent, pack.stickers.length, SITE_URL) : packDoneText(sent, pack.stickers.length));
+    const done = short ? packShortText(sent, pack.stickers.length, SITE_URL) : packDoneText(sent, pack.stickers.length);
+    // Saiu alguma com selo: a oferta de tirar o selo vai uma vez, no fim do pacote.
+    await say(jid, sealed ? `${done}\n\n${sealOfferText(SITE_URL, hasAccount(sealed))}` : done);
+    if (sealed) analytics.capture('aviso_sem_selo_enviado', { ...who, userId: accountId(sealed) }, { pedido: 'pacote' });
+    if (short) analytics.capture('limite_gratis_mostrado', who, { tinha_conta: available.hasAccount, pedido: 'pacote' });
     log(`pacote com ${sent}/${pack.stickers.length} figurinhas em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
     logError('Pacote falhou:', errorText(error));
@@ -308,8 +339,10 @@ async function deliver(
   try {
     // Confere antes de converter, para não gastar ffmpeg com quem não tem cota nem crédito.
     const payer = await billing.payer(personKey(jid, phone), phone);
+    const who = { person: personKey(jid, phone), userId: accountId(payer) };
     if (payer.kind === 'none') {
       await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount));
+      analytics.capture('limite_gratis_mostrado', who, { tinha_conta: payer.hasAccount, pedido: origin });
       return;
     }
     await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
@@ -324,7 +357,13 @@ async function deliver(
     });
     // Só cobra o que chegou com som. A versão muda sai de graça.
     const usage = withSound ? usageText(await billing.charge(personKey(jid, phone), payer, detail)) : undefined;
-    await say(jid, notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT));
+    const reply = notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT);
+    // Com selo: a oferta de tirar o selo vai junto, na mesma mensagem.
+    await say(jid, watermarked ? `${reply}\n\n${sealOfferText(SITE_URL, hasAccount(payer))}` : reply);
+    analytics.capture('figurinha_enviada_bot', who, {
+      com_selo: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound), origem: origin,
+    });
+    if (watermarked) analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
     logError('Pedido falhou:', errorText(error));
@@ -354,6 +393,7 @@ async function confirmPhone(jid: string, phone: string | undefined, code: string
   try {
     const account = await wallet.confirmPhone(phone, code);
     await say(jid, account ? phoneConfirmedText(account.name, account.email, SITE_URL) : PHONE_NOT_CONFIRMED_TEXT);
+    if (account) analytics.capture('whatsapp_confirmado', { userId: account.userId, person: personKey(jid, phone) });
   } catch (error) {
     logError('Não consegui confirmar o WhatsApp:', errorText(error));
     await say(jid, ERROR_TEXT);

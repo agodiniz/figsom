@@ -165,6 +165,16 @@ export class JobQueue {
   }
 }
 
+/** Link da compra a partir do bot: o site conta quem chegou por aqui (link_creditos_do_bot_aberto). */
+export function creditsLink(site: string): string {
+  return `${site}/creditos?de=bot`;
+}
+
+/** Cadastro que volta direto para a compra. */
+export function signUpLink(site: string): string {
+  return `${site}/cadastro?volta=${encodeURIComponent('/creditos?de=bot')}`;
+}
+
 /** Sem cota grátis nem crédito. Quem ainda não tem conta é mandado ao cadastro com este número. */
 export function noCreditsText(site: string, freePerDay: number, hasAccount: boolean): string {
   const free =
@@ -172,9 +182,17 @@ export function noCreditsText(site: string, freePerDay: number, hasAccount: bool
       ? `Suas ${freePerDay === 1 ? 'figurinha grátis' : `${freePerDay} figurinhas grátis`} com som de hoje acabaram. Amanhã tem mais.`
       : 'As figurinhas com som usam créditos.';
   const how = hasAccount
-    ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99): ${site}/creditos`
-    : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99): ${site}/cadastro\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
+    ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${creditsLink(site)}`
+    : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${signUpLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
   return `${free}\n\n${how}`;
+}
+
+/**
+ * Oferta de tirar o selo, depois de cada figurinha que saiu com ele. Quem tem conta vai direto à compra; quem não
+ * tem, ao cadastro que volta para a compra.
+ */
+export function sealOfferText(site: string, hasAccount: boolean): string {
+  return `Quer sem o selo? Com qualquer pacote de créditos (30 por R$ 4,99), todas as suas figurinhas saem sem selo: ${hasAccount ? creditsLink(site) : signUpLink(site)}`;
 }
 
 /** Linha que vai depois de "Pronto!", dizendo quanto sobrou. */
@@ -190,5 +208,5 @@ export function usageText(usage: { freeLeft?: number; balance?: number }): strin
 }
 
 export function packShortText(sent: number, total: number, site: string): string {
-  return `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Compre mais em ${site}/creditos e peça o pacote de novo.`;
+  return `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Compre mais em ${creditsLink(site)} e peça o pacote de novo.`;
 }

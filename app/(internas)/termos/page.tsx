@@ -74,9 +74,10 @@ export default function TermosPage() {
       <LegalSection title="4. Figurinhas grátis e créditos">
         <p>
           Criar figurinhas e usar o feed é grátis e não pede conta. Cada número de WhatsApp recebe{" "}
-          {freeStickersLabel()} com som por dia; a cota vira à meia-noite, no horário de Brasília. Depois disso,
-          cada figurinha com som usa 1 crédito da conta cujo celular é esse WhatsApp. Só é cobrada a figurinha que
-          chega com som.
+          {freeStickersLabel()} com som por dia, com o selo do site; a cota vira à meia-noite, no horário de
+          Brasília. Enquanto a conta cujo celular é esse WhatsApp tem saldo, cada figurinha com som usa 1 crédito e
+          sai sem selo, e as grátis do dia ficam guardadas: voltam, com selo, quando o saldo acaba. Só é cobrada a
+          figurinha que chega com som.
         </p>
         <p>
           A conta é necessária para comprar créditos e para montar pacotes, que o bot manda de uma vez no

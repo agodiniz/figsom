@@ -1,0 +1,48 @@
+import { after } from "next/server"
+
+/**
+ * Eventos do funil que só o servidor vê (Pix gerado, pago, expirado; e-mail confirmado), mandados direto à API de
+ * captura do PostHog. O distinct_id é o id da conta, o mesmo que o navegador usa em posthog.identify.
+ */
+export type ServerEvent = "pix_gerado" | "pix_pago" | "pix_expirou" | "email_confirmado"
+
+const region = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
+
+/** Manda agora. Nunca lança: sem chave, sem rede ou com o PostHog fora, o evento só se perde. */
+export async function captureServer(
+  event: ServerEvent,
+  distinctId: string,
+  properties: Record<string, string | number | boolean | null> = {},
+) {
+  const key = process.env.NEXT_PUBLIC_POSTHOG_KEY
+  if (!key || !distinctId) return
+  try {
+    await fetch(`https://${region}.i.posthog.com/i/v0/e/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_key: key,
+        event,
+        distinct_id: distinctId,
+        timestamp: new Date().toISOString(),
+        properties: { ...properties, $lib: "figsom-servidor" },
+      }),
+      signal: AbortSignal.timeout(3000),
+    })
+  } catch {
+    // Analytics nunca pode quebrar um pagamento.
+  }
+}
+
+/** Manda depois da resposta, quando há um pedido em curso; fora dele (scripts, testes), manda na hora. */
+export function trackServer(
+  event: ServerEvent,
+  distinctId: string,
+  properties?: Record<string, string | number | boolean | null>,
+) {
+  try {
+    after(() => captureServer(event, distinctId, properties))
+  } catch {
+    void captureServer(event, distinctId, properties)
+  }
+}

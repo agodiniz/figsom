@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useId, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { CircleCheckIcon } from "@/components/icons/circle-check"
 import { EyeIcon } from "@/components/icons/eye"
@@ -13,6 +13,7 @@ import { PasswordStrength } from "@/components/auth/password-strength"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ageRange, track } from "@/lib/analytics"
 import { authClient, authErrorMessage } from "@/lib/auth-client"
 import { safeReturnPath } from "@/lib/return-path"
 import {
@@ -62,6 +63,14 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
   const hintId = useId()
   const destination = safeReturnPath(returnTo) ?? "/feed"
   const signingUp = mode === "cadastro"
+  const started = useRef(false)
+
+  // Uma vez por formulário aberto: de onde a pessoa veio (o bot manda para /cadastro?volta=/creditos).
+  useEffect(() => {
+    if (!signingUp || started.current) return
+    started.current = true
+    track("cadastro_iniciado", { volta: destination })
+  }, [signingUp, destination])
 
   /** Ao sair do campo: mostra o erro se tiver algo escrito errado. Enquanto digita: só limpa o erro. */
   function check(field: SignUpField, value: string, final: boolean) {
@@ -90,6 +99,10 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
     if (signingUp) {
       const problems = signUpProblems(body)
       setErrors(Object.fromEntries(problems.map((field) => [field, SIGN_UP_MESSAGES[field]])))
+      const typedAge = Number(body.age.trim())
+      if (problems.includes("age") && Number.isInteger(typedAge) && typedAge > 0 && typedAge < MIN_AGE) {
+        track("cadastro_idade_barrada", { faixa_idade: ageRange(typedAge) })
+      }
       if (problems.length) {
         document.getElementById(`auth-${problems[0]}`)?.focus()
         return
@@ -118,6 +131,7 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
         }
         return
       }
+      if (signingUp) track("cadastro_concluido", { volta: destination, faixa_idade: ageRange(normalizeAge(body.age)!) })
       // Com confirmação de e-mail ligada, o cadastro não abre sessão: falta tocar no link do e-mail.
       if (signingUp && !result.data?.token) {
         setSentTo(email)

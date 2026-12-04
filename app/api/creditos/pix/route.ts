@@ -1,7 +1,17 @@
 import { NextResponse } from "next/server"
 import { creditFailure } from "@/lib/credit-api"
 import { findCreditPackage, pixDescription } from "@/lib/credit-packages"
-import { attachPix, cancelOrder, creditBalance, createOrder, expireOrder, failOrder, getOrder, markPaid } from "@/lib/credits"
+import {
+  attachPix,
+  cancelOrder,
+  creditBalance,
+  createOrder,
+  expireOrder,
+  failOrder,
+  getOrder,
+  markPaid,
+  trackOrder,
+} from "@/lib/credits"
 import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
 import { checkPix, createPix, pixDevMode, pixProvider } from "@/lib/pix"
@@ -36,6 +46,7 @@ export async function POST(request: Request) {
       expiresIn: PIX_EXPIRES_IN,
     })
     await attachPix(orderId, pix.pixId)
+    trackOrder("pix_gerado", { userId: user.id, packageId: pack.id, amountCents: pack.amountCents })
     return json(
       {
         order: { id: orderId, status: "PENDING", credits: pack.credits, amountCents: pack.amountCents },

@@ -8,12 +8,13 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { CheckIcon } from "@/components/icons/check"
 import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { CircleCheckIcon } from "@/components/icons/circle-check"
-import { CalendarXIcon, InfinityIcon, ZapIcon } from "@/components/icons/custom"
+import { CalendarXIcon, InfinityIcon, StickerIcon, ZapIcon } from "@/components/icons/custom"
 import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CREDIT_PACKAGES, discountPercent, findCreditPackage, pricePerCredit, type CreditPackage } from "@/lib/credit-packages"
 import { useBotDown } from "@/hooks/use-bot-down"
+import { track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import { formatBRL } from "@/lib/format"
 import {
@@ -41,8 +42,10 @@ const POLL_MS = 4000
  * Opções de créditos. Tocar numa opção abre o Pix, que espera o pagamento e confirma sozinho.
  * Fechar o Pix sem pagar cancela o pedido aqui (o provedor não cancela o Pix sozinho). Sair da página ou do app não
  * cancela: o Pix fica guardado no aparelho e reabre com o mesmo QR Code.
+ * Sem conta (`signedIn` false), os preços aparecem do mesmo jeito; tocar num pacote leva ao cadastro e volta com ele
+ * escolhido (`?pacote=`).
  */
-export function CreditStore() {
+export function CreditStore({ signedIn }: { signedIn: boolean }) {
   const router = useRouter()
   const [selected, setSelected] = useState<CreditPackage | null>(null)
   const [resume, setResume] = useState<PendingPix | null>(null)
@@ -50,6 +53,29 @@ export function CreditStore() {
   const botDown = useBotDown()
   const { data: session } = authClient.useSession()
   const userId = session?.user.id ?? null
+
+  // Uma vez por visita: quem chegou pelo link do bot (?de=bot) e quem voltou do cadastro com um pacote escolhido.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("de") === "bot") track("link_creditos_do_bot_aberto", { logado: signedIn })
+    const chosen = signedIn ? findCreditPackage(params.get("pacote")) : null
+    if (chosen) queueMicrotask(() => setSelected((current) => current ?? chosen))
+    if (params.has("de") || params.has("pacote")) {
+      params.delete("de")
+      params.delete("pacote")
+      const query = params.toString()
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`)
+    }
+  }, [signedIn])
+
+  function choose(option: CreditPackage) {
+    track("pacote_escolhido", { pacote: option.id, logado: signedIn })
+    if (!signedIn) {
+      router.push(`/cadastro?volta=${encodeURIComponent(`/creditos?pacote=${option.id}`)}`)
+      return
+    }
+    setSelected(option)
+  }
 
   useEffect(() => {
     if (!userId) return
@@ -104,7 +130,7 @@ export function CreditStore() {
       <ul className="grid gap-3" aria-label="Opções de créditos">
         {CREDIT_PACKAGES.map((option) => (
           <li key={option.id} className={cn(option.featured && "pt-3")}>
-            <CreditOption option={option} onSelect={() => setSelected(option)} />
+            <CreditOption option={option} onSelect={() => choose(option)} />
           </li>
         ))}
       </ul>
@@ -412,16 +438,17 @@ function formatTime(iso: string) {
 }
 
 const PERKS = [
+  { icon: StickerIcon, title: "Sem selo", text: "Toda figurinha sai limpa enquanto tiver crédito." },
   { icon: ZapIcon, title: "Pix cai na hora", text: "Os créditos entram em segundos." },
   { icon: CalendarXIcon, title: "Sem assinatura", text: "Paga uma vez, sem cobrança todo mês." },
   { icon: InfinityIcon, title: "Nunca expiram", text: "Use quando quiser." },
 ]
 
-/** Os três avisos de baixo, iguais em toda compra. */
+/** Os avisos de baixo, iguais em toda compra. */
 export function CreditPerks({ tone = "light" }: { tone?: "light" | "dark" }) {
   const dark = tone === "dark"
   return (
-    <ul className="grid grid-cols-3 gap-2 text-center">
+    <ul className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
       {PERKS.map((perk) => (
         <li
           key={perk.title}
@@ -444,5 +471,20 @@ export function CreditPerks({ tone = "light" }: { tone?: "light" | "dark" }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Como o crédito é gasto: vale para a carteira e para a compra. Igual à regra do bot (bot/src/credits.ts). */
+export function CreditRule({ tone = "light" }: { tone?: "light" | "dark" }) {
+  return (
+    <p
+      className={cn(
+        "rounded-2xl p-4 text-sm leading-relaxed",
+        tone === "dark" ? "bg-white/8 text-white/80" : "bg-[#E6FFDA] text-[#103928]",
+      )}
+    >
+      Enquanto você tem créditos, cada figurinha usa 1 crédito e sai <strong className="font-semibold">sem selo</strong>.
+      As grátis do dia voltam, com selo, quando o saldo acaba.
+    </p>
   )
 }

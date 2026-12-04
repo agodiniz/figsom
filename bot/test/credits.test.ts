@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Billing, DailyQuota, dayKey, phoneCandidates, phoneFromJid, type Wallet } from '../src/credits.ts';
-import { noCreditsText, usageText } from '../src/request.ts';
+import { noCreditsText, sealOfferText, usageText } from '../src/request.ts';
 
 test('phone comes from the chat, or from the alt jid when the chat is @lid', () => {
   assert.equal(phoneFromJid('5511912345678@s.whatsapp.net'), '5511912345678');
@@ -59,27 +59,40 @@ function fakeWallet(
   };
 }
 
-test('billing uses the free quota first, then one credit per sticker, then stops', async () => {
-  const wallet = fakeWallet({ '5511912345678': 1 });
-  const billing = new Billing(new DailyQuota(1), wallet);
+test('with credit, every sticker costs 1 credit and the free quota stays for when the balance runs out', async () => {
+  const wallet = fakeWallet({ '5511912345678': 2 });
+  const billing = new Billing(new DailyQuota(2), wallet);
   const chat = 'chat';
   const phone = '5511912345678';
 
-  const first = await billing.payer(chat, phone);
-  assert.equal(first.kind, 'free');
-  assert.deepEqual(await billing.charge(chat, first, { stickerId: 'free1' }), { freeLeft: 0 });
-  assert.deepEqual(wallet.free, [{ userId: '5511912345678', detail: { stickerId: 'free1' } }]);
+  // Saldo 2: as duas primeiras gastam crédito, e as grátis do dia não são tocadas.
+  for (const [index, expected] of [1, 0].entries()) {
+    const payer = await billing.payer(chat, phone);
+    assert.equal(payer.kind, 'credit');
+    assert.deepEqual(await billing.charge(chat, payer, { stickerId: `paid${index}` }), { balance: expected });
+  }
+  assert.deepEqual(wallet.spent, ['5511912345678', '5511912345678']);
+  assert.deepEqual(wallet.free, []);
 
-  const second = await billing.payer(chat, phone);
-  assert.equal(second.kind, 'credit');
-  assert.deepEqual(await billing.charge(chat, second, { stickerId: 'abc' }), { balance: 0 });
-  assert.deepEqual(wallet.spent, ['5511912345678']);
-  assert.deepEqual(wallet.details, [{ stickerId: 'abc' }]);
+  // Saldo zero no mesmo dia: as 2 grátis voltam inteiras.
+  const free = await billing.payer(chat, phone);
+  assert.equal(free.kind, 'free');
+  assert.equal(free.kind === 'free' && free.left, 2);
+  assert.deepEqual(await billing.charge(chat, free, { stickerId: 'free1' }), { freeLeft: 1 });
+  assert.deepEqual(wallet.free, [{ userId: '5511912345678', detail: { stickerId: 'free1' } }]);
+  assert.deepEqual(await billing.charge(chat, await billing.payer(chat, phone)), { freeLeft: 0 });
 
   assert.deepEqual(await billing.payer(chat, phone), { kind: 'none', hasAccount: true });
-  assert.deepEqual(await billing.payer('other', undefined), { kind: 'free', left: 1 });
+  assert.deepEqual(await billing.payer('other', undefined), { kind: 'free', left: 2 });
   const stranger = new Billing(new DailyQuota(0), wallet);
   assert.deepEqual(await stranger.payer('x', '5521999999999'), { kind: 'none', hasAccount: false });
+});
+
+test('a negative balance (refund) falls back to the free quota, with the seal', async () => {
+  const wallet = fakeWallet({ '5511912345678': -3 });
+  const billing = new Billing(new DailyQuota(1), wallet);
+  const payer = await billing.payer('c', '5511912345678');
+  assert.equal(payer.kind, 'free');
 });
 
 test('free stickers already used by the account count against the quota, even from another chat', async () => {
@@ -117,8 +130,13 @@ test('a database error never blocks a free sticker and never charges twice', asy
 });
 
 test('messages point to the right page and say what is left', () => {
-  assert.match(noCreditsText('https://site', 3, true), /3 figurinhas grátis.*\n\n.*https:\/\/site\/creditos/s);
-  assert.match(noCreditsText('https://site', 3, false), /este número de WhatsApp.*https:\/\/site\/cadastro/);
+  assert.match(noCreditsText('https://site', 3, true), /3 figurinhas grátis.*\n\n.*sem o selo: https:\/\/site\/creditos\?de=bot/s);
+  assert.match(
+    noCreditsText('https://site', 3, false),
+    /este número de WhatsApp.*https:\/\/site\/cadastro\?volta=%2Fcreditos%3Fde%3Dbot/,
+  );
+  assert.match(sealOfferText('https://site', true), /^Quer sem o selo\?.*https:\/\/site\/creditos\?de=bot$/);
+  assert.match(sealOfferText('https://site', false), /https:\/\/site\/cadastro\?volta=/);
   assert.equal(usageText({ balance: 1 }), 'Usou 1 crédito. Resta 1.');
   assert.equal(usageText({ balance: 12 }), 'Usou 1 crédito. Restam 12.');
   assert.equal(usageText({ freeLeft: 0 }), 'Essa foi a última figurinha grátis de hoje.');
