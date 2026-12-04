@@ -9,6 +9,7 @@ import { XIcon } from "@/components/icons/x"
 import { setSessionSound } from "@/components/feed/feed-watch"
 import { formatClock } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { CoverFallback } from "@/components/stickers/cover-fallback"
 import type { Sticker } from "@/lib/types"
 
 /**
@@ -78,6 +79,8 @@ export function FeedPeek({ sticker, onClose, onWatch }: { sticker: Sticker; onCl
         transition={{ type: "spring", stiffness: 420, damping: 30 }}
       >
         <div className="relative aspect-square bg-[#111B21]">
+          {/* Por baixo: aparece só se nem a capa nem o vídeo abrirem (o <video> vazio é transparente). */}
+          <CoverFallback className="absolute inset-0" logoClassName="size-20" />
           <video
             ref={videoRef}
             src={viaProxy ? mediaPath(sticker.videoUrl) : sticker.videoUrl}

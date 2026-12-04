@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Logo } from "@/components/brand/logo"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
@@ -13,6 +12,7 @@ import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { formatClock } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { shareSticker } from "@/lib/share-sticker"
 import type { Sticker } from "@/lib/types"
@@ -141,9 +141,7 @@ export function StickerCard({
     >
       <div className="relative aspect-square overflow-hidden bg-[#111B21]">
         {posterBroken ? (
-          <div className="grid h-full place-items-center bg-[#E6FFDA]">
-            <Logo className="size-14" />
-          </div>
+          <CoverFallback className="h-full" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img

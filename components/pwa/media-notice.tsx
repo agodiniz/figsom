@@ -5,8 +5,9 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { CircleAlertIcon } from "@/components/icons/custom"
 
 /**
- * Faixa abaixo do topo enquanto os arquivos das figurinhas estão fora do ar: a loja do Vercel Blob foi suspensa
- * pela cota do plano Hobby e responde 403 a tudo até a migração para o Cloudflare R2. Para tirar, troque para false.
+ * Faixa abaixo do topo enquanto parte das figurinhas está fora do ar: a loja do Vercel Blob foi suspensa pela cota
+ * do plano Hobby, e as que ainda estão lá (as enviadas pelo app antes da mudança para o Cloudflare R2) só migram
+ * quando ela voltar (tools/coletor-figurinhas/migrar-r2.mjs). Para tirar, troque para false.
  */
 const MEDIA_DOWN = true
 
@@ -22,8 +23,8 @@ export function MediaNotice() {
       <div className="mx-auto flex max-w-6xl items-start gap-2.5 px-4 py-3 text-sm leading-relaxed">
         <AnimatedIcon icon={CircleAlertIcon} size={18} className="mt-0.5 shrink-0" />
         <p>
-          <strong>Os vídeos e as capas das figurinhas não estão carregando.</strong> Já estamos trabalhando nisso. Por
-          enquanto também não dá para publicar figurinhas novas, mas você pode criar e baixar a sua normalmente.
+          <strong>Algumas figurinhas antigas ainda não carregam.</strong> Já estamos trabalhando nisso. Criar, publicar
+          e baixar figurinhas novas já funciona normalmente.
         </p>
       </div>
     </div>

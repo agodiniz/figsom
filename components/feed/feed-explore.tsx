@@ -11,6 +11,7 @@ import { useAccountViews } from "@/hooks/use-account-views"
 import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { formatCount } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { markSeen } from "@/lib/seen-stickers"
 import type { Sticker } from "@/lib/types"
 
@@ -245,6 +246,7 @@ function FeedTile({
   const [hover, setHover] = useState(false)
   const [inView, setInView] = useState(false)
   const [posterViaProxy, setPosterViaProxy] = useState(false)
+  const [posterBroken, setPosterBroken] = useState(false)
   const [videoViaProxy, setVideoViaProxy] = useState(false)
   const [videoReady, setVideoReady] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -316,16 +318,20 @@ function FeedTile({
       onContextMenu={(event) => event.preventDefault()}
       className="group relative block aspect-square size-full touch-manipulation overflow-hidden bg-[#111B21]/10 outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-4 focus-visible:ring-[#25D366] focus-visible:ring-inset"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={poster}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        className="absolute inset-0 size-full object-cover"
-        onError={() => setPosterViaProxy(true)}
-      />
+      {posterBroken ? (
+        <CoverFallback className="absolute inset-0" logoClassName={featured ? "size-20" : "size-10"} />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={poster}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 size-full object-cover"
+          onError={() => (posterViaProxy ? setPosterBroken(true) : setPosterViaProxy(true))}
+        />
+      )}
       {playing ? (
         <video
           src={videoViaProxy ? mediaPath(sticker.videoUrl) : sticker.videoUrl}

@@ -131,13 +131,21 @@ function describe(entry: StatementEntry): { title: string; detail: string | null
 function Row({ entry }: { entry: StatementEntry }) {
   const { title, detail } = describe(entry)
   const positive = entry.delta > 0
+  const [thumbBroken, setThumbBroken] = useState(false)
   return (
     <li className="flex items-center gap-3 p-3">
       <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#E6FFDA]">
-        {entry.thumbnailUrl ? (
+        {entry.thumbnailUrl && !thumbBroken ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaPath(entry.thumbnailUrl)} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
-        ) : entry.reason === "sticker" || entry.reason === "free" ? (
+          <img
+            src={mediaPath(entry.thumbnailUrl)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover"
+            onError={() => setThumbBroken(true)}
+          />
+        ) : entry.thumbnailUrl || entry.reason === "sticker" || entry.reason === "free" ? (
           <Logo className="size-6" />
         ) : (
           <span className={`text-lg font-bold ${positive ? "text-[#008069]" : "text-[#111B21]/70"}`} aria-hidden="true">

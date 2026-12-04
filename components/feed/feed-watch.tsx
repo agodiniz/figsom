@@ -22,6 +22,7 @@ import { XIcon } from "@/components/icons/x"
 import { categoryLabel } from "@/lib/categories"
 import { formatClock, formatCount } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
+import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { DEFAULT_REACTION, type Reaction } from "@/lib/reactions"
 import { markSeen } from "@/lib/seen-stickers"
 import { WHATSAPP_STICKER_SECONDS } from "@/lib/sticker-versions"
@@ -275,6 +276,7 @@ function WatchSlide({
   const [viaProxy, setViaProxy] = useState(false)
   const [broken, setBroken] = useState(false)
   const [posterViaProxy, setPosterViaProxy] = useState(false)
+  const [posterBroken, setPosterBroken] = useState(false)
   // Endereço do vídeo que já tem imagem: o <video> reaproveitado pode ainda estar com o da figurinha anterior.
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   // O navegador recusou tocar com som sem um toque nesta figurinha: toca muda e pede o toque.
@@ -449,26 +451,32 @@ function WatchSlide({
       {mounted ? (
         <>
           {/* Fundo: a própria capa, ampliada e desfocada, no lugar de faixas pretas. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={poster}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 size-full scale-125 object-cover opacity-55 blur-2xl"
-          />
+          {posterBroken ? null : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={poster}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 size-full scale-125 object-cover opacity-55 blur-2xl"
+            />
+          )}
           <div className="absolute inset-0 bg-black/35" />
 
           <div className="relative z-10 flex h-full items-center justify-center sm:gap-5 sm:px-6">
             <div className="relative w-full sm:w-auto">
               <div className="relative mx-auto aspect-square w-full max-w-[min(100vw,calc(100dvh-16rem))] overflow-hidden bg-[#111B21] sm:w-[min(72dvh,600px)] sm:max-w-none sm:rounded-[2rem] sm:shadow-2xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={poster}
-                  alt=""
-                  decoding="async"
-                  className="absolute inset-0 size-full object-cover"
-                  onError={() => setPosterViaProxy(true)}
-                />
+                {posterBroken ? (
+                  <CoverFallback className="absolute inset-0" logoClassName="size-24" />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={poster}
+                    alt=""
+                    decoding="async"
+                    className="absolute inset-0 size-full object-cover"
+                    onError={() => (posterViaProxy ? setPosterBroken(true) : setPosterViaProxy(true))}
+                  />
+                )}
                 <div
                   ref={videoHostRef}
                   aria-hidden="true"
