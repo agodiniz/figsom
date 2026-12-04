@@ -1,6 +1,6 @@
 /**
  * Lê saida/manifest.json e publica os MP4 já muxados.
- * Sobe stickers/<id>.mp4, a versão de 5 s e a capa JPEG no Cloudflare R2 (ou no Vercel Blob, sem as R2_*),
+ * Sobe stickers/<id>.mp4, a versão de 5 s e a capa JPEG no Cloudflare R2,
  * e grava a linha em stickers com sourceHash e sourceUrl únicos.
  *
  * Pula os itens que já têm publicadoEm no manifest: no Blob cada envio gastava
@@ -55,7 +55,7 @@ console.log(
 )
 
 if (!dryRun && (!process.env.DATABASE_URL || !destino())) {
-  console.error("Defina DATABASE_URL e as R2_* (ou BLOB_READ_WRITE_TOKEN) para publicar. O dry-run não precisa deles.")
+  console.error("Defina DATABASE_URL e as R2_* para publicar. O dry-run não precisa deles.")
   process.exit(1)
 }
 if (!dryRun) console.log(`Arquivos vão para o ${destino()}.`)

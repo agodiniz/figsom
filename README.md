@@ -102,8 +102,7 @@ Copie `.env.example` para `.env.local`. Sem elas o app abre: o feed avisa que o 
 | `BETTER_AUTH_SECRET` | Obrigatória em produção. Assina as sessões do login (`openssl rand -base64 32`) |
 | `BETTER_AUTH_URL` | URL pública do site. Na Vercel, cai na URL de produção se ficar vazia |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Opcional. Outras origens aceitas no login, separadas por vírgula |
-| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` / `R2_PUBLIC_URL` | Cloudflare R2, onde a publicação grava vídeo e capa. `R2_PUBLIC_URL` é a URL `pub-….r2.dev` do bucket. Sem elas, a publicação usa o Vercel Blob |
-| `BLOB_READ_WRITE_TOKEN` | Vercel Blob. As figurinhas antigas, até migrarem para o R2 |
+| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` / `R2_PUBLIC_URL` | Cloudflare R2, onde a publicação grava vídeo e capa. `R2_PUBLIC_URL` é a URL `pub-….r2.dev` do bucket. Sem elas, a publicação fica desligada |
 | `ASAAS_API_KEY` | Chave do Asaas (`$aact_prod_`; `$aact_hmlg_` usa o sandbox). Créditos por Pix. No `.env`, escreva `\$aact_...` |
 | `ASAAS_WEBHOOK_TOKEN` | Token de autenticação do webhook do Asaas, o mesmo do painel |
 | `ASAAS_PIX_KEY` | Opcional. Chave Pix que recebe. Sem ela, usa a primeira chave ativa da conta |
@@ -119,11 +118,13 @@ npm run migrate
 
 A tabela `stickers` guarda `videoUrl` (até 8s, toca no feed) e `whatsappUrl` (versão de 5s, ou a mesma URL quando um arquivo basta).
 
+As figurinhas enviadas pelo app antes da mudança para o R2 ainda apontam para o Vercel Blob, que está suspenso, e ficam fora do feed e da página da figurinha até migrarem (`tools/coletor-figurinhas/migrar-r2.mjs`). O Blob não recebe mais nada.
+
 ## Deploy
 
 1. Na Vercel, importe https://github.com/agodiniz/figsom e preencha as variáveis.
 2. Crie o banco no Neon e rode `npm run migrate`.
-3. Crie um Blob store e use o token de leitura e escrita.
+3. Crie um bucket no Cloudflare R2 com a Public Development URL ligada, CORS de GET e HEAD para o site, e um token "Object Read & Write" só nele.
 4. Preencha `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN` e cadastre o webhook (veja Créditos por Pix).
 
 ## Arquivo do WhatsApp
@@ -242,7 +243,7 @@ aplica todos os arquivos de `sql/` em ordem. Rode antes do deploy, porque o feed
 
 No editor, **Quem pode ver** escolhe entre pública (padrão) e privada. A privada (`isPrivate`, em
 `sql/011_private_stickers.sql`) não entra no feed nem na busca. Ela não tem senha: quem tem o código `FIG-<id>`
-(um UUID) ou o endereço do arquivo no Blob consegue abrir.
+(um UUID) ou o endereço do arquivo no R2 consegue abrir.
 
 Quem cria conectado vira dono (`userId`, em `sql/012_sticker_owner.sql`) e acha tudo em `/figurinhas`
 (**Minhas figurinhas**), com filtro e o botão que troca entre pública e privada
@@ -262,7 +263,7 @@ Todo card tem **Denunciar** (bandeirinha no canto), com ou sem conta (`POST /api
 
 Assim uma pessoa sozinha, trocando de IP, não derruba o feed. Denúncia grave e figurinha fora do ar mandam aviso
 para `MODERATION_EMAIL` (sem ele, para o próprio `SMTP_USER`), no máximo 40 por dia. Fora do ar, ela some do feed, da busca, dos pacotes, do `/api/media` e do bot; o dono ainda vê em
-**Minhas figurinhas**, com o aviso. O arquivo continua no Blob para revisão.
+**Minhas figurinhas**, com o aviso. O arquivo continua no R2 para revisão.
 
 Comentários têm **Denunciar** também, com as mesmas regras e motivos (`POST .../comentarios/<id>/denunciar`,
 `reportComment` em [lib/reports.ts](lib/reports.ts)): fora do ar, o comentário e as respostas dele somem da folha.
@@ -289,7 +290,7 @@ UPDATE sticker_comments SET "hiddenAt" = NULL WHERE id = '<id>';
 DELETE FROM comment_reports WHERE "commentId" = '<id>';
 DELETE FROM sticker_comments WHERE id = '<id>';
 
--- Procedente: apague também os arquivos no painel do Blob (stickers/<id>.mp4, -wa.mp4 e .jpg)
+-- Procedente: apague também os arquivos no bucket do R2 (stickers/<id>.mp4, -wa.mp4 e .jpg)
 DELETE FROM stickers WHERE id = '<id>';
 ```
 

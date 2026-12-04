@@ -1,10 +1,9 @@
-import { del, put } from "@vercel/blob"
 import { AwsClient } from "aws4fetch"
-import { blobAuth, blobConfigured } from "@/lib/db"
 
 /**
- * Onde ficam vídeo e capa das figurinhas. Com as variáveis R2_* o site grava no Cloudflare R2 e devolve a URL
- * pública do bucket (R2_PUBLIC_URL, hoje um pub-….r2.dev); sem elas, continua no Vercel Blob.
+ * Onde ficam vídeo e capa das figurinhas: o Cloudflare R2, pela API S3. Grava com as variáveis R2_* e devolve a
+ * URL pública do bucket (R2_PUBLIC_URL, hoje um pub-….r2.dev). Sem elas a publicação fica desligada: o Vercel
+ * Blob não é mais usado para gravar.
  */
 type R2Config = {
   endpoint: string
@@ -33,7 +32,7 @@ function r2Config(): R2Config | null {
 }
 
 export function storageConfigured() {
-  return Boolean(r2Config() || blobConfigured())
+  return Boolean(r2Config())
 }
 
 /** Vídeo e capa mudam só com --forcar no coletor: uma semana de cache no navegador basta. */
@@ -42,16 +41,7 @@ const CACHE_CONTROL = "public, max-age=604800"
 /** Grava em `path` (ex.: stickers/<id>.mp4), substituindo o que houver, e devolve a URL pública. */
 export async function putFile(path: string, body: Buffer, contentType: string): Promise<string> {
   const r2 = r2Config()
-  if (!r2) {
-    const blob = await put(path, body, {
-      access: "public",
-      contentType,
-      ...blobAuth(),
-      addRandomSuffix: false,
-      allowOverwrite: true,
-    })
-    return blob.url
-  }
+  if (!r2) throw new Error("R2 não configurado")
   const response = await r2.client.fetch(`${r2.endpoint}/${path}`, {
     method: "PUT",
     body: new Uint8Array(body),
@@ -61,14 +51,11 @@ export async function putFile(path: string, body: Buffer, contentType: string): 
   return `${r2.publicUrl}/${path}`
 }
 
-/** Apaga pela URL pública. Uma URL que não é do bucket atual cai no Blob. */
+/** Apaga pela URL pública. URL de fora do bucket é ignorada. */
 export async function deleteFile(url: string) {
   const r2 = r2Config()
-  if (r2 && url.startsWith(`${r2.publicUrl}/`)) {
-    const path = url.slice(r2.publicUrl.length + 1)
-    const response = await r2.client.fetch(`${r2.endpoint}/${path}`, { method: "DELETE" })
-    if (!response.ok && response.status !== 404) throw new Error(`R2 DELETE ${response.status}`)
-    return
-  }
-  if (blobConfigured()) await del(url, blobAuth())
+  if (!r2 || !url.startsWith(`${r2.publicUrl}/`)) return
+  const path = url.slice(r2.publicUrl.length + 1)
+  const response = await r2.client.fetch(`${r2.endpoint}/${path}`, { method: "DELETE" })
+  if (!response.ok && response.status !== 404) throw new Error(`R2 DELETE ${response.status}`)
 }

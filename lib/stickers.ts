@@ -157,6 +157,8 @@ export async function listStickers(
             END || md5(id || ${seed}::text)) COLLATE "C" AS "sortKey"
           FROM stickers
           WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
+            -- Arquivo ainda no Vercel Blob suspenso (as enviadas pelo app antes do R2): fora do feed até migrar.
+            AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
             AND (${filters.category}::text IS NULL OR category = ${filters.category})
             AND (
               ${filters.sourceLink ?? null}::text IS NULL
@@ -209,6 +211,7 @@ export async function getPublicSticker(id: string, viewer: string | null = null)
         (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = stickers.id AND c."hiddenAt" IS NULL) AS "commentCount"
       FROM stickers
       WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
+        AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
       LIMIT 1
     `) as StickerRow[]
     if (!rows[0]) return null

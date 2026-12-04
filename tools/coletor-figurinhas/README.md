@@ -73,7 +73,7 @@ No repositório, antes da primeira publicação:
 npm run migrate
 ```
 
-Isso aplica `sql/005_sticker_source.sql` (`sourceHash` e `sourceUrl`, únicos). Sem `DATABASE_URL` e as `R2_*` (ou `BLOB_READ_WRITE_TOKEN`) a publicação para e explica. O `--dry-run` não precisa deles. Os arquivos vão para `stickers/` no Cloudflare R2, ou no Vercel Blob quando as `R2_*` não estão definidas.
+Isso aplica `sql/005_sticker_source.sql` (`sourceHash` e `sourceUrl`, únicos). Sem `DATABASE_URL` e as `R2_*` a publicação para e explica. O `--dry-run` não precisa deles. Os arquivos vão para `stickers/` no Cloudflare R2.
 
 ### Migrar do Blob para o R2
 
@@ -82,7 +82,7 @@ node migrar-r2.mjs --dry-run
 node migrar-r2.mjs
 ```
 
-Copia para o R2 os arquivos de cada figurinha cuja URL ainda é do Blob e troca as URLs no banco, com o mesmo caminho. As do coletor sobem da cópia em `saida/`; as outras são baixadas do Blob. Com a loja do Blob suspensa, essas ficam para depois: rode de novo quando ela voltar.
+Copia para o R2 os arquivos de cada figurinha cuja URL ainda é do Blob e troca as URLs no banco, com o mesmo caminho. As do coletor sobem da cópia em `saida/`; as outras são baixadas pela URL pública do Blob, sem token. Com a loja suspensa, essas ficam para depois: rode de novo quando ela voltar. Até lá elas ficam fora do feed.
 
 ## Cloudflare
 

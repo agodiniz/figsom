@@ -10,7 +10,6 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0",
     "aws4fetch": "^1.0.20",
     "camoufox": "^0.5.9",
     "libwebp-static": "^1.0.5",
