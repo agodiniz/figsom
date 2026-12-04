@@ -32,7 +32,7 @@ export function RecentStickerTile({ sticker, sealed }: { sticker: Sticker; seale
           className="absolute inset-0 size-full object-cover"
         />
       )}
-      <span className="absolute right-2 bottom-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-[#111B21]/75 ring-1 ring-[#111B21]/10">
+      <span className="absolute right-2 bottom-2 rounded-full bg-[#103928]/85 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
         {sealed ? "selo" : "sem selo"}
       </span>
     </Link>

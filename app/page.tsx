@@ -26,11 +26,11 @@ async function HomeForViewer() {
 
 function HomeSkeleton() {
   return (
-    <div aria-hidden="true" className="mx-auto grid max-w-xl gap-5 py-6">
-      <div className="h-8 w-40 animate-pulse rounded-full bg-[#111B21]/8" />
-      <div className="h-24 animate-pulse rounded-[1.5rem] bg-[#111B21]/8" />
-      <div className="h-14 animate-pulse rounded-full bg-[#111B21]/8" />
-      <div className="grid grid-cols-2 gap-3">
+    <div aria-hidden="true" className="mx-auto grid max-w-2xl gap-6 py-6">
+      <div className="h-9 w-44 animate-pulse rounded-full bg-[#111B21]/8" />
+      <div className="h-[5.5rem] animate-pulse rounded-[1.75rem] bg-[#111B21]/8" />
+      <div className="h-52 animate-pulse rounded-[1.75rem] bg-[#111B21]/8" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="aspect-square animate-pulse rounded-[1.5rem] bg-[#111B21]/8" />
         <div className="aspect-square animate-pulse rounded-[1.5rem] bg-[#111B21]/8" />
       </div>
