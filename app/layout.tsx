@@ -11,6 +11,7 @@ import { SiteHeader } from "@/components/layout/site-header"
 import { AppUpdate } from "@/components/pwa/app-update"
 import { BotNotice } from "@/components/pwa/bot-notice"
 import { LowBalance } from "@/components/pwa/low-balance"
+import { MediaNotice } from "@/components/pwa/media-notice"
 import { PendingPixWatcher } from "@/components/pwa/pending-pix"
 import { PublishQueue } from "@/components/pwa/publish-queue"
 import { ServiceWorker } from "@/components/pwa/service-worker"
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />
+          <MediaNotice />
           <BotNotice />
           <WhatsappConfirmBanner />
           <LowBalance />
