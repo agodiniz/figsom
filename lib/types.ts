@@ -6,6 +6,8 @@ export type Sticker = {
   thumbnailUrl: string
   videoUrl: string
   whatsappUrl: string
+  /** Cópia com selo do MP4 do WhatsApp, para quem está sem crédito (lib/mp4-seal.ts). Só nas feitas com a chave ligada. */
+  sealedUrl?: string
   duration: number
   createdAt: string
   category: string | null

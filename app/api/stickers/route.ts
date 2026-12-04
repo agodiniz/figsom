@@ -26,7 +26,7 @@ const PUBLISH_LIMITS = {
   anonymous: { perTenMinutes: 4, perDay: 15 },
 }
 
-const BODY_LIMIT = MAX_PUBLISH_VIDEO_BYTES * 2 + MAX_PUBLISH_THUMB_BYTES + 64_000
+const BODY_LIMIT = MAX_PUBLISH_VIDEO_BYTES * 3 + MAX_PUBLISH_THUMB_BYTES + 64_000
 
 export async function GET(request: Request) {
   await io()
@@ -154,6 +154,18 @@ export async function POST(request: Request) {
     )
   }
 
+  // Cópia com selo do MP4 do WhatsApp (lib/mp4-seal.ts). É opcional: se vier estragada, a figurinha sai sem ela.
+  const sealedField = form.get("selo")
+  let sealedBytes: Uint8Array | null = null
+  if (
+    sealedField instanceof File &&
+    sealedField.size <= MAX_PUBLISH_VIDEO_BYTES &&
+    (!sealedField.type || sealedField.type === "video/mp4" || sealedField.type === "application/octet-stream")
+  ) {
+    const bytes = new Uint8Array(await sealedField.arrayBuffer())
+    if (validateSticker(bytes, thumbBytes, { maxDuration: WHATSAPP_STICKER_SECONDS }).ok) sealedBytes = bytes
+  }
+
   const title = sanitizeTitle(form.get("title"))
   const category = form.get("category")
   if (!isCategory(category)) {
@@ -202,16 +214,20 @@ export async function POST(request: Request) {
 
   let videoUrl: string | null = null
   let whatsappUrl: string | null = null
+  let sealedUrl: string | null = null
   let thumbnailUrl: string | null = null
   try {
     videoUrl = await putFile(`stickers/${id}.mp4`, Buffer.from(videoBytes), "video/mp4")
     whatsappUrl = separateWhatsapp
       ? await putFile(`stickers/${id}-wa.mp4`, Buffer.from(whatsappBytes), "video/mp4")
       : videoUrl
+    sealedUrl = sealedBytes
+      ? await putFile(`stickers/${id}-wa-selo.mp4`, Buffer.from(sealedBytes), "video/mp4")
+      : null
     thumbnailUrl = await putFile(`stickers/${id}.jpg`, Buffer.from(thumbBytes), "image/jpeg")
     await sql`
-      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId", "sourceHash", "publisherIp", "originLink")
-      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)}, ${originLink})
+      INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, category, "isPrivate", "userId", "sourceHash", "publisherIp", "originLink")
+      VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${sealedUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)}, ${originLink})
     `
     forgetOldPublisherAddresses(sql)
     if (!isPrivate) {
@@ -230,11 +246,12 @@ export async function POST(request: Request) {
       thumbnailUrl,
       videoUrl,
       whatsappUrl,
+      sealedUrl,
       duration: validated.duration,
     })
   } catch (error) {
     console.error("publish failed", safeErrorMessage(error))
-    const urls = [videoUrl, whatsappUrl !== videoUrl ? whatsappUrl : null, thumbnailUrl].filter(
+    const urls = [videoUrl, whatsappUrl !== videoUrl ? whatsappUrl : null, sealedUrl, thumbnailUrl].filter(
       (url): url is string => Boolean(url),
     )
     await Promise.all(urls.map((url) => deleteFile(url).catch(() => undefined)))

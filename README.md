@@ -269,6 +269,31 @@ Só confirma se o celular da conta for o do link. Assim, um link aberto por outr
 para quem está conectado, não troca o número de ninguém. Como na confirmação pelo código, outra conta que tinha esse
 número confirmado perde a confirmação. Evento: `whatsapp_confirmado` com `via: link`.
 
+## Testes do item 7: 1 grátis por dia e selo no MP4
+
+Os dois ficam desligados e se ligam por variável. Ligue um de cada vez, depois de pelo menos 7 dias de linha de base
+com o resto do funil no ar, para o PostHog mostrar o efeito de cada um.
+
+**1 grátis por dia.** Troque `FREE_PER_DAY=1` no bot (Railway) **e** no site (Vercel), e reimplante os dois. Todo
+evento leva `cota_base` com o valor em uso (bot, servidor e navegador), então dá para filtrar os períodos no PostHog.
+Para voltar, `FREE_PER_DAY=3` nos dois.
+
+**Selo no MP4 do site.** `NEXT_PUBLIC_MP4_COM_SELO=1` na Vercel e novo deploy ([lib/mp4-seal.ts](lib/mp4-seal.ts),
+`sql/030_sealed_stickers.sql`). Com a chave ligada:
+
+- O editor grava, ao publicar, uma cópia do MP4 do WhatsApp com o selo do bot ([public/selo.png](public/selo.png), a
+  mesma imagem de `bot/assets/selo.png`), em `stickers/<id>-wa-selo.mp4`, na coluna `sealedUrl`. Gerar a cópia leva
+  alguns segundos a mais no celular. Se falhar, a figurinha sai só com o arquivo limpo.
+- "Baixar", "Enviar como vídeo" e "Criar figurinha no WhatsApp", na galeria, entregam a cópia com selo a quem está
+  sem crédito: sem conta, saldo zero ou saldo ainda não lido. O "Baixar figurinha" do editor (quando o bot está fora)
+  faz o mesmo.
+- O bot não muda: lê o `whatsappUrl` limpo e põe o selo ele mesmo, conforme o crédito.
+- Figurinha feita antes da chave não tem cópia com selo e continua limpa para todo mundo.
+- É um freio, não uma tranca: a prévia do feed continua sendo o vídeo limpo.
+
+Evento: `mp4_baixado` com `com_selo`. Os do navegador levam também `mp4_com_selo` (a chave). Desligar a chave volta
+tudo ao limpo na hora do deploy, inclusive as figurinhas que já têm cópia.
+
 ## Busca e categorias
 
 A home mostra 12 figurinhas e leva ao feed, que fica em `/feed`, com busca pelo nome e filtro por categoria guardados na URL (`/feed?q=risada&categoria=memes`), então

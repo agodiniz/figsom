@@ -13,6 +13,7 @@ type StickerRow = {
   thumbnailUrl: string
   videoUrl: string
   whatsappUrl: string | null
+  sealedUrl?: string | null
   duration: number | string
   createdAt: string | Date
   category?: string | null
@@ -139,7 +140,7 @@ export async function listStickers(
         ${stickerStatsColumns(sql, sql`page.id`, viewer)}
       FROM (
         SELECT * FROM (
-          SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
+          SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category,
             (CASE
               WHEN NOT ${ranked}::boolean THEN '2'
               WHEN lower(left(id, 8)) = ANY(${seen}::text[]) THEN '3'
@@ -200,7 +201,7 @@ export async function getPublicSticker(id: string, viewer: string | null = null)
   if (!sql) return null
   try {
     const rows = (await sql`
-      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
+      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category,
         ${stickerStatsColumns(sql, sql`stickers.id`, viewer)}
       FROM stickers
       WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
@@ -291,6 +292,7 @@ export function mapSticker(row: StickerRow): Sticker {
     thumbnailUrl: row.thumbnailUrl,
     videoUrl: row.videoUrl,
     whatsappUrl: row.whatsappUrl || row.videoUrl,
+    ...(row.sealedUrl ? { sealedUrl: row.sealedUrl } : {}),
     duration: Number(row.duration),
     createdAt: Number.isNaN(created.getTime()) ? new Date(0).toISOString() : created.toISOString(),
     category: row.category ?? null,

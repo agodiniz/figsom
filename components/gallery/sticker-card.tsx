@@ -270,6 +270,11 @@ export function SendDialog({
         remoteUrl={mediaPath(sticker.whatsappUrl)}
         downloadHref={mediaPath(sticker.whatsappUrl, true)}
         downloadName={`figurinha-com-audio-${sticker.id}-whatsapp.mp4`}
+        sealed={
+          sticker.sealedUrl
+            ? { remoteUrl: mediaPath(sticker.sealedUrl), downloadHref: mediaPath(sticker.sealedUrl, true) }
+            : null
+        }
         stickerId={sticker.id}
       />
       {sticker.duration > 5 ? (

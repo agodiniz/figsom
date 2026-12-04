@@ -133,8 +133,11 @@ const heartbeat = createHeartbeat(
 );
 const traceLog = createTraceLog(DATABASE_URL);
 /** Eventos do funil no PostHog (analytics.ts). Sem POSTHOG_KEY, desligado. */
-const analytics = createAnalytics(process.env.POSTHOG_KEY?.trim(), process.env.POSTHOG_HOST?.trim() || undefined, (message) =>
-  logError(message),
+const analytics = createAnalytics(
+  process.env.POSTHOG_KEY?.trim(),
+  process.env.POSTHOG_HOST?.trim() || undefined,
+  (message) => logError(message),
+  { cota_base: FREE_PER_DAY },
 );
 
 /** Como a figurinha foi paga, para o evento figurinha_enviada_bot. A que saiu sem som não é cobrada. */

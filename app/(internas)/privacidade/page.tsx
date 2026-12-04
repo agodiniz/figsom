@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
 import { MIN_AGE } from "@/lib/signup-rules"
+import { MP4_SEAL } from "@/lib/mp4-seal"
 
 export const metadata: Metadata = {
   title: "Política de Privacidade · Figurinhas com áudio",
@@ -90,6 +91,7 @@ export default function PrivacidadePage() {
         <p>
           Quem não tem crédito na conta recebe a figurinha com o selo &ldquo;Figurinhas com áudio&rdquo; no canto.
           Com crédito, ela vai sem selo.
+          {MP4_SEAL ? " O mesmo vale para o vídeo que você baixa ou envia pela galeria do site." : null}
         </p>
       </LegalSection>
 

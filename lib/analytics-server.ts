@@ -1,8 +1,10 @@
 import { after } from "next/server"
+import { FREE_PER_DAY } from "@/lib/free-quota"
 
 /**
  * Eventos do funil que só o servidor vê (Pix gerado, pago, expirado; e-mail confirmado), mandados direto à API de
- * captura do PostHog. O distinct_id é o id da conta, o mesmo que o navegador usa em posthog.identify.
+ * captura do PostHog. O distinct_id é o id da conta, o mesmo que o navegador usa em posthog.identify. Todo evento leva
+ * `cota_base` (FREE_PER_DAY), como os do bot, para comparar períodos com cotas grátis diferentes.
  */
 export type ServerEvent = "pix_gerado" | "pix_pago" | "pix_expirou" | "email_confirmado" | "convite_aberto" | "whatsapp_confirmado"
 
@@ -25,7 +27,7 @@ export async function captureServer(
         event,
         distinct_id: distinctId,
         timestamp: new Date().toISOString(),
-        properties: { ...properties, $lib: "figsom-servidor" },
+        properties: { cota_base: FREE_PER_DAY, ...properties, $lib: "figsom-servidor" },
       }),
       signal: AbortSignal.timeout(3000),
     })

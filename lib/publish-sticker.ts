@@ -4,6 +4,8 @@ export type StickerDraft = {
   userId: string | null
   video: Blob
   whatsapp: Blob | null
+  /** Cópia com selo do MP4 do WhatsApp (lib/mp4-seal.ts). Só existe com a chave ligada; fila antiga não tem. */
+  sealed?: Blob | null
   thumb: Blob
   title: string
   category: string
@@ -17,6 +19,9 @@ export function publishForm(draft: StickerDraft) {
   form.append("video", new File([draft.video], "figurinha.mp4", { type: "video/mp4" }))
   if (draft.whatsapp) {
     form.append("whatsapp", new File([draft.whatsapp], "figurinha-whatsapp.mp4", { type: "video/mp4" }))
+  }
+  if (draft.sealed) {
+    form.append("selo", new File([draft.sealed], "figurinha-whatsapp-selo.mp4", { type: "video/mp4" }))
   }
   form.append("thumbnail", new File([draft.thumb], "capa.jpg", { type: "image/jpeg" }))
   if (draft.title) form.append("title", draft.title)

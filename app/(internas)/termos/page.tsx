@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
 import { freeStickersLabel } from "@/lib/free-quota"
+import { MP4_SEAL } from "@/lib/mp4-seal"
 import { MIN_AGE } from "@/lib/signup-rules"
 
 export const metadata: Metadata = {
@@ -78,6 +79,9 @@ export default function TermosPage() {
           Brasília. Enquanto a conta cujo celular é esse WhatsApp tem saldo, cada figurinha com som usa 1 crédito e
           sai sem selo, e as grátis do dia ficam guardadas: voltam, com selo, quando o saldo acaba. Só é cobrada a
           figurinha que chega com som.
+          {MP4_SEAL
+            ? " No site, o vídeo que você baixa ou envia pela galeria também sai com o selo enquanto você não tem crédito."
+            : null}
         </p>
         <p>
           A conta com o WhatsApp confirmado ganha figurinhas grátis a mais por dia. Quem convida amigos pelo link da

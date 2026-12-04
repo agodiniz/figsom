@@ -10,6 +10,7 @@ import { DownloadIcon } from "@/components/icons/download"
 import { MessageCircleIcon } from "@/components/icons/message-circle"
 import { SendIcon } from "@/components/icons/send"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
+import { useSealedMp4 } from "@/hooks/use-sealed-mp4"
 import { track } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 import { isIOSDevice } from "@/lib/export-plan"
@@ -29,16 +30,22 @@ const VIDEO_HINT = "Baixamos o vídeo. No WhatsApp, toque no clipe e anexe o arq
 
 /** Opções de envio na folha da galeria: receber pelo bot, criar no WhatsApp, enviar como vídeo ou baixar. */
 export function WhatsappSendButton({
-  remoteUrl = null,
-  downloadHref,
+  remoteUrl: cleanRemoteUrl = null,
+  downloadHref: cleanDownloadHref,
+  sealed = null,
   stickerId = null,
   downloadName = WHATSAPP_SHARE_FILENAME,
 }: {
   remoteUrl?: string | null
   downloadHref: string
+  /** Cópia com selo (lib/mp4-seal.ts): vai no lugar do arquivo limpo para quem está sem crédito. */
+  sealed?: { remoteUrl: string; downloadHref: string } | null
   stickerId?: string | null
   downloadName?: string
 }) {
+  const withSeal = useSealedMp4() && sealed !== null
+  const remoteUrl = withSeal ? sealed.remoteUrl : cleanRemoteUrl
+  const downloadHref = withSeal ? sealed.downloadHref : cleanDownloadHref
   const prepared = useRef<File | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [guide, setGuide] = useState(false)
@@ -90,7 +97,7 @@ export function WhatsappSendButton({
   }
 
   function onCreate() {
-    track("mp4_baixado", { botao: "criar_figurinha" })
+    track("mp4_baixado", { botao: "criar_figurinha", com_selo: withSeal })
     const ready = readyFile()
     if (isIOSDevice() && ready) {
       const opened = shareWhatsappFile(ready, {
@@ -109,7 +116,7 @@ export function WhatsappSendButton({
   }
 
   function onSendVideo() {
-    track("mp4_baixado", { botao: "enviar_video" })
+    track("mp4_baixado", { botao: "enviar_video", com_selo: withSeal })
     const ready = readyFile()
     if (ready && shareWhatsappFile(ready, { onFail: fallbackVideo })) {
       setHint(null)
@@ -167,7 +174,7 @@ export function WhatsappSendButton({
       <a
         href={downloadHref}
         download={downloadName}
-        onClick={() => track("mp4_baixado", { botao: "baixar" })}
+        onClick={() => track("mp4_baixado", { botao: "baixar", com_selo: withSeal })}
         className={optionClass(false)}
       >
         <OptionContent icon={DownloadIcon} title="Baixar o arquivo" description="MP4 quadrado com som, até 5 segundos." />

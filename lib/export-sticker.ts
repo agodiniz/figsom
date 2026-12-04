@@ -2,6 +2,7 @@
 
 import type { FFmpeg } from "@ffmpeg/ffmpeg"
 import type { Crop } from "@/lib/crop"
+import { SEAL_IMAGE_PATH } from "@/lib/mp4-seal"
 import { whatsappFilter, whatsappVideoFlags } from "@/lib/whatsapp-encode"
 
 let ffmpegPromise: Promise<FFmpeg> | null = null
@@ -37,6 +38,13 @@ export async function transcodeToWhatsApp(input: Blob, name: string, crop?: Crop
 
 export async function clipEncoded(blob: Blob, seconds: number) {
   return enqueue(() => transcode(blob, "completo.mp4", undefined, seconds))
+}
+
+/**
+ * Cópia do MP4 do WhatsApp (já 512×512) com o selo do bot por cima, para quem está sem crédito (lib/mp4-seal.ts).
+ */
+export async function sealEncoded(blob: Blob) {
+  return enqueue(() => seal(blob))
 }
 
 export async function exportSourceFile(file: File, start: number, duration: number, crop: Crop) {
@@ -98,6 +106,51 @@ async function transcode(blob: Blob, name: string, crop?: Crop, seconds?: number
     return await encode(ffmpeg, input, seconds ?? 8, whatsappFilter(crop))
   } finally {
     await remove(ffmpeg, name)
+  }
+}
+
+async function seal(blob: Blob) {
+  const ffmpeg = await loadFfmpeg()
+  const input = "limpa.mp4"
+  const image = "selo.png"
+  const output = "com-selo.mp4"
+  const response = await fetch(SEAL_IMAGE_PATH)
+  if (!response.ok) throw new Error("Não consegui carregar o selo.")
+  await ffmpeg.writeFile(input, new Uint8Array(await blob.arrayBuffer()))
+  await ffmpeg.writeFile(image, new Uint8Array(await response.arrayBuffer()))
+  try {
+    for (const profile of ["baseline", "main"] as const) {
+      await remove(ffmpeg, output)
+      const code = await ffmpeg.exec(
+        [
+          "-i",
+          input,
+          "-i",
+          image,
+          "-filter_complex",
+          "[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[out]",
+          "-map",
+          "[out]",
+          "-map",
+          "0:a:0?",
+          ...whatsappVideoFlags(profile),
+          output,
+        ],
+        120_000,
+      )
+      if (code !== 0) continue
+      const data = await ffmpeg.readFile(output)
+      if (typeof data === "string") break
+      const copy = new Uint8Array(data.byteLength)
+      copy.set(data)
+      const result = new Blob([copy], { type: "video/mp4" })
+      if (result.size > 32) return result
+    }
+    throw new Error("Não consegui pôr o selo na figurinha.")
+  } finally {
+    await remove(ffmpeg, input)
+    await remove(ffmpeg, image)
+    await remove(ffmpeg, output)
   }
 }
 

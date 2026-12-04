@@ -31,16 +31,24 @@ export async function GET(request: Request) {
 
   try {
     const rows = await sql`
-      SELECT id, "videoUrl", "thumbnailUrl", "whatsappUrl", "isPrivate"
+      SELECT id, "videoUrl", "thumbnailUrl", "whatsappUrl", "sealedUrl", "isPrivate"
       FROM stickers
       WHERE "hiddenAt" IS NULL
         AND ("videoUrl" = ${target.toString()}
          OR "thumbnailUrl" = ${target.toString()}
-         OR "whatsappUrl" = ${target.toString()})
+         OR "whatsappUrl" = ${target.toString()}
+         OR "sealedUrl" = ${target.toString()})
       LIMIT 1
     `
     const row = rows[0] as
-      | { id: string; videoUrl: string; thumbnailUrl: string; whatsappUrl: string | null; isPrivate: boolean }
+      | {
+          id: string
+          videoUrl: string
+          thumbnailUrl: string
+          whatsappUrl: string | null
+          sealedUrl: string | null
+          isPrivate: boolean
+        }
       | undefined
     if (!row) return new NextResponse("Mídia não encontrada.", { status: 404 })
 
@@ -57,14 +65,15 @@ export async function GET(request: Request) {
     if (!bytes) return new NextResponse("Arquivo grande demais.", { status: 413 })
     const address = target.toString()
     const isWhatsapp = row.whatsappUrl === address
+    const isSealed = row.sealedUrl === address
     const isFull = row.videoUrl === address
-    const isVideo = isWhatsapp || isFull
+    const isVideo = isWhatsapp || isSealed || isFull
     if (isVideo && !isMp4(bytes)) return new NextResponse("Vídeo inválido.", { status: 415 })
     if (!isVideo && !isJpeg(bytes)) return new NextResponse("Imagem inválida.", { status: 415 })
 
     const filename = !isVideo
       ? `figurinha-com-audio-${row.id}.jpg`
-      : isWhatsapp && row.whatsappUrl !== row.videoUrl
+      : isSealed || (isWhatsapp && row.whatsappUrl !== row.videoUrl)
         ? `figurinha-com-audio-${row.id}-whatsapp.mp4`
         : `figurinha-com-audio-${row.id}.mp4`
     const headers: Record<string, string> = {

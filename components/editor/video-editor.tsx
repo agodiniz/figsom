@@ -15,11 +15,13 @@ import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES,
 import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
 import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
-import { clipEncoded, exportSourceFile, transcodeToWhatsApp } from "@/lib/export-sticker"
+import { clipEncoded, exportSourceFile, sealEncoded, transcodeToWhatsApp } from "@/lib/export-sticker"
+import { MP4_SEAL } from "@/lib/mp4-seal"
 import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { PUBLISHED_EVENT, publishForm, queueSticker, type StickerDraft } from "@/lib/publish-sticker"
 import { armReadySignal } from "@/lib/ready-signal"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
+import { useSealedMp4 } from "@/hooks/use-sealed-mp4"
 import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
 import { authClient } from "@/lib/auth-client"
 import type { Visibility } from "@/lib/visibility"
@@ -89,18 +91,23 @@ function Editor() {
   const categoryRef = useRef<HTMLFieldSetElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const doneRef = useRef<HTMLElement>(null)
-  const publishArgs = useRef<[string, Blob, Blob | null] | null>(null)
+  const publishArgs = useRef<[string, Blob, Blob | null, Blob | null] | null>(null)
   const [status, setStatus] = useState("")
   const [progress, setProgress] = useState(0)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
   const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null)
+  // Cópia com selo do MP4 do WhatsApp (lib/mp4-seal.ts); só existe com a chave ligada.
+  const [sealedUrl, setSealedUrl] = useState<string | null>(null)
+  const sealedRef = useRef<string | null>(null)
+  const withSeal = useSealedMp4()
   const [publish, setPublish] = useState<PublishState>({ status: "idle" })
 
   useEffect(() => {
     sourceRef.current = source
     resultRef.current = resultUrl
     whatsappRef.current = whatsappUrl
-  }, [resultUrl, source, whatsappUrl])
+    sealedRef.current = sealedUrl
+  }, [resultUrl, sealedUrl, source, whatsappUrl])
 
   useEffect(() => {
     const video = videoRef.current
@@ -127,6 +134,7 @@ function Editor() {
       if (whatsappRef.current && whatsappRef.current !== resultRef.current) {
         URL.revokeObjectURL(whatsappRef.current)
       }
+      if (sealedRef.current) URL.revokeObjectURL(sealedRef.current)
     }
   }, [])
 
@@ -265,10 +273,23 @@ function Editor() {
       if (whatsapp && whatsapp.size > MAX_PUBLISH_VIDEO_BYTES) {
         whatsapp = null
       }
+      let sealed: Blob | null = null
+      if (MP4_SEAL && whatsapp) {
+        setStatus("Preparando a versão com selo…")
+        setProgress(0.96)
+        try {
+          sealed = await sealEncoded(whatsapp)
+        } catch (sealError) {
+          // Sem a cópia com selo, a figurinha sai só com o arquivo limpo, como antes da chave.
+          console.error(sealError)
+        }
+        if (sealed && sealed.size > MAX_PUBLISH_VIDEO_BYTES) sealed = null
+      }
       const fullUrl = URL.createObjectURL(full)
       const waUrl = whatsapp && whatsapp !== full ? URL.createObjectURL(whatsapp) : whatsapp ? fullUrl : null
       setResultUrl(fullUrl)
       setWhatsappUrl(waUrl)
+      setSealedUrl(sealed ? URL.createObjectURL(sealed) : null)
       setPhase("done")
       ready.play()
       track("figurinha_criada", { origem: videoOrigin(originLink), duracao: Math.round(duration * 10) / 10 })
@@ -281,7 +302,7 @@ function Editor() {
         })
         return
       }
-      publishArgs.current = [crypto.randomUUID(), full, whatsapp === full ? null : whatsapp]
+      publishArgs.current = [crypto.randomUUID(), full, whatsapp === full ? null : whatsapp, sealed]
       void publishSticker(...publishArgs.current)
     } catch (exportError) {
       ready.cancel()
@@ -295,7 +316,7 @@ function Editor() {
     }
   }
 
-  async function publishSticker(draftId: string, video: Blob, whatsapp: Blob | null) {
+  async function publishSticker(draftId: string, video: Blob, whatsapp: Blob | null, sealed: Blob | null) {
     setPublish({ status: "publishing", progress: 0 })
     let thumb: Blob
     try {
@@ -321,6 +342,7 @@ function Editor() {
       userId: session?.user.id ?? null,
       video,
       whatsapp,
+      sealed,
       thumb,
       title: title.trim(),
       category: category ?? "",
@@ -380,6 +402,10 @@ function Editor() {
     })
     setWhatsappUrl((url) => {
       if (url && url !== resultRef.current) URL.revokeObjectURL(url)
+      return null
+    })
+    setSealedUrl((url) => {
+      if (url) URL.revokeObjectURL(url)
       return null
     })
     setPublish({ status: "idle" })
@@ -484,7 +510,10 @@ function Editor() {
         <div className="grid content-start gap-3">
           <h2 className="text-xl font-semibold">Figurinha pronta</h2>
           <PublishStatus state={publish} isPrivate={isPrivate} signedIn={signedIn} onRetry={retryPublish} />
-          <ReceiveAction publish={publish} downloadHref={whatsappUrl ?? resultUrl} />
+          <ReceiveAction
+            publish={publish}
+            downloadHref={withSeal && sealedUrl ? sealedUrl : (whatsappUrl ?? resultUrl)}
+          />
           <Button type="button" variant="outline" className="h-14 bg-white text-base" onClick={reset}>
             Fazer outra
             <AnimatedIcon icon={RotateCCWIcon} />

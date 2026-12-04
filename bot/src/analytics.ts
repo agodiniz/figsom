@@ -22,10 +22,15 @@ export function anonymousId(person: string): string {
 
 export type Analytics = { capture(event: BotEvent, who: { userId?: string; person: string }, properties?: Properties): void };
 
+/**
+ * `defaults` vai em todo evento: hoje, a cota grátis do dia (`cota_base`), para comparar períodos com FREE_PER_DAY
+ * diferente (item 7 do plano: testar 1 grátis por dia).
+ */
 export function createAnalytics(
   key: string | undefined,
   host = 'https://us.i.posthog.com',
   onError: (message: string) => void = () => undefined,
+  defaults: Properties = {},
 ): Analytics {
   const endpoint = `${host.replace(/\/+$/, '')}/i/v0/e/`;
   return {
@@ -38,6 +43,7 @@ export function createAnalytics(
         distinct_id: distinctId,
         timestamp: new Date().toISOString(),
         properties: {
+          ...defaults,
           ...properties,
           tem_conta: !!who.userId,
           $lib: 'figsom-bot',

@@ -15,7 +15,7 @@ export async function listMyStickers(userId: string): Promise<Sticker[]> {
   const sql = db()
   // Com envios, reações e comentários, para o modo Assistir mostrar o mesmo que o feed.
   const rows = await sql`
-    SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category, "isPrivate", "hiddenAt",
+    SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "isPrivate", "hiddenAt",
       ${stickerStatsColumns(sql, sql`stickers.id`, userId)}
     FROM stickers
     WHERE "userId" = ${userId}
