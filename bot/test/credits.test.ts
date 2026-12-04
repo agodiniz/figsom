@@ -49,6 +49,9 @@ function fakeWallet(
     async convertInvite() {
       return undefined;
     },
+    async createLink() {
+      return undefined;
+    },
     async useFree(userId, detail) {
       free.push({ userId, detail });
       freeToday[userId] = (freeToday[userId] ?? 0) + 1;
@@ -126,6 +129,9 @@ test('a database error never blocks a free sticker and never charges twice', asy
     convertInvite: async () => {
       throw new Error('down');
     },
+    createLink: async () => {
+      throw new Error('down');
+    },
   };
   const errors: string[] = [];
   const billing = new Billing(new DailyQuota(1), broken, (message) => errors.push(message));
@@ -193,4 +199,23 @@ test('limit messages offer the account extra to strangers and the invite to acco
   assert.match(noCreditsText('https://site', 3, true, 2), /Convide amigos.*https:\/\/site\/carteira$/);
   assert.doesNotMatch(noCreditsText('https://site', 3, false, 0), /grátis por dia/);
   assert.match(phoneConfirmedText('Maria Silva', 'ma***@x.com', 'https://site', 2), /^Pronto, Maria!.*\+2 grátis por dia/);
+});
+
+test('one-tap links: only Brazilian mobiles, hashed like the site, and the message uses them for strangers', async () => {
+  const { sitePhone, newLinkToken, hashLinkToken } = await import('../src/credits.ts');
+  const { sealOfferText: seal } = await import('../src/request.ts');
+  const { createHash } = await import('node:crypto');
+  assert.equal(sitePhone('551187654321'), '5511987654321');
+  assert.equal(sitePhone('5511987654321'), '5511987654321');
+  assert.equal(sitePhone('14155550100'), undefined);
+  const token = newLinkToken();
+  assert.match(token, /^[A-Za-z0-9_-]{22}$/);
+  assert.notEqual(token, newLinkToken());
+  assert.equal(hashLinkToken(token), createHash('sha256').update(`figsom-whatsapp:${token}`).digest('hex'));
+
+  const link = 'https://site/whatsapp/abc';
+  assert.match(noCreditsText('https://site', 3, false, 2, link), /confirma este WhatsApp, sem código.*https:\/\/site\/whatsapp\/abc/s);
+  assert.doesNotMatch(noCreditsText('https://site', 3, false, 2, link), /Carteira do site/);
+  assert.match(seal('https://site', false, link), /https:\/\/site\/whatsapp\/abc$/);
+  assert.match(seal('https://site', true, link), /creditos\?de=bot$/);
 });

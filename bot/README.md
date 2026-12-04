@@ -108,8 +108,10 @@ Quando o número é de uma conta, cada grátis usada entra em `credit_ledger` co
 Use o mesmo `FREE_PER_DAY` no bot e no site.
 
 - Só cobra o que chegou com som. Se o WhatsApp recusar o som ou o vídeo não tiver áudio, a figurinha sai de graça.
-- Confere a cota e o saldo antes de converter. Sem os dois, responde com o link para comprar (ou para criar a
-  conta com este número).
+- Confere a cota e o saldo antes de converter. Sem os dois, responde com o link para comprar. Quem ainda não tem
+  conta com este WhatsApp confirmado recebe o **link de um toque** (`Wallet.createLink`): cadastro com o número
+  preenchido e o WhatsApp confirmado sem código (veja o README do site). Número que não é celular do Brasil, ou
+  banco fora, recebe o link comum do cadastro.
 - Pacote: cobra figurinha por figurinha e para quando a cota e o saldo acabam, avisando quantas foram.
 - Se o banco falhar ao descontar, a figurinha já entregue sai de graça e o erro vai para o log.
 - A cota fica no banco, como os outros limites por pessoa, e vale para os dois números (veja Número reserva).

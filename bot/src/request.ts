@@ -180,18 +180,27 @@ export function signUpLink(site: string): string {
  * Sem cota grátis nem crédito. Quem ainda não tem conta é mandado ao cadastro com este número (e ouve que ganha grátis
  * a mais confirmando o WhatsApp); quem tem, ouve do convite.
  */
-export function noCreditsText(site: string, freePerDay: number, hasAccount: boolean, accountExtra = 0): string {
+export function noCreditsText(
+  site: string,
+  freePerDay: number,
+  hasAccount: boolean,
+  accountExtra = 0,
+  /** Link de um toque (/whatsapp/<token>): cadastro com o número preenchido, ou entrar, e o WhatsApp já confirmado. */
+  oneTap?: string,
+): string {
   const free =
     freePerDay > 0
       ? `Suas ${freePerDay === 1 ? 'figurinha grátis' : `${freePerDay} figurinhas grátis`} com som de hoje acabaram. Amanhã tem mais.`
       : 'As figurinhas com som usam créditos.';
   const how = hasAccount
     ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${creditsLink(site)}`
-    : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${signUpLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
+    : oneTap
+      ? `Para continuar agora, crie sua conta e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo. Este link já vem com o seu número e confirma este WhatsApp, sem código (vale 30 minutos): ${oneTap}\n\nJá tem conta? Use o mesmo link e toque em *Entrar*.`
+      : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${signUpLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
   const more = hasAccount
     ? `Convide amigos pela Carteira e ganhe mais grátis por dia: ${site}/carteira`
     : accountExtra > 0
-      ? `Ou crie a conta e confirme este WhatsApp para ganhar *+${accountExtra} grátis por dia*, sem pagar nada.`
+      ? `Ou só crie a conta${oneTap ? ' por esse link' : ' e confirme este WhatsApp'} para ganhar *+${accountExtra} grátis por dia*, sem pagar nada.`
       : '';
   return more ? `${free}\n\n${how}\n\n${more}` : `${free}\n\n${how}`;
 }
@@ -200,8 +209,8 @@ export function noCreditsText(site: string, freePerDay: number, hasAccount: bool
  * Oferta de tirar o selo, depois de cada figurinha que saiu com ele. Quem tem conta vai direto à compra; quem não
  * tem, ao cadastro que volta para a compra.
  */
-export function sealOfferText(site: string, hasAccount: boolean): string {
-  return `Quer sem o selo? Com qualquer pacote de créditos (30 por R$ 4,99), todas as suas figurinhas saem sem selo: ${hasAccount ? creditsLink(site) : signUpLink(site)}`;
+export function sealOfferText(site: string, hasAccount: boolean, oneTap?: string): string {
+  return `Quer sem o selo? Com qualquer pacote de créditos (30 por R$ 4,99), todas as suas figurinhas saem sem selo: ${hasAccount ? creditsLink(site) : (oneTap ?? signUpLink(site))}`;
 }
 
 /** Linha que vai depois de "Pronto!", dizendo quanto sobrou. */

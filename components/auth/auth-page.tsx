@@ -1,10 +1,13 @@
 import { Suspense } from "react"
+import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { AuthForm } from "@/components/auth/auth-form"
 import { Logo } from "@/components/brand/logo"
 import { getCurrentUser } from "@/lib/auth"
 import { ACCOUNT_EXTRA_PER_DAY } from "@/lib/free-quota"
 import { safeReturnPath } from "@/lib/return-path"
+import { formatPhone } from "@/lib/signup-rules"
+import { linkPhone, WHATSAPP_LINK_COOKIE } from "@/lib/whatsapp-link"
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
 
@@ -47,6 +50,37 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
         <AuthForm mode={mode} returnTo={returnTo} />
       </div>
     )
+  }
+  // Veio pelo link de um toque do bot: o celular vem preenchido e a conta nasce com o WhatsApp confirmado.
+  if (params.whatsapp === "1") {
+    const token = (await cookies()).get(WHATSAPP_LINK_COOKIE)?.value
+    const phone = token ? await linkPhone(token).catch(() => null) : null
+    if (phone) {
+      const shown = formatPhone(phone)
+      return (
+        <div className="grid gap-5">
+          <p role="status" className="rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm leading-relaxed text-[#103928]">
+            {mode === "cadastro" ? (
+              <>
+                Seu WhatsApp <strong className="font-semibold">{shown}</strong> já fica confirmado ao criar a conta, sem
+                código.
+              </>
+            ) : (
+              <>
+                Entre na sua conta: se o celular dela for <strong className="font-semibold">{shown}</strong>, este
+                WhatsApp fica confirmado na volta.
+              </>
+            )}
+          </p>
+          <AuthForm
+            mode={mode}
+            returnTo={returnTo}
+            initialPhone={mode === "cadastro" ? shown : undefined}
+            whatsappLink
+          />
+        </div>
+      )
+    }
   }
   if (mode === "cadastro" && params.convite === "1") {
     const extra = ACCOUNT_EXTRA_PER_DAY

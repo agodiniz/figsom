@@ -6,7 +6,7 @@
  * a grátis usada também entra em credit_ledger (reason 'free', delta 0), para o site mostrar no extrato e a
  * cota não voltar inteira se o bot reiniciar.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 
 /** Número do WhatsApp em dígitos, a partir do chat. Em chats @lid, o número vem em `alt` (key.remoteJidAlt). */
@@ -110,6 +110,20 @@ export function freeSource(rules: FreeRules, usedToday: number): FreeSource {
   return 'convite';
 }
 
+/** Celular brasileiro no formato do site (55DD9XXXXXXXX), ou undefined se não for um celular do Brasil. */
+export function sitePhone(phone: string): string | undefined {
+  return phoneCandidates(phone).find((candidate) => /^55[1-9][1-9]9\d{8}$/.test(candidate));
+}
+
+/** Token do link de um toque (/whatsapp/<token>): 16 bytes em base64url. O banco guarda só o hash, como o site. */
+export function newLinkToken(): string {
+  return randomBytes(16).toString('base64url');
+}
+
+export function hashLinkToken(token: string): string {
+  return createHash('sha256').update(`figsom-whatsapp:${token}`).digest('hex');
+}
+
 /** Hash do WhatsApp para o convite: o mesmo número, com ou sem o 9, dá o mesmo hash. */
 export function invitePhoneHash(phone: string): string {
   const canonical = phoneCandidates(phone).sort((a, b) => b.length - a.length)[0]!;
@@ -153,6 +167,11 @@ export type Wallet = {
    * agora. Devolve quem convidou, só na vez em que virou. O mesmo número não faz virar dois convites.
    */
   convertInvite(userId: string, phone: string): Promise<string | undefined>;
+  /**
+   * Link de um toque para este WhatsApp (sql/029_whatsapp_links.sql): abre o cadastro com o celular preenchido e
+   * confirma o número sem código. Vale 30 minutos e uma vez. undefined para número que não é celular do Brasil.
+   */
+  createLink(phone: string): Promise<string | undefined>;
 };
 
 export function createWallet(databaseUrl: string): Wallet {
@@ -226,6 +245,19 @@ export function createWallet(databaseUrl: string): Wallet {
       `) as { balance: number; spent: number }[];
       const row = rows[0];
       return row && row.spent > 0 ? row.balance : undefined;
+    },
+    async createLink(phone) {
+      const canonical = sitePhone(phone);
+      if (!canonical) return undefined;
+      const token = newLinkToken();
+      await sql.transaction([
+        sql`DELETE FROM whatsapp_links WHERE "expiresAt" < NOW() - INTERVAL '1 day'`,
+        sql`
+          INSERT INTO whatsapp_links ("tokenHash", phone, "expiresAt")
+          VALUES (${hashLinkToken(token)}, ${canonical}, NOW() + INTERVAL '30 minutes')
+        `,
+      ]);
+      return token;
     },
     async convertInvite(userId, phone) {
       const hash = invitePhoneHash(phone);

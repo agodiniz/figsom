@@ -253,6 +253,22 @@ número não faz valer dois convites. Abrir o link ou só criar a conta não con
 Eventos: `convite_aberto` (servidor), `convite_copiado` e `convite_enviado_whatsapp` (navegador), `convite_convertido`
 e `extra_gratis_usado` (bot, `motivo`: conta ou convite).
 
+## Link de um toque do bot
+
+Quem pede figurinha ao bot sem conta com o WhatsApp confirmado recebe, no lugar do link comum do cadastro, um link
+`/whatsapp/<token>` (`sql/029_whatsapp_links.sql`, [lib/whatsapp-link.ts](lib/whatsapp-link.ts)). O token tem 16
+bytes, vale 30 minutos e uma vez, e o banco guarda só o hash dele, com o celular do chat; o registro some em até 1
+dia.
+
+- **Sem conta conectada**: o link guarda o token no cookie `figsom_whatsapp` e abre o cadastro com o celular
+  preenchido. A conta já nasce com o WhatsApp confirmado (hook de criação em [lib/auth.ts](lib/auth.ts)), sem o
+  código `CONFIRMAR-`. Quem já tem conta toca em **Entrar** e volta ao link, já conectado.
+- **Com conta conectada**: confirma o WhatsApp e segue para `/creditos?de=bot`.
+
+Só confirma se o celular da conta for o do link. Assim, um link aberto por outra pessoa, ou empurrado de outro site
+para quem está conectado, não troca o número de ninguém. Como na confirmação pelo código, outra conta que tinha esse
+número confirmado perde a confirmação. Evento: `whatsapp_confirmado` com `via: link`.
+
 ## Busca e categorias
 
 A home mostra 12 figurinhas e leva ao feed, que fica em `/feed`, com busca pelo nome e filtro por categoria guardados na URL (`/feed?q=risada&categoria=memes`), então

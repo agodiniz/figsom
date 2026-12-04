@@ -10,6 +10,7 @@ import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
 import { captureServer } from "@/lib/analytics-server"
 import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
+import { confirmWithLink, WHATSAPP_LINK_COOKIE } from "@/lib/whatsapp-link"
 import { emailConfigured, sendResetPasswordEmail, sendVerificationEmail } from "@/lib/email"
 import { safeErrorMessage } from "@/lib/sanitize"
 import {
@@ -119,8 +120,15 @@ function createAuth(url: string) {
           // Veio pelo link de convite (cookie de /convite/<código>): liga a conta nova a quem convidou. O convite só
           // vira depois, no bot. Falha aqui nunca derruba o cadastro.
           after: async (user, ctx) => {
-            const code = readCookie(ctx?.headers ?? ctx?.request?.headers, INVITE_COOKIE)
+            const requestHeaders = ctx?.headers ?? ctx?.request?.headers
+            const code = readCookie(requestHeaders, INVITE_COOKIE)
             if (code) await recordInvite(user.id, code).catch(() => undefined)
+            // Veio pelo link de um toque do bot (/whatsapp/<token>): a conta já nasce com o WhatsApp confirmado, se o
+            // celular do cadastro for o do link.
+            const token = readCookie(requestHeaders, WHATSAPP_LINK_COOKIE)
+            if (token && (await confirmWithLink(user.id, token).catch(() => false))) {
+              await captureServer("whatsapp_confirmado", user.id, { via: "link", conta: "nova" })
+            }
           },
         },
         update: {

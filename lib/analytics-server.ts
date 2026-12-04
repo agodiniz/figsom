@@ -4,7 +4,7 @@ import { after } from "next/server"
  * Eventos do funil que só o servidor vê (Pix gerado, pago, expirado; e-mail confirmado), mandados direto à API de
  * captura do PostHog. O distinct_id é o id da conta, o mesmo que o navegador usa em posthog.identify.
  */
-export type ServerEvent = "pix_gerado" | "pix_pago" | "pix_expirou" | "email_confirmado" | "convite_aberto"
+export type ServerEvent = "pix_gerado" | "pix_pago" | "pix_expirou" | "email_confirmado" | "convite_aberto" | "whatsapp_confirmado"
 
 const region = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
 

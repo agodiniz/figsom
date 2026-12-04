@@ -48,15 +48,29 @@ const FIELD_BY_CODE: Record<string, SignUpField> = {
  * O cadastro pede nome completo, celular com DDD e idade, e mostra a força da senha com dicas.
  * Cada campo é conferido ao sair dele: erro embaixo, ✓ no rótulo quando está certo.
  */
-export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) {
+export function AuthForm({
+  mode,
+  returnTo,
+  initialPhone,
+  whatsappLink = false,
+}: {
+  mode: Mode
+  returnTo?: string
+  /** Celular já conhecido (link de um toque do bot), no formato da máscara. */
+  initialPhone?: string
+  /** Veio pelo link de um toque: o link para o outro formulário mantém o "whatsapp=1". */
+  whatsappLink?: boolean
+}) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Errors>({})
-  const [valid, setValid] = useState<Partial<Record<SignUpField, boolean>>>({})
+  const [valid, setValid] = useState<Partial<Record<SignUpField, boolean>>>(() =>
+    initialPhone ? { phone: signUpFieldOk("phone", initialPhone) } : {},
+  )
   const [showPassword, setShowPassword] = useState(false)
   const [password, setPassword] = useState("")
-  const [phone, setPhone] = useState("")
+  const [phone, setPhone] = useState(initialPhone ?? "")
   /** E-mail para onde foi o link de confirmação, depois do cadastro. */
   const [sentTo, setSentTo] = useState<string | null>(null)
   const strengthId = useId()
@@ -146,7 +160,13 @@ export function AuthForm({ mode, returnTo }: { mode: Mode; returnTo?: string }) 
     }
   }
 
-  const otherHref = `/${signingUp ? "entrar" : "cadastro"}${returnTo ? `?volta=${encodeURIComponent(destination)}` : ""}`
+  // O "whatsapp=1" segue para o outro formulário: quem já tem conta entra e o WhatsApp do link é confirmado na volta.
+  const otherHref = `/${signingUp ? "entrar" : "cadastro"}?${[
+    returnTo ? `volta=${encodeURIComponent(destination)}` : "",
+    whatsappLink ? "whatsapp=1" : "",
+  ]
+    .filter(Boolean)
+    .join("&")}`.replace(/\?$/, "")
   const field = (name: SignUpField) => ({ error: errors[name] ?? null, ok: signingUp && Boolean(valid[name]) })
 
   if (sentTo) {

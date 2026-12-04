@@ -171,6 +171,22 @@ async function afterDelivery(payer: Payer, phone: string | undefined, who: { per
   }
 }
 
+/**
+ * Link de um toque para quem ainda não tem conta com este WhatsApp confirmado: cadastro com o número preenchido, ou
+ * entrar, e o número confirmado sem código. Sem número (chat @lid sem o alternativo) ou com o banco fora: undefined, e
+ * a mensagem usa o link comum do cadastro.
+ */
+async function oneTapLink(phone: string | undefined): Promise<string | undefined> {
+  if (!phone) return undefined;
+  try {
+    const token = await wallet.createLink(phone);
+    return token ? `${SITE_URL}/whatsapp/${token}` : undefined;
+  } catch (error) {
+    logError('Não consegui criar o link de um toque:', errorText(error));
+    return undefined;
+  }
+}
+
 /** Tem conta com o WhatsApp confirmado: a oferta do selo leva direto à compra, sem cadastro. */
 function hasAccount(payer: Payer): boolean {
   return payer.kind === 'none' ? payer.hasAccount : !!payer.account;
@@ -313,7 +329,8 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
     const who = { person: personKey(jid, phone) };
     const available = await billing.available(personKey(jid, phone), phone);
     if (available.total === 0) {
-      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount, FREE_RULES.accountExtra));
+      const oneTap = available.hasAccount ? undefined : await oneTapLink(phone);
+      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount, FREE_RULES.accountExtra, oneTap));
       analytics.capture('limite_gratis_mostrado', who, { tinha_conta: available.hasAccount, pedido: 'pacote' });
       return;
     }
@@ -353,7 +370,8 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
     }
     const done = short ? packShortText(sent, pack.stickers.length, SITE_URL) : packDoneText(sent, pack.stickers.length);
     // Saiu alguma com selo: a oferta de tirar o selo vai uma vez, no fim do pacote.
-    await say(jid, sealed ? `${done}\n\n${sealOfferText(SITE_URL, hasAccount(sealed))}` : done);
+    const sealedOneTap = sealed && !hasAccount(sealed) ? await oneTapLink(phone) : undefined;
+    await say(jid, sealed ? `${done}\n\n${sealOfferText(SITE_URL, hasAccount(sealed), sealedOneTap)}` : done);
     if (sealed) analytics.capture('aviso_sem_selo_enviado', { ...who, userId: accountId(sealed) }, { pedido: 'pacote' });
     if (short) analytics.capture('limite_gratis_mostrado', who, { tinha_conta: available.hasAccount, pedido: 'pacote' });
     log(`pacote com ${sent}/${pack.stickers.length} figurinhas em ${((performance.now() - started) / 1000).toFixed(1)} s`);
@@ -374,7 +392,8 @@ async function deliver(
     const payer = await billing.payer(personKey(jid, phone), phone);
     const who = { person: personKey(jid, phone), userId: accountId(payer) };
     if (payer.kind === 'none') {
-      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount, FREE_RULES.accountExtra));
+      const oneTap = payer.hasAccount ? undefined : await oneTapLink(phone);
+      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount, FREE_RULES.accountExtra, oneTap));
       analytics.capture('limite_gratis_mostrado', who, { tinha_conta: payer.hasAccount, pedido: origin });
       return;
     }
@@ -392,7 +411,8 @@ async function deliver(
     const usage = withSound ? usageText(await billing.charge(personKey(jid, phone), payer, detail)) : undefined;
     const reply = notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT);
     // Com selo: a oferta de tirar o selo vai junto, na mesma mensagem.
-    await say(jid, watermarked ? `${reply}\n\n${sealOfferText(SITE_URL, hasAccount(payer))}` : reply);
+    const oneTap = watermarked && !hasAccount(payer) ? await oneTapLink(phone) : undefined;
+    await say(jid, watermarked ? `${reply}\n\n${sealOfferText(SITE_URL, hasAccount(payer), oneTap)}` : reply);
     analytics.capture('figurinha_enviada_bot', who, {
       com_selo: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound), origem: origin,
     });

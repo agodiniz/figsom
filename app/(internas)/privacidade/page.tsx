@@ -67,7 +67,10 @@ export default function PrivacidadePage() {
           Também procuramos uma conta com esse celular, para usar os créditos dela.
         </p>
         <p>
-          Se o número não é de nenhuma conta, não gravamos o número além desse resumo. Se é, cada figurinha recebida, grátis ou paga
+          Se o número não é de nenhuma conta, não gravamos o número além desse resumo, com uma exceção: quando o bot
+          manda o link de um toque para criar a conta, o número fica guardado junto com o link, para preencher o
+          cadastro e confirmar o WhatsApp sem código. O link vale 30 minutos e uma vez só, e o registro é apagado em
+          até 1 dia. Se é, cada figurinha recebida, grátis ou paga
           com crédito, entra no extrato da conta, com a figurinha do feed e de onde veio o pedido (o nome do pacote
           ou a rede do link). Não gravamos o conteúdo da conversa nem o link enviado. A conversa fica no WhatsApp,
           sob as regras dele, e você pode apagá-la quando quiser.
