@@ -4,11 +4,7 @@ import { redirect } from "next/navigation"
 import { CreditStatement } from "@/components/credits/credit-statement"
 import { CreditWallet } from "@/components/credits/credit-wallet"
 import { getCurrentUser } from "@/lib/auth"
-import { InviteCard } from "@/components/credits/invite-card"
 import { creditBalance, creditStatement, creditSummary, freeToday, type StatementSummary } from "@/lib/credits"
-import { ACCOUNT_EXTRA_PER_DAY, INVITE_EXTRA, INVITE_EXTRA_MAX_PER_DAY } from "@/lib/free-quota"
-import { inviteStats } from "@/lib/invites"
-import { phoneStatus } from "@/lib/phone-confirmation"
 
 // Página privada: lê a sessão e os lançamentos na hora do pedido.
 export const instant = false
@@ -22,7 +18,7 @@ export default function CarteiraPage() {
   return (
     <div className="mx-auto max-w-xl py-6">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Carteira</h1>
-      <p className="mt-2 text-[#111B21]/70">Seu saldo, o convite para ganhar mais grátis e o extrato: quando seus créditos entraram, em quais figurinhas foram usados e as grátis do dia.</p>
+      <p className="mt-2 text-[#111B21]/70">Seu saldo e o extrato: quando seus créditos entraram, em quais figurinhas foram usados e as grátis do dia.</p>
       <Suspense fallback={<div className="mt-6 h-96 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
         <Statement />
       </Suspense>
@@ -37,28 +33,16 @@ export default function CarteiraPage() {
 async function Statement() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fcarteira")
-  const [balance, page, summary, free, invites, phone] = await Promise.all([
+  const [balance, page, summary, free] = await Promise.all([
     creditBalance(user.id).catch(() => null),
     creditStatement(user.id).catch(() => null),
     creditSummary(user.id).catch(() => null),
     freeToday(user.id).catch(() => null),
-    inviteStats(user.id).catch(() => null),
-    phoneStatus(user.id).catch(() => null),
   ])
 
   return (
     <div className="mt-6 grid grid-cols-1 gap-5">
       <CreditWallet balance={balance} free={free} buy statement={false} />
-
-      {invites && INVITE_EXTRA > 0 ? (
-        <InviteCard
-          stats={invites}
-          accountExtra={ACCOUNT_EXTRA_PER_DAY}
-          perInvite={INVITE_EXTRA}
-          maxPerDay={INVITE_EXTRA_MAX_PER_DAY}
-          verified={phone?.verified ?? false}
-        />
-      ) : null}
 
       <h2 className="mt-2 text-xl font-bold tracking-tight">Extrato</h2>
 

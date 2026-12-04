@@ -128,7 +128,7 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
           {inviteOn ? (
             <DropdownMenu.Item asChild>
               <Link
-                href="/carteira#convite"
+                href="/convidar"
                 data-testid="account-invite"
                 className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
               >

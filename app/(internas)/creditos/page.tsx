@@ -101,7 +101,7 @@ function InviteOutOfFree({ perInvite }: { perInvite: number }) {
     <p className="rounded-2xl bg-[#E6FFDA] p-4 text-sm leading-relaxed text-[#103928]">
       Acabaram as grátis de hoje? Cada amigo que entrar pelo seu convite e fizer a primeira figurinha te dá{" "}
       <strong className="font-semibold">+{perInvite} grátis</strong> no mesmo dia.{" "}
-      <Link href="/carteira#convite" className="font-semibold underline underline-offset-4">
+      <Link href="/convidar" className="font-semibold underline underline-offset-4">
         Convidar amigos
       </Link>
     </p>

@@ -84,8 +84,8 @@ export default function TermosPage() {
             : null}
         </p>
         <p>
-          A conta com o WhatsApp confirmado ganha figurinhas grátis a mais por dia. Quem convida amigos pelo link da
-          Carteira, ou compartilhando figurinhas com a conta aberta, ganha mais grátis no dia em que cada convite vale,
+          A conta com o WhatsApp confirmado ganha figurinhas grátis a mais por dia. Quem convida amigos pelo link da página
+          Convidar amigos, ou compartilhando figurinhas com a conta aberta, ganha mais grátis no dia em que cada convite vale,
           com um teto por dia. O convite só vale quando a pessoa convidada confirma o WhatsApp dela e faz a primeira
           figurinha, recebendo pelo bot ou publicando no site. As grátis de convite não viram
           crédito, não tiram o selo e não acumulam para outro dia. Convites com números falsos ou repetidos podem ser
