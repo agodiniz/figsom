@@ -91,24 +91,31 @@ export function AppUpdate() {
           </div>
         ))
       )}
+      {/* Sempre "Atualizar": recarregar também traz a versão mais nova do service worker e das páginas guardadas. */}
       <div className="flex gap-2">
         <Button
           type="button"
           className="h-11 flex-1"
           onClick={() => {
             markSeen(notice.latest)
-            if (update) window.location.reload()
-            else setNotice(null)
+            window.location.reload()
           }}
         >
-          {update ? <AnimatedIcon icon={RotateCCWIcon} size={16} /> : null}
-          {update ? "Atualizar" : "Entendi"}
+          <AnimatedIcon icon={RotateCCWIcon} size={16} />
+          Atualizar
         </Button>
-        {update ? (
-          <Button type="button" variant="ghost" className="h-11" onClick={() => setNotice(null)}>
-            Depois
-          </Button>
-        ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-11"
+          onClick={() => {
+            // Nas novidades da versão que já está aberta, "Depois" conta como visto; versão nova volta a avisar.
+            if (!update) markSeen(notice.latest)
+            setNotice(null)
+          }}
+        >
+          Depois
+        </Button>
       </div>
     </section>
   )
