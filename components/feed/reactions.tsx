@@ -17,6 +17,20 @@ import type { Sticker } from "@/lib/types"
 
 /** Segurar o botão (ou parar o mouse em cima) por este tempo abre as reações. */
 const HOLD_MS = 420
+/** Altura que a barra ocupa acima do botão: a bolha (44), o vidro (16), a margem (12) e a reação do dedo crescendo com o nome (≈40). */
+const PICKER_ROOM = 112
+
+/**
+ * Caixa visível do ancestral mais próximo que corta o que passa dele (a lista da folha rola e corta), ou a tela.
+ */
+function clippingBox(element: HTMLElement) {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if (overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden") return node.getBoundingClientRect()
+  }
+  return { top: 0, bottom: window.innerHeight }
+}
+
 /** Mouse saiu de cima: espera um pouco antes de fechar, para dar tempo de chegar nas reações. */
 const LEAVE_MS = 350
 /** Dedo andou mais que isso antes de abrir: é rolagem, não toque longo. */
@@ -125,6 +139,8 @@ export function ReactionPicker({
   testId?: string
 }) {
   const [open, setOpen] = useState(false)
+  // Dentro de algo que rola (a folha de comentários), a barra abre para baixo quando não cabe em cima.
+  const [below, setBelow] = useState(false)
   const [hovered, setHovered] = useState<Reaction | null>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -150,6 +166,19 @@ export function ReactionPicker({
     setHovered(null)
     press.current = null
   }, [clearTimers])
+
+  const openPicker = useCallback(() => {
+    const button = buttonRef.current
+    if (button && inline) {
+      const rect = button.getBoundingClientRect()
+      const clip = clippingBox(button)
+      const above = rect.top - clip.top
+      setBelow(above < PICKER_ROOM && clip.bottom - rect.bottom > above)
+    } else {
+      setBelow(false)
+    }
+    setOpen(true)
+  }, [inline])
 
   useEffect(() => clearTimers, [clearTimers])
 
@@ -198,7 +227,7 @@ export function ReactionPicker({
       press.current.dragging = true
       skipClick.current = true
       navigator.vibrate?.(8)
-      setOpen(true)
+      openPicker()
     }, HOLD_MS)
   }
 
@@ -234,7 +263,7 @@ export function ReactionPicker({
     window.clearTimeout(leaveTimer.current)
     if (open) return
     window.clearTimeout(holdTimer.current)
-    holdTimer.current = window.setTimeout(() => setOpen(true), HOLD_MS)
+    holdTimer.current = window.setTimeout(openPicker, HOLD_MS)
   }
 
   function onPointerLeave(event: PointerEvent<HTMLDivElement>) {
@@ -247,7 +276,7 @@ export function ReactionPicker({
     if (event.key !== "ArrowUp" && !(rail && event.key === "ArrowLeft")) return
     event.preventDefault()
     event.stopPropagation()
-    setOpen(true)
+    openPicker()
     requestAnimationFrame(() => wrapperRef.current?.querySelector<HTMLButtonElement>("[data-reaction]")?.focus())
   }
 
@@ -338,15 +367,15 @@ export function ReactionPicker({
             role="toolbar"
             aria-label={`Reações para ${title}`}
             onKeyDown={onPickerKey}
-            initial={{ opacity: 0, scale: 0.85, y: 12 }}
+            initial={{ opacity: 0, scale: 0.85, y: below ? -12 : 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 8 }}
+            exit={{ opacity: 0, scale: 0.9, y: below ? -8 : 8 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
             // Como no LinkedIn: barra larga acima do botão, um círculo colorido por reação. O vidro (glisse) fica
             // por baixo, à parte, no modo "clear" (o do glisse para vidro sobre vídeo): ele recorta o que tem dentro, e a reação do dedo precisa crescer para fora.
-            className={`absolute bottom-full z-40 mb-3 flex items-center justify-between px-2 py-2 ${
+            className={`absolute z-40 flex items-center justify-between px-2 py-2 ${below ? "top-full mt-2" : "bottom-full mb-3"} ${
               inline
-                ? "left-0 w-[min(calc(100vw-5rem),20rem)] origin-bottom-left"
+                ? `left-0 w-[min(calc(100vw-5rem),20rem)] ${below ? "origin-top-left" : "origin-bottom-left"}`
                 : `w-[min(calc(100vw-1.5rem),24rem)] ${rail ? "right-0 origin-bottom-right" : "left-1/2 -translate-x-1/2 origin-bottom"}`
             }`}
           >
@@ -373,10 +402,10 @@ export function ReactionPicker({
                   onClick={() => choose(reaction.id)}
                   onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(reaction.id)}
                   onPointerLeave={(event) => event.pointerType === "mouse" && setHovered(null)}
-                  initial={{ opacity: 0, y: 14, scale: 0.4 }}
-                  animate={{ opacity: 1, y: active ? -6 : 0, scale }}
+                  initial={{ opacity: 0, y: below ? -14 : 14, scale: 0.4 }}
+                  animate={{ opacity: 1, y: active ? (below ? 6 : -6) : 0, scale }}
                   transition={{ delay: hovered ? 0 : index * 0.03, type: "spring", stiffness: 620, damping: 26 }}
-                  style={{ backgroundColor: reaction.color, zIndex: active ? 2 : 1, originX, originY: 1 }}
+                  style={{ backgroundColor: reaction.color, zIndex: active ? 2 : 1, originX, originY: below ? 0 : 1 }}
                   className={`group relative grid size-11 shrink-0 place-items-center rounded-full text-white shadow-md outline-none focus-visible:ring-4 focus-visible:ring-[#111B21]/40 ${
                     chosen ? "ring-[3px] ring-[#111B21] ring-offset-2" : ""
                   }`}
@@ -385,7 +414,7 @@ export function ReactionPicker({
                   <AnimatedIcon key={active ? "on" : "off"} icon={REACTION_ICONS[reaction.id]} size={24} autoplay={active} />
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute -top-8 scale-[0.6] rounded-full bg-[#111B21] px-3 py-1 text-[15px] font-semibold whitespace-nowrap text-white shadow-lg transition-opacity ${
+                    className={`pointer-events-none absolute ${below ? "-bottom-8" : "-top-8"} scale-[0.6] rounded-full bg-[#111B21] px-3 py-1 text-[15px] font-semibold whitespace-nowrap text-white shadow-lg transition-opacity ${
                       active ? "opacity-100" : "opacity-0 group-focus-visible:opacity-100"
                     }`}
                   >
