@@ -3,14 +3,11 @@
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
-import { peekExtraButton, StickerWall, tileHoverButton, WallHint } from "@/components/feed/sticker-wall"
+import { peekExtraButton, StickerWall, TileStats, tileHoverButton, WallHint } from "@/components/feed/sticker-wall"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { EyeIcon } from "@/components/icons/eye"
 import { EyeOffIcon } from "@/components/icons/eye-off"
 import { Spinner } from "@/components/icons/spinner"
-import { useStickerCommentCount } from "@/lib/comment-store"
-import { formatCount } from "@/lib/format"
-import { useStickerReaction } from "@/lib/reaction-store"
 import type { Sticker } from "@/lib/types"
 
 type Filter = "todas" | "publicas" | "privadas"
@@ -135,13 +132,8 @@ export function MyStickerGrid({ stickers }: { stickers: Sticker[] }) {
   )
 }
 
-/**
- * Sobre a capa: "Privada" ou "Fora do ar" no canto de cima e, embaixo à direita, reações e comentários (os desta
- * visita também, de quando a pessoa reage ou comenta no modo Assistir).
- */
+/** Sobre a capa: "Privada" ou "Fora do ar" no canto de cima e, embaixo à direita, reações e comentários. */
 function TileBadges({ sticker }: { sticker: Sticker }) {
-  const reactions = useStickerReaction(sticker).count
-  const comments = useStickerCommentCount(sticker)
   const status = sticker.isHidden ? "Fora do ar" : sticker.isPrivate ? "Privada" : null
   return (
     <>
@@ -154,40 +146,7 @@ function TileBadges({ sticker }: { sticker: Sticker }) {
           {status}
         </span>
       ) : null}
-      {reactions > 0 || comments > 0 ? (
-        <span className="absolute right-2 bottom-1.5 inline-flex items-center gap-2 text-[13px] font-semibold text-white tabular-nums [text-shadow:0_1px_3px_rgb(0_0_0/0.6)]">
-          {reactions > 0 ? (
-            <span className="inline-flex items-center gap-0.5">
-              <HeartBadge className="size-3.5" />
-              {formatCount(reactions)}
-              <span className="sr-only">{reactions === 1 ? "reação" : "reações"}</span>
-            </span>
-          ) : null}
-          {comments > 0 ? (
-            <span className="inline-flex items-center gap-0.5">
-              <BubbleBadge className="size-3.5" />
-              {formatCount(comments)}
-              <span className="sr-only">{comments === 1 ? "comentário" : "comentários"}</span>
-            </span>
-          ) : null}
-        </span>
-      ) : null}
+      <TileStats sticker={sticker} />
     </>
-  )
-}
-
-function HeartBadge({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
-      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-    </svg>
-  )
-}
-
-function BubbleBadge({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
-      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-    </svg>
   )
 }

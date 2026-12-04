@@ -1,13 +1,14 @@
 "use client"
 
-import { StickerCard } from "@/components/gallery/sticker-card"
+import { StickerWall, TileStats, WallHint } from "@/components/feed/sticker-wall"
 import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { authClient } from "@/lib/auth-client"
 import type { Sticker } from "@/lib/types"
 
 /**
- * Grid de cards da home: a primeira página vem do servidor; o botão "Carregar mais" busca a próxima em
- * /api/stickers. O /feed usa a grade densa com o modo Assistir (components/feed).
+ * Grade da home, no jeito do feed (StickerWall): capas com reações e comentários; tocar assiste (com reações e
+ * comentários), segurar abre a prévia. A primeira página vem do servidor; "Carregar mais" (e o fim do modo
+ * Assistir) busca a próxima em /api/stickers.
  */
 export function GalleryGrid({
   stickers: initial,
@@ -34,13 +35,16 @@ export function GalleryGrid({
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-        {stickers.map((sticker) => (
-          <li key={sticker.id}>
-            <StickerCard sticker={sticker} />
-          </li>
-        ))}
-      </ul>
+      <StickerWall
+        stickers={stickers}
+        testId="home-grid"
+        tileOverlay={(sticker) => <TileStats sticker={sticker} />}
+        hasMore={Boolean(cursor) && canLoadMore}
+        loadingMore={loading}
+        loadFailed={failed}
+        onNeedMore={() => void loadMore()}
+      />
+      <WallHint touch="Toque para assistir com som. Segure para ver as ações." mouse="Clique para assistir com som." />
       {cursor && canLoadMore ? (
         <div className="mt-6 flex flex-col items-center gap-2" aria-live="polite">
           <button
