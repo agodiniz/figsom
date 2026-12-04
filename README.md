@@ -166,6 +166,31 @@ O limite de tentativas do login, do cadastro e do reset fica no banco (`rateLimi
 para valer entre as instâncias da Vercel. As rotas do site usam o mesmo esquema em `rate_limits`
 ([lib/shared-rate-limit.ts](lib/shared-rate-limit.ts)).
 
+### Home de quem entrou
+
+A home logada ([components/home/signed-in-home.tsx](components/home/signed-in-home.tsx)) mostra o que aconteceu
+com as figurinhas da pessoa, não um botão de criar (criar fica na barra de baixo e, no desktop, no topo):
+
+- **Sua figurinha**: a que teve movimento de outras pessoas mais recente, ou a mais nova. Sem movimento, "Ninguém
+  ouviu ainda" e "Mandar no WhatsApp"; com movimento, quantas pessoas ouviram, quem reagiu ou comentou e "Mandar de
+  novo". O WhatsApp não conta quando a figurinha toca: "ouviu" junta quem assistiu até o fim no site, reagiu,
+  comentou ou pediu ao bot. Só aparece o nome de quem reagiu ou comentou ([lib/home-activity.ts](lib/home-activity.ts)).
+- **Tema do dia**: uma ideia por dia, igual para todos ([lib/daily-theme.ts](lib/daily-theme.ts)), que dá para pular.
+- **Amigos**: quem reagiu ou comentou nas suas na semana, sem ordem nem contagem de quem fez mais.
+- **Destaques**: duas figurinhas da galera com mais envios e reações na semana.
+- **Pacote do grupo**: o pacote mexido por último, com quantas pessoas abriram o link dele.
+- **Chame um amigo**: o convite, com o extra de grátis do dia.
+
+O selo do topo mostra os créditos ou, com o saldo zerado, a cota grátis do dia ("2 de 3"). A home não tem ofensiva,
+missão, ranking, placar nem pontos, e nada ali dá crédito ou figurinha sem selo.
+
+### Pacote do grupo
+
+O link `/pacotes/<id>` abre para qualquer pessoa: quem não é dono vê o pacote com o nome de quem fez e recebe tudo
+pelo bot, com as mesmas figurinhas que o bot manda (inclusive as privadas do dono, que escolheu compartilhar o
+pacote). O dono vê "Mandar no grupo", que compartilha o link com o código de convite dele, e quantas pessoas abriram.
+Cada pessoa conta uma vez por pacote, pela conta ou, sem conta, por um hash do IP (`sql/031_pack_views.sql`).
+
 ### WhatsApp confirmado
 
 O celular do cadastro não é conferido, então o bot só usa os créditos e as grátis de uma conta depois que o próprio

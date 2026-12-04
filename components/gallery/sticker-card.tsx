@@ -235,12 +235,15 @@ export function SendDialog({
   title,
   poster,
   className = actionClass,
+  description = "Como você quer mandar no WhatsApp?",
   children,
 }: {
   sticker: Sticker
   title: string
   poster: string
   className?: string
+  /** Texto embaixo do título da folha. */
+  description?: string
   children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -249,7 +252,7 @@ export function SendDialog({
       open={open}
       onOpenChange={setOpen}
       title={title}
-      description="Como você quer mandar no WhatsApp?"
+      description={description}
       media={
         // eslint-disable-next-line @next/next/no-img-element
         <img src={poster} alt="" className="size-14 shrink-0 rounded-2xl bg-[#111B21] object-cover" />

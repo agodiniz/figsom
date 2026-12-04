@@ -1,130 +1,184 @@
 import Link from "next/link"
-import { CreditWallet } from "@/components/credits/credit-wallet"
-import { RecentStickerTile } from "@/components/home/recent-sticker-tile"
-import { AnimatedIcon, type IconComponent } from "@/components/icons/animated-icon"
-import { AudioLinesIcon } from "@/components/icons/audio-lines"
-import { BookmarkIcon } from "@/components/icons/bookmark"
-import { ChevronRightIcon } from "@/components/icons/chevron-right"
-import { CompassIcon, StickerIcon } from "@/components/icons/custom"
-import { SendIcon } from "@/components/icons/send"
+import { io } from "next/cache"
+import { DailyThemeCard } from "@/components/home/daily-theme-card"
+import { HomeInviteCard } from "@/components/home/invite-card"
+import { SpotlightCard } from "@/components/home/spotlight-card"
+import { StickerCover } from "@/components/home/sticker-cover"
 import type { CurrentUser } from "@/lib/auth"
-import { creditBalance, freeToday } from "@/lib/credits"
+import { dailyTheme, themeDay } from "@/lib/daily-theme"
 import { INVITE_EXTRA } from "@/lib/free-quota"
-import { listMyStickers } from "@/lib/my-stickers"
-
-/** Quantas das últimas figurinhas da conta aparecem na home (duas linhas de duas no celular, uma de quatro no desktop). */
-const RECENT_STICKERS = 4
+import {
+  homeHighlights,
+  homePack,
+  recentFriends,
+  stickerSpotlight,
+  type Friends,
+  type Highlight,
+  type HomePack,
+} from "@/lib/home-activity"
 
 /**
- * A home de quem entrou: saudação, "Criar figurinha", a carteira (o mesmo cartão da página Carteira: saldo, grátis
- * do dia, compra e extrato), as últimas figurinhas da conta e atalhos. A ativação do WhatsApp fica por conta da faixa
- * do topo (components/account/whatsapp-confirm-banner.tsx), que não tem "fechar". O feed completo fica em /feed.
+ * A home de quem entrou. O próximo gesto é mandar, ouvir ou reagir: no topo, o que aconteceu com a figurinha da
+ * pessoa (quem ouviu, reagiu, comentou ou pediu); depois o tema do dia, quem passou pelas suas, destaques da galera,
+ * o pacote do grupo e o convite. Criar fica na barra de baixo (e no topo, no desktop); o saldo, no selo do topo.
+ * Sem ofensiva, ranking, placar ou pontos: nada aqui conta posição nem cobra volta diária.
+ * A ativação do WhatsApp fica na faixa do topo (components/account/whatsapp-confirm-banner.tsx).
  */
 export async function SignedInHome({ user }: { user: CurrentUser }) {
-  const [balance, free, stickers] = await Promise.all([
-    creditBalance(user.id).catch(() => null),
-    freeToday(user.id).catch(() => null),
-    listMyStickers(user.id).catch(() => null),
+  await io()
+  const [spotlight, friends, highlights, pack] = await Promise.all([
+    stickerSpotlight(user.id).catch(() => undefined),
+    recentFriends(user.id).catch(() => null),
+    homeHighlights(user.id).catch(() => []),
+    homePack(user.id).catch(() => null),
   ])
-  const hasCredits = balance !== null && balance > 0
-  const recent = (stickers ?? []).filter((sticker) => !sticker.isHidden).slice(0, RECENT_STICKERS)
   const firstName = user.name.trim().split(/\s+/)[0]
+  const day = themeDay()
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-6 py-6" data-testid="signed-in-home">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight">{firstName ? `Olá, ${firstName}` : "Olá"}</h1>
-        <p className="mt-1 text-[#111B21]/65">Cole um link ou envie um vídeo e a figurinha chega com som no seu WhatsApp.</p>
-      </header>
+    <div className="mx-auto grid max-w-2xl gap-5 py-6" data-testid="signed-in-home">
+      <h1 className="text-3xl font-bold tracking-tight">{firstName ? `Olá, ${firstName}` : "Olá"}</h1>
 
-      <Link
-        href="/criar"
-        data-testid="home-create"
-        className="group flex items-center gap-4 rounded-[1.75rem] bg-[#25D366] p-5 text-[#103928] shadow-[0_10px_30px_-12px_rgba(37,211,102,0.7)] outline-none transition-colors hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
-      >
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/35" aria-hidden="true">
-          <AnimatedIcon icon={AudioLinesIcon} size={24} trigger="a" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg leading-tight font-bold">Criar figurinha</span>
-          <span className="block text-sm text-[#103928]/75">TikTok, Reels ou vídeo do celular</span>
-        </span>
-        <AnimatedIcon icon={ChevronRightIcon} size={22} trigger="a" className="shrink-0 transition-transform group-hover:translate-x-0.5" />
-      </Link>
-
-      <CreditWallet balance={balance} free={free} buy />
-
-      <section aria-labelledby="suas-ultimas">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 id="suas-ultimas" className="text-xl font-bold tracking-tight">
-            Suas últimas
+      {spotlight ? (
+        <SpotlightCard spotlight={spotlight} />
+      ) : spotlight === null ? (
+        <section
+          aria-labelledby="sua-figurinha"
+          data-testid="home-spotlight-empty"
+          className="grid gap-1.5 rounded-[1.75rem] bg-white p-5 ring-1 ring-[#111B21]/8"
+        >
+          <h2 id="sua-figurinha" className="text-xs font-bold tracking-wider text-[#111B21]/60 uppercase">
+            Sua figurinha
           </h2>
-          {recent.length > 0 ? (
-            <Link
-              href="/figurinhas"
-              className="inline-flex h-10 items-center text-sm font-semibold text-[#008069] underline-offset-4 outline-none hover:underline focus-visible:underline"
-            >
-              Ver todas
-            </Link>
-          ) : null}
-        </div>
-        {stickers === null ? (
-          <p role="alert" className="rounded-2xl bg-[#FCF5EB] p-4 text-sm">
-            Não deu para carregar suas figurinhas agora. Atualize a página.
+          <p className="text-xl font-bold">Nenhuma figurinha ainda</p>
+          <p className="text-[15px] leading-snug text-[#111B21]/65">
+            Toque em Criar, cole um link ou envie um vídeo. Depois é só mandar para um amigo e ver quem ouviu.
           </p>
-        ) : recent.length === 0 ? (
-          <div
-            data-testid="home-recent-empty"
-            className="flex items-center gap-4 rounded-[1.75rem] border border-dashed border-[#111B21]/15 p-5"
-          >
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#E6FFDA] text-[#008069]" aria-hidden="true">
-              <AnimatedIcon icon={StickerIcon} size={24} autoplay />
-            </span>
-            <p className="text-sm leading-relaxed text-[#111B21]/70">
-              <strong className="block text-base text-[#111B21]">Nenhuma figurinha ainda</strong>
-              As que você criar conectado aparecem aqui.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {recent.map((sticker) => (
-              <RecentStickerTile key={sticker.id} sticker={sticker} sealed={!hasCredits} />
-            ))}
-          </div>
-        )}
-      </section>
+        </section>
+      ) : (
+        <p role="alert" className="rounded-2xl bg-[#FCF5EB] p-4 text-sm">
+          Não deu para carregar suas figurinhas agora. Atualize a página.
+        </p>
+      )}
 
-      <nav aria-label="Atalhos" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Shortcut href="/feed" icon={CompassIcon} title="Ver o feed" body="Figurinhas da galera para reagir e mandar" />
-        {!hasCredits && INVITE_EXTRA > 0 ? (
-          <Shortcut
-            href="/convidar"
-            icon={SendIcon}
-            title="Convidar amigos"
-            body={`Ganhe +${INVITE_EXTRA} grátis no dia em que cada um entrar`}
-          />
-        ) : (
-          <Shortcut href="/pacotes" icon={BookmarkIcon} title="Seus pacotes" body="Junte figurinhas e mande de uma vez" />
-        )}
-      </nav>
+      <DailyThemeCard day={day} theme={dailyTheme(day)} />
+
+      {friends ? <FriendsCard friends={friends} /> : null}
+
+      {highlights.length > 0 ? <Highlights highlights={highlights} /> : null}
+
+      <PackCard pack={pack} />
+
+      {INVITE_EXTRA > 0 ? <HomeInviteCard perInvite={INVITE_EXTRA} /> : null}
     </div>
   )
 }
 
-function Shortcut({ href, icon, title, body }: { href: string; icon: IconComponent; title: string; body: string }) {
+const cardLabel = "text-xs font-bold tracking-wider text-[#111B21]/60 uppercase"
+
+function FriendsCard({ friends }: { friends: Friends }) {
+  const { names, total } = friends
+  const shown = names.slice(0, 3)
+  const rest = total - shown.length
+  const who =
+    shown.length === 0
+      ? ""
+      : rest > 0
+        ? `${shown.join(", ")} e mais ${rest}`
+        : shown.length === 1
+          ? shown[0]
+          : `${shown.slice(0, -1).join(", ")} e ${shown.at(-1)}`
   return (
-    <Link
-      href={href}
-      className="flex items-center gap-3 rounded-[1.5rem] bg-white p-4 ring-1 ring-[#111B21]/8 outline-none transition-shadow hover:ring-[#111B21]/20 focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
+    <section
+      aria-labelledby="amigos"
+      data-testid="home-friends"
+      className="grid gap-3 rounded-[1.75rem] bg-white p-5 ring-1 ring-[#111B21]/8"
     >
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#E6FFDA] text-[#008069]" aria-hidden="true">
-        <AnimatedIcon icon={icon} size={22} trigger="a" />
+      <h2 id="amigos" className={cardLabel}>
+        Amigos
+      </h2>
+      {total === 0 ? (
+        <p className="text-[15px] leading-relaxed text-[#111B21]/65">
+          Quando alguém reagir ou comentar nas suas, o nome aparece aqui.
+        </p>
+      ) : (
+        <>
+          <ul className="flex flex-wrap gap-2" aria-hidden="true">
+            {names.map((name, index) => (
+              <li
+                key={`${name}-${index}`}
+                className="grid size-11 place-items-center rounded-full bg-[#E6F2DC] text-xs font-bold text-[#103928]"
+              >
+                {Array.from(name.replace(/[^\p{L}\p{N}]/gu, "")).slice(0, 2).join("").toUpperCase() || "?"}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[15px] leading-relaxed text-[#111B21]/65">
+            {who} {total === 1 ? "passou" : "passaram"} pelas suas nesta semana.
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
+function Highlights({ highlights }: { highlights: Highlight[] }) {
+  return (
+    <section aria-labelledby="destaques" data-testid="home-highlights" className="grid gap-3">
+      <h2 id="destaques" className={`${cardLabel} px-1`}>
+        Destaques
+      </h2>
+      <div className="grid grid-cols-2 gap-3">
+        {highlights.map((sticker) => (
+          <Link
+            key={sticker.id}
+            href={`/feed/${encodeURIComponent(sticker.id)}`}
+            className="grid gap-2 rounded-[1.5rem] bg-white p-2.5 ring-1 ring-[#111B21]/8 outline-none transition-shadow hover:ring-[#111B21]/20 focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
+          >
+            <StickerCover src={sticker.thumbnailUrl} play className="aspect-[4/3] w-full rounded-[1.1rem]" />
+            <span className="min-w-0 px-1 pb-1">
+              <span className="block truncate font-bold">{sticker.title?.trim() || "Figurinha"}</span>
+              <span className="block text-[13px] text-[#111B21]/60">Ouvir · Reagir · Mandar</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function PackCard({ pack }: { pack: HomePack | null }) {
+  const box =
+    "grid gap-2 rounded-[1.75rem] bg-white p-5 ring-1 ring-[#111B21]/8 outline-none transition-shadow hover:ring-[#111B21]/20 focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
+  if (!pack) {
+    return (
+      <Link href="/pacotes" className={box} data-testid="home-pack-empty">
+        <span className={cardLabel}>Pacote do grupo</span>
+        <span className="text-lg font-bold">Junte as figurinhas da turma</span>
+        <span className="text-[15px] leading-relaxed text-[#111B21]/65">
+          Monte um pacote e mande o link no grupo. Quem abrir vê que foi você que fez.
+        </span>
+      </Link>
+    )
+  }
+  return (
+    <Link href={`/pacotes/${pack.id}`} className={box} data-testid="home-pack">
+      <span className={cardLabel}>Pacote do grupo</span>
+      <span className="truncate text-lg font-bold">{pack.name}</span>
+      <span className="text-[15px] text-[#111B21]/65">
+        por você{pack.viewers > 0 ? " · figurinheiro do grupo" : ""}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{title}</span>
-        <span className="block text-sm text-[#111B21]/60">{body}</span>
+      <span className="mt-1 flex gap-2">
+        {pack.covers.map((cover, index) => (
+          <StickerCover key={`${cover}-${index}`} src={cover} className="size-16 rounded-2xl" />
+        ))}
       </span>
-      <AnimatedIcon icon={ChevronRightIcon} size={18} trigger="a" className="shrink-0 text-[#111B21]/40" />
+      <span className="text-[15px] text-[#111B21]/65">
+        {pack.count === 1 ? "1 figurinha" : `${pack.count} figurinhas`}
+        {pack.viewers > 0
+          ? ` · aberto por ${pack.viewers === 1 ? "1 pessoa" : `${pack.viewers} pessoas`}`
+          : " · mande o link no grupo"}
+      </span>
     </Link>
   )
 }

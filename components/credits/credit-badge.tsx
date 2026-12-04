@@ -21,6 +21,7 @@ export function CreditBadge() {
   const { data } = authClient.useSession()
   const pathname = usePathname()
   const [balance, setBalance] = useState<number | null>(null)
+  const [free, setFree] = useState<{ left: number; perDay: number } | null>(null)
   const userId = data?.user.id ?? null
 
   useEffect(() => {
@@ -30,9 +31,14 @@ export function CreditBadge() {
       try {
         const response = await fetch("/api/creditos", { cache: "no-store" })
         if (!response.ok) return
-        const body = (await response.json()) as { balance?: number; recharge?: Recharge | null }
+        const body = (await response.json()) as {
+          balance?: number
+          free?: { left: number; perDay: number } | null
+          recharge?: Recharge | null
+        }
         if (stopped || typeof body.balance !== "number") return
         setBalance(body.balance)
+        setFree(body.free ?? null)
         setCreditStatus({ userId: userId as string, balance: body.balance, recharge: body.recharge ?? null })
       } catch {
         // Sem rede: fica o último saldo.
@@ -51,6 +57,21 @@ export function CreditBadge() {
 
   if (!userId) return null
   const active = pathname === "/creditos"
+  // Sem crédito, o selo vira a cota grátis do dia ("2 de 3") e leva à carteira.
+  if (balance === 0 && free) {
+    return (
+      <Link
+        href="/carteira"
+        data-testid="free-badge"
+        aria-label={`${free.left} de ${free.perDay} figurinhas grátis hoje. Ver carteira`}
+        aria-current={pathname === "/carteira" ? "page" : undefined}
+        className="inline-flex h-10 shrink-0 items-center rounded-full border-2 border-[#103928] px-3.5 text-sm font-bold text-[#103928] tabular-nums outline-none transition-colors hover:bg-[#103928]/5 focus-visible:ring-3 focus-visible:ring-[#25D366]/50"
+      >
+        {free.left} de {free.perDay}
+        <span className="ml-1 hidden font-semibold text-[#103928]/70 sm:inline">grátis hoje</span>
+      </Link>
+    )
+  }
   const label = balance === null ? "Créditos" : balance === 1 ? "1 crédito" : `${balance} créditos`
 
   return (
