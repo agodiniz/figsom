@@ -13,6 +13,7 @@ import {
 } from "react"
 import { Logo } from "@/components/brand/logo"
 import { ReactionBadge, ReactionSummary, useReactToSticker } from "@/components/feed/reactions"
+import { CommentPreview } from "@/components/feed/comments"
 import { StickerActions } from "@/components/feed/sticker-actions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
@@ -464,7 +465,7 @@ function WatchSlide({
 
           <div className="relative z-10 flex h-full items-center justify-center sm:gap-5 sm:px-6">
             <div className="relative w-full sm:w-auto">
-              <div className="relative mx-auto aspect-square w-full max-w-[min(100vw,calc(100dvh-16rem))] overflow-hidden bg-[#111B21] sm:w-[min(72dvh,600px)] sm:max-w-none sm:rounded-[2rem] sm:shadow-2xl">
+              <div className="relative mx-auto aspect-square w-full max-w-[min(100vw,calc(100dvh-18rem))] overflow-hidden bg-[#111B21] sm:w-[min(72dvh,600px)] sm:max-w-none sm:rounded-[2rem] sm:shadow-2xl">
                 {posterBroken ? (
                   <CoverFallback className="absolute inset-0" logoClassName="size-24" />
                 ) : (
@@ -514,7 +515,7 @@ function WatchSlide({
                 </span>
               </div>
 
-              {/* Nome, categoria, duração e envios: embaixo do vídeo. */}
+              {/* Nome, categoria, duração, envios, reações e a prévia dos comentários: embaixo do vídeo. */}
               <div className="absolute inset-x-0 top-full px-4 pt-4 pr-24 sm:px-1 sm:pr-0">
                 <h2 className="line-clamp-2 text-lg leading-snug font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">{title}</h2>
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-white/80">
@@ -527,6 +528,7 @@ function WatchSlide({
                   ) : null}
                   <ReactionSummary sticker={sticker} />
                 </p>
+                <CommentPreview sticker={sticker} className="mt-2" />
                 {sticker.duration > WHATSAPP_STICKER_SECONDS + 0.05 ? (
                   <p className="mt-1 text-xs text-white/60">No WhatsApp vão os 5 segundos iniciais.</p>
                 ) : null}

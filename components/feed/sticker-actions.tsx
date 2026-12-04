@@ -45,7 +45,14 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
     <div className={rail ? "flex flex-col items-center gap-4" : "relative grid grid-cols-6 gap-0.5"} data-testid="sticker-actions">
       <ReactionButton sticker={sticker} layout={layout} className={item} bubbleClassName={bubble} />
 
-      <CommentsButton sticker={sticker} poster={poster} className={item} bubbleClassName={bubble} iconSize={rail ? 24 : 20} />
+      <CommentsButton
+        sticker={sticker}
+        poster={poster}
+        className={item}
+        bubbleClassName={bubble}
+        iconSize={rail ? 24 : 20}
+        listen={rail}
+      />
 
       {botHref ? (
         <a

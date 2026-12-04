@@ -19,7 +19,7 @@ import {
   type CommentPage,
   type StickerComment,
 } from "@/lib/comments"
-import { setStickerCommentCount, useStickerCommentCount } from "@/lib/comment-store"
+import { onOpenStickerComments, openStickerComments, setStickerCommentCount, useStickerCommentCount } from "@/lib/comment-store"
 import { formatCount } from "@/lib/format"
 import { predictReaction, type ReactionState } from "@/lib/reaction-store"
 import { reactionInfo, type Reaction } from "@/lib/reactions"
@@ -39,14 +39,23 @@ export function CommentsButton({
   className,
   bubbleClassName,
   iconSize,
+  listen = false,
 }: {
   sticker: Sticker
   poster: string
   className: string
   bubbleClassName: string
   iconSize: number
+  /** Abre também pelo pedido da prévia embaixo do vídeo (só o botão do modo Assistir: um por figurinha). */
+  listen?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!listen) return
+    return onOpenStickerComments((id) => {
+      if (id === sticker.id) setOpen(true)
+    })
+  }, [listen, sticker.id])
   const [opened, setOpened] = useState(false)
   if (open && !opened) setOpened(true)
   const count = useStickerCommentCount(sticker)
@@ -80,6 +89,35 @@ export function CommentsButton({
     >
       {opened ? <CommentsPanel sticker={sticker} /> : null}
     </ResponsiveSheet>
+  )
+}
+
+/**
+ * Embaixo do vídeo, como no Instagram: o comentário com mais reações e "Ver os N comentários". Sem comentário,
+ * um convite para comentar. Tocar abre a folha (pelo botão do trilho de ações).
+ */
+export function CommentPreview({ sticker, className = "" }: { sticker: Sticker; className?: string }) {
+  const count = useStickerCommentCount(sticker)
+  const preview = count > 0 ? sticker.commentPreview : null
+  const title = sticker.title || "Figurinha"
+  const label =
+    count === 0 ? "Adicionar um comentário..." : count === 1 ? "Ver 1 comentário" : `Ver os ${formatCount(count)} comentários`
+
+  return (
+    <button
+      type="button"
+      onClick={() => openStickerComments(sticker.id)}
+      aria-label={count === 0 ? `Comentar ${title}` : `${label} de ${title}`}
+      data-testid="comment-preview"
+      className={`grid w-full touch-manipulation justify-items-start gap-0.5 rounded-lg text-left text-[13px] leading-snug outline-none [text-shadow:0_1px_2px_rgb(0_0_0/0.6)] focus-visible:ring-2 focus-visible:ring-[#25D366] ${className}`}
+    >
+      {preview ? (
+        <span className="line-clamp-1 w-full break-all text-white/95">
+          <strong className="font-semibold text-white">{preview.author}</strong> {preview.body.replace(/\s+/g, " ")}
+        </span>
+      ) : null}
+      <span className="font-medium text-white/65">{label}</span>
+    </button>
   )
 }
 

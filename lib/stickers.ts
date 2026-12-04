@@ -3,6 +3,7 @@ import { io } from "next/cache"
 import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { isCategory, likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
+import { displayName } from "@/lib/comments"
 import { isReaction, parseReactionList, TASTE_REACTIONS, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
 
@@ -23,6 +24,7 @@ type StickerRow = {
   topReactions?: unknown
   myReaction?: string | null
   commentCount?: number | string | null
+  commentPreview?: unknown
 }
 
 /** Figurinhas por página do feed (divisível por 2, 3 e 4 colunas). */
@@ -141,7 +143,8 @@ export async function listStickers(
           GROUP BY r.reaction ORDER BY n DESC, r.reaction LIMIT ${TOP_REACTIONS}
         ) AS t) AS "topReactions",
         (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = page.id AND r."userId" = ${viewer}) AS "myReaction",
-        (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = page.id AND c."hiddenAt" IS NULL) AS "commentCount"
+        (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = page.id AND c."hiddenAt" IS NULL) AS "commentCount",
+        ${commentPreviewColumn(sql, sql`page.id`)}
       FROM (
         SELECT * FROM (
           SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
@@ -208,7 +211,8 @@ export async function getPublicSticker(id: string, viewer: string | null = null)
       SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
         (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = stickers.id) AS "sendCount",
         (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = stickers.id AND r."userId" = ${viewer}) AS "myReaction",
-        (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = stickers.id AND c."hiddenAt" IS NULL) AS "commentCount"
+        (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = stickers.id AND c."hiddenAt" IS NULL) AS "commentCount",
+        ${commentPreviewColumn(sql, sql`stickers.id`)}
       FROM stickers
       WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
         AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
@@ -237,6 +241,36 @@ export async function reactionSummary(sql: NonNullable<ReturnType<typeof getSql>
   }
 }
 
+/**
+ * O comentário da prévia embaixo do vídeo (só comentário, não resposta): o com mais reações; empatado, o mais novo.
+ * `stickerId`: a coluna do id da figurinha na consulta de fora.
+ */
+function commentPreviewColumn(sql: NonNullable<ReturnType<typeof getSql>>, stickerId: ReturnType<NonNullable<ReturnType<typeof getSql>>>) {
+  return sql`(
+    SELECT json_build_object('name', u.name, 'body', c.body)
+    FROM sticker_comments c JOIN "user" u ON u.id = c."userId"
+    WHERE c."stickerId" = ${stickerId} AND c."parentId" IS NULL AND c."hiddenAt" IS NULL
+    ORDER BY (SELECT count(*) FROM comment_reactions r WHERE r."commentId" = c.id) DESC, c."createdAt" DESC, c.id DESC
+    LIMIT 1
+  ) AS "commentPreview"`
+}
+
+function parseCommentPreview(value: unknown): Sticker["commentPreview"] {
+  const data = typeof value === "string" ? safeJson(value) : value
+  if (!data || typeof data !== "object") return null
+  const { name, body } = data as { name?: unknown; body?: unknown }
+  if (typeof body !== "string" || !body) return null
+  return { author: displayName(typeof name === "string" ? name : null), body }
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
 export function mapSticker(row: StickerRow): Sticker {
   const created =
     row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt)
@@ -256,5 +290,6 @@ export function mapSticker(row: StickerRow): Sticker {
     ...(row.topReactions !== undefined ? { topReactions: parseReactionList(row.topReactions) } : {}),
     ...(row.myReaction !== undefined ? { myReaction: isReaction(row.myReaction) ? row.myReaction : null } : {}),
     ...(row.commentCount != null ? { commentCount: Number(row.commentCount) || 0 } : {}),
+    ...(row.commentPreview !== undefined ? { commentPreview: parseCommentPreview(row.commentPreview) } : {}),
   }
 }

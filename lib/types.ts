@@ -22,6 +22,8 @@ export type Sticker = {
   myReaction?: Reaction | null
   /** Comentários no ar, com as respostas. Só no feed público. */
   commentCount?: number
+  /** O comentário que aparece embaixo do vídeo: o com mais reações ou, empatado, o mais novo. */
+  commentPreview?: { author: string; body: string } | null
 }
 
 export type GalleryFilters = {

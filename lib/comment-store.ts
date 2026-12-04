@@ -29,3 +29,18 @@ export function useStickerCommentCount(sticker: Sticker) {
   )
   return local ?? sticker.commentCount ?? 0
 }
+
+/** Pedidos de abrir a folha de comentários de fora do botão (a prévia embaixo do vídeo). */
+const openers = new Set<(stickerId: string) => void>()
+
+export function openStickerComments(stickerId: string) {
+  for (const opener of openers) opener(stickerId)
+}
+
+/** O botão que abre a folha escuta os pedidos da sua figurinha. Devolve a função de parar. */
+export function onOpenStickerComments(listener: (stickerId: string) => void) {
+  openers.add(listener)
+  return () => {
+    openers.delete(listener)
+  }
+}
