@@ -265,8 +265,12 @@ Assim uma pessoa sozinha, trocando de IP, não derruba o feed. Denúncia grave e
 para `MODERATION_EMAIL` (sem ele, para o próprio `SMTP_USER`), no máximo 40 por dia. Fora do ar, ela some do feed, da busca, dos pacotes, do `/api/media` e do bot; o dono ainda vê em
 **Minhas figurinhas**, com o aviso. O arquivo continua no R2 para revisão.
 
-Comentários têm **Denunciar** também, com as mesmas regras e motivos (`POST .../comentarios/<id>/denunciar`,
+Comentários têm **Denunciar** também, com os mesmos motivos (`POST .../comentarios/<id>/denunciar`,
 `reportComment` em [lib/reports.ts](lib/reports.ts)): fora do ar, o comentário e as respostas dele somem da folha.
+As regras são as da figurinha, mas só denúncia de **conta** tira comentário do ar: a de visitante sem conta fica
+registrada (e a grave manda o aviso, com o texto), mas três IPs não calam o comentário de ninguém. O autor que apaga
+um comentário denunciado não leva as denúncias junto: ele sai do ar com `deletedAt` e espera a revisão
+(`sql/027_comment_soft_delete.sql`). Sem denúncia, apagar apaga de vez.
 
 Revisar no Neon:
 
@@ -281,16 +285,17 @@ UPDATE stickers SET "hiddenAt" = NULL WHERE id = '<id>';
 DELETE FROM sticker_reports WHERE "stickerId" = '<id>';
 
 -- Comentários fora do ar, com os motivos
-SELECT c.id, c."stickerId", c.body, c."hiddenAt", array_agg(r.reason) AS motivos
+SELECT c.id, c."stickerId", c.body, c."hiddenAt", c."deletedAt", array_agg(r.reason) AS motivos
 FROM sticker_comments c JOIN comment_reports r ON r."commentId" = c.id
 WHERE c."hiddenAt" IS NOT NULL GROUP BY c.id ORDER BY c."hiddenAt" DESC;
 
--- Comentário: volta ao ar (e zera as denúncias) ou sai de vez
-UPDATE sticker_comments SET "hiddenAt" = NULL WHERE id = '<id>';
+-- Comentário: volta ao ar (e zera as denúncias) ou sai de vez. Apagado pelo autor ("deletedAt") não volta: só sai.
+UPDATE sticker_comments SET "hiddenAt" = NULL WHERE id = '<id>' AND "deletedAt" IS NULL;
 DELETE FROM comment_reports WHERE "commentId" = '<id>';
 DELETE FROM sticker_comments WHERE id = '<id>';
 
--- Procedente: apague também os arquivos no bucket do R2 (stickers/<id>.mp4, -wa.mp4 e .jpg)
+-- Procedente: apague também os arquivos no bucket do R2 (stickers/<id>.mp4, -wa.mp4 e .jpg). A capa ainda sai
+-- do cache da Vercel em /m por até uma hora (MEDIA_CDN_SECONDS em next.config.ts).
 DELETE FROM stickers WHERE id = '<id>';
 ```
 

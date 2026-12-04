@@ -48,8 +48,10 @@ export async function reportSticker(stickerId: string, reporter: string, reason:
 }
 
 /**
- * Denúncia de comentário, com as mesmas regras da figurinha: o comentário sai do ar ("hiddenAt") até alguém revisar.
- * Devolve null quando o comentário não existe, é de outra figurinha ou já saiu do ar.
+ * Denúncia de comentário: o comentário sai do ar ("hiddenAt") até alguém revisar, com as regras da figurinha, mas só
+ * denúncia de conta conta. Sem conta a denúncia fica registrada (e a grave avisa a moderação), mas não tira do ar:
+ * trocar de IP no celular é fácil, e três IPs calariam o comentário de qualquer pessoa.
+ * Devolve null quando o comentário não existe, é de outra figurinha ou já saiu do ar; senão, se saiu do ar e o texto.
  */
 export async function reportComment(
   stickerId: string,
@@ -60,10 +62,10 @@ export async function reportComment(
 ) {
   const sql = getSql()
   if (!sql) throw new PackError("O banco ainda não está configurado.", 503)
-  const target = await sql`
-    SELECT 1 FROM sticker_comments WHERE id = ${commentId} AND "stickerId" = ${stickerId} AND "hiddenAt" IS NULL
-  `
-  if (target.length === 0) return null
+  const target = (await sql`
+    SELECT body FROM sticker_comments WHERE id = ${commentId} AND "stickerId" = ${stickerId} AND "hiddenAt" IS NULL
+  `) as { body: string }[]
+  if (!target[0]) return null
   await sql`
     WITH account AS (
       SELECT EXISTS (
@@ -79,10 +81,12 @@ export async function reportComment(
     UPDATE sticker_comments SET "hiddenAt" = NOW()
     WHERE id = ${commentId} AND "hiddenAt" IS NULL AND (
       EXISTS (SELECT 1 FROM comment_reports WHERE "commentId" = ${commentId} AND reason = ANY(${SEVERE}) AND trusted)
-      OR (SELECT count(*) FROM comment_reports WHERE "commentId" = ${commentId} AND reason = ANY(${SEVERE})) >= ${HIDE_AFTER_SEVERE_REPORTS}
-      OR (SELECT count(*) FROM comment_reports WHERE "commentId" = ${commentId}) >= ${HIDE_AFTER_REPORTS}
+      OR (SELECT count(*) FROM comment_reports
+        WHERE "commentId" = ${commentId} AND reason = ANY(${SEVERE}) AND reporter LIKE 'user:%') >= ${HIDE_AFTER_SEVERE_REPORTS}
+      OR (SELECT count(*) FROM comment_reports
+        WHERE "commentId" = ${commentId} AND reporter LIKE 'user:%') >= ${HIDE_AFTER_REPORTS}
     )
     RETURNING id
   `
-  return { hidden: hidden.length > 0 }
+  return { hidden: hidden.length > 0, body: target[0].body }
 }

@@ -8,7 +8,7 @@ import { ArrowUpIcon } from "@/components/icons/arrow-up"
 import { MessageCircleIcon } from "@/components/icons/message-circle"
 import { Spinner } from "@/components/icons/spinner"
 import { XIcon } from "@/components/icons/x"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { ResponsiveSheet, sheetToast } from "@/components/ui/responsive-sheet"
 import {
   COMMENT_MAX_LENGTH,
@@ -527,7 +527,6 @@ function CommentItem({
   return (
     <article className="flex gap-3" aria-label={`${reply ? "Resposta" : "Comentário"} de ${comment.author.name}`}>
       <Avatar size={reply ? "sm" : "default"} className="mt-0.5">
-        {comment.author.image ? <AvatarImage src={comment.author.image} alt="" /> : null}
         <AvatarFallback className="bg-[#1DAA61]/15 text-xs font-bold text-[#0B6B3A]">
           {Array.from(comment.author.name)[0]?.toUpperCase()}
         </AvatarFallback>

@@ -19,7 +19,6 @@ type CommentRow = {
   createdAt: string | Date
   cursorAt: string
   name: string | null
-  image: string | null
   mine: boolean
   reactionCount: number | string | null
   topReactions: unknown
@@ -29,7 +28,7 @@ type CommentRow = {
 /** Colunas de um comentário: autor, reações e a reação de quem pede (`viewer`, null sem conta). */
 function commentColumns(sql: Sql, viewer: string | null) {
   return sql`
-    c.id, c."parentId", c.body, c."createdAt", c."createdAt"::text AS "cursorAt", u.name, u.image,
+    c.id, c."parentId", c.body, c."createdAt", c."createdAt"::text AS "cursorAt", u.name,
     (c."userId" = ${viewer}::text) IS TRUE AS mine,
     (SELECT count(*) FROM comment_reactions r WHERE r."commentId" = c.id) AS "reactionCount",
     (SELECT array_agg(t.reaction ORDER BY t.n DESC, t.reaction) FROM (
@@ -47,7 +46,7 @@ function mapComment(row: CommentRow): StickerComment {
     parentId: row.parentId ?? null,
     body: row.body,
     createdAt: Number.isNaN(created.getTime()) ? new Date(0).toISOString() : created.toISOString(),
-    author: { name: displayName(row.name), image: row.image || null },
+    author: { name: displayName(row.name) },
     mine: row.mine === true,
     reactionCount: Number(row.reactionCount) || 0,
     topReactions: parseReactionList(row.topReactions),
@@ -141,12 +140,34 @@ export async function createComment(
   return rows[0] ? mapComment(rows[0]) : null
 }
 
-/** Apaga o comentário da própria conta (e as respostas dele). False quando não é dela ou não existe. */
+/**
+ * Apaga o comentário da própria conta (e as respostas dele). Só comentário no ar: o que saiu por denúncia espera a
+ * revisão. Sem denúncia no comentário nem nas respostas, apaga de vez. Com denúncia, só tira do ar e marca
+ * "deletedAt": apagar levaria as denúncias junto (ON DELETE CASCADE) e sumiria com a prova antes da revisão
+ * (README, Moderação). False quando não é dela, não existe ou já saiu do ar.
+ */
 export async function deleteComment(sql: Sql, { stickerId, commentId, userId }: { stickerId: string; commentId: string; userId: string }) {
-  const rows = await sql`
-    DELETE FROM sticker_comments WHERE id = ${commentId} AND "stickerId" = ${stickerId} AND "userId" = ${userId} RETURNING id
+  const deleted = await sql`
+    DELETE FROM sticker_comments
+    WHERE id = ${commentId} AND "stickerId" = ${stickerId} AND "userId" = ${userId} AND "hiddenAt" IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM comment_reports r JOIN sticker_comments x ON x.id = r."commentId"
+        WHERE x.id = ${commentId} OR x."parentId" = ${commentId}
+      )
+    RETURNING id
   `
-  return rows.length > 0
+  if (deleted.length > 0) return true
+  // Tem denúncia (ou não é dela): guarda o comentário e as respostas no ar, fora da folha.
+  const kept = await sql`
+    WITH target AS (
+      SELECT id FROM sticker_comments
+      WHERE id = ${commentId} AND "stickerId" = ${stickerId} AND "userId" = ${userId} AND "hiddenAt" IS NULL
+    )
+    UPDATE sticker_comments c SET "hiddenAt" = NOW(), "deletedAt" = NOW()
+    WHERE c."hiddenAt" IS NULL AND (c.id IN (SELECT id FROM target) OR c."parentId" IN (SELECT id FROM target))
+    RETURNING c.id
+  `
+  return kept.length > 0
 }
 
 /** Total e reações mais usadas de um comentário. */

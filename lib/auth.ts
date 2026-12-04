@@ -100,19 +100,23 @@ function createAuth(url: string) {
     databaseHooks: {
       user: {
         create: {
-          // Grava já normalizado: nome sem espaços sobrando, celular "55DDDNÚMERO".
+          // Grava já normalizado: nome sem espaços sobrando, celular "55DDDNÚMERO". Sem foto: o site não tem tela de
+          // foto, e o Better Auth aceitaria qualquer texto (uma data: URL de vários MB, uma imagem sem moderação).
           before: async (user) => ({
             data: {
               ...user,
               name: normalizeFullName(user.name) ?? user.name,
               phone: normalizePhone(user.phone) ?? user.phone,
               age: normalizeAge(user.age) ?? user.age,
+              image: null,
             },
           }),
         },
         update: {
           before: async (user) => {
             const data = { ...user }
+            // Foto não muda pelo /update-user (ver o create acima).
+            if ("image" in user) data.image = null
             if ("name" in user) {
               const name = normalizeFullName(user.name)
               if (!name) throw invalid("name")

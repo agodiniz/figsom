@@ -39,8 +39,10 @@ const securityHeaders = [
 // cache da Vercel. Assim o r2.dev, que tem limite de requisições, só é consultado quando o arquivo não está no cache.
 // Ver mediaSrc em lib/media-url.ts. Com domínio próprio no bucket, isto pode sair.
 const mediaOrigin = process.env.R2_PUBLIC_URL?.trim().replace(/\/+$/, "")
-// Vídeo e capa só mudam com --forcar no coletor: uma semana no cache, como no navegador.
-const MEDIA_CDN_SECONDS = 7 * 24 * 60 * 60
+// Uma hora no cache da Vercel: o r2.dev recebe no máximo um pedido por capa, hora e região, e a capa de uma
+// figurinha apagada do R2 some do /m em até uma hora,
+// sem precisar limpar o cache à mão.
+const MEDIA_CDN_SECONDS = 60 * 60
 
 // PostHog: /ingest repassa para a região escolhida (us ou eu), ver instrumentation-client.ts.
 const posthogRegion = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"

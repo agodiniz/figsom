@@ -9,7 +9,10 @@ import { isReportReason } from "@/lib/report-reasons"
 import { isSevere, reportComment } from "@/lib/reports"
 import { limitRequest } from "@/lib/shared-rate-limit"
 
-/** POST { reason }: denuncia o comentário. Não pede conta; sem conta, a pessoa conta pelo IP. */
+/**
+ * POST { reason }: denuncia o comentário. Não pede conta, mas sem conta a denúncia não tira o comentário do ar
+ * (reportComment em lib/reports.ts).
+ */
 export async function POST(request: Request, { params }: RouteContext<"/api/stickers/[id]/comentarios/[commentId]/denunciar">) {
   const blocked =
     crossSite(request) ??
@@ -33,6 +36,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
         sendModerationAlert(result.hidden ? "Comentário saiu do ar" : "Denúncia grave de comentário", [
           `Figurinha: ${id}`,
           `Comentário: ${commentId}`,
+          `Texto: ${result.body}`,
           `Motivo: ${reason}`,
           `Quem denunciou: ${user ? "conta" : "visitante sem conta"}`,
           result.hidden ? "Ele já saiu da figurinha. Revise no Neon (README, Moderação)." : "Ele continua no ar até mais denúncias ou revisão.",

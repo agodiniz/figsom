@@ -19,8 +19,8 @@ export type StickerComment = {
   parentId: string | null
   body: string
   createdAt: string
-  /** Nome curto (displayName) e foto de quem comentou. */
-  author: { name: string; image: string | null }
+  /** Nome curto (displayName) de quem comentou. Sem foto: a conta não tem como definir uma de forma segura. */
+  author: { name: string }
   /** Comentário da conta de quem pede: ela pode apagar. */
   mine: boolean
   reactionCount: number

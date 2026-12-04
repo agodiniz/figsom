@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { io } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { getSql } from "@/lib/db"
+import { crossSite } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { limitRequest } from "@/lib/shared-rate-limit"
@@ -17,6 +18,8 @@ const noStore = { "Cache-Control": "no-store" }
  */
 export async function POST(request: Request) {
   await io()
+  const foreign = crossSite(request)
+  if (foreign) return foreign
   const user = await getCurrentUser(request.headers)
   if (!user) return new NextResponse(null, { status: 204, headers: noStore })
   const limited = await limitRequest(request, "sticker-views", 120, 60 * 60 * 1000, { userId: user.id })
