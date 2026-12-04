@@ -53,7 +53,7 @@ node publicar.mjs --dry-run --limite 5 --categoria outros
 
 `saida/` fica de fora do git. Pode apagar e rodar de novo.
 
-Rodar `coletar.mjs` outra vez não baixa de novo o que já tem WebP e áudio. `publicar.mjs` pula o que já tem `publicadoEm` no manifest, porque cada arquivo enviado gasta uma operação avançada do Vercel Blob (o Hobby dá 2 mil por mês e são 3 por figurinha). Também não insere de novo a mesma `sourceUrl` (`/figurinhas/<id>`).
+Rodar `coletar.mjs` outra vez não baixa de novo o que já tem WebP e áudio. `publicar.mjs` pula o que já tem `publicadoEm` no manifest, porque no Vercel Blob cada arquivo enviado gastava uma operação avançada (o Hobby dá 2 mil por mês e são 3 por figurinha). Também não insere de novo a mesma `sourceUrl` (`/figurinhas/<id>`).
 
 ## Formato
 
@@ -73,7 +73,16 @@ No repositório, antes da primeira publicação:
 npm run migrate
 ```
 
-Isso aplica `sql/005_sticker_source.sql` (`sourceHash` e `sourceUrl`, únicos). Sem `DATABASE_URL` e `BLOB_READ_WRITE_TOKEN` a publicação para e explica. O `--dry-run` não precisa deles. Os arquivos vão para `stickers/` no Vercel Blob.
+Isso aplica `sql/005_sticker_source.sql` (`sourceHash` e `sourceUrl`, únicos). Sem `DATABASE_URL` e as `R2_*` (ou `BLOB_READ_WRITE_TOKEN`) a publicação para e explica. O `--dry-run` não precisa deles. Os arquivos vão para `stickers/` no Cloudflare R2, ou no Vercel Blob quando as `R2_*` não estão definidas.
+
+### Migrar do Blob para o R2
+
+```bash
+node migrar-r2.mjs --dry-run
+node migrar-r2.mjs
+```
+
+Copia para o R2 os arquivos de cada figurinha cuja URL ainda é do Blob e troca as URLs no banco, com o mesmo caminho. As do coletor sobem da cópia em `saida/`; as outras são baixadas do Blob. Com a loja do Blob suspensa, essas ficam para depois: rode de novo quando ela voltar.
 
 ## Cloudflare
 

@@ -1,10 +1,10 @@
 /**
  * Lê saida/manifest.json e publica os MP4 já muxados.
- * Sobe stickers/<id>.mp4, a versão de 5 s e a capa JPEG no Vercel Blob,
+ * Sobe stickers/<id>.mp4, a versão de 5 s e a capa JPEG no Cloudflare R2 (ou no Vercel Blob, sem as R2_*),
  * e grava a linha em stickers com sourceHash e sourceUrl únicos.
  *
- * Pula os itens que já têm publicadoEm no manifest: cada put() gasta operações
- * avançadas do Blob, e reenviar o lote inteiro estourou a cota do plano Hobby.
+ * Pula os itens que já têm publicadoEm no manifest: no Blob cada envio gastava
+ * operações avançadas, e reenviar o lote inteiro estourou a cota do plano Hobby.
  * Com --forcar, reenvia também esses. Se o sourceUrl já existir no banco,
  * substitui os arquivos e atualiza o registro.
  *
@@ -13,7 +13,7 @@
  */
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { put } from "@vercel/blob"
+import { destino, enviar } from "./armazenamento.mjs"
 import pg from "pg"
 import { randomUUID } from "node:crypto"
 import {
@@ -54,10 +54,11 @@ console.log(
     : `Publicando/atualizando ${lote.length} figurinhas na categoria ${categoria}.`,
 )
 
-if (!dryRun && (!process.env.DATABASE_URL || !process.env.BLOB_READ_WRITE_TOKEN)) {
-  console.error("Defina DATABASE_URL e BLOB_READ_WRITE_TOKEN para publicar. O dry-run não precisa deles.")
+if (!dryRun && (!process.env.DATABASE_URL || !destino())) {
+  console.error("Defina DATABASE_URL e as R2_* (ou BLOB_READ_WRITE_TOKEN) para publicar. O dry-run não precisa deles.")
   process.exit(1)
 }
+if (!dryRun) console.log(`Arquivos vão para o ${destino()}.`)
 
 const db = await abrirDb(dryRun)
 
@@ -78,36 +79,11 @@ try {
       continue
     }
 
-    const token = process.env.BLOB_READ_WRITE_TOKEN
     const id = existente?.id || randomUUID()
 
-    const videoBlob = await put(`stickers/${id}.mp4`, video, {
-      access: "public",
-      token,
-      contentType: "video/mp4",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-    })
-
-    let whatsappUrl = videoBlob.url
-    if (whatsapp) {
-      const waBlob = await put(`stickers/${id}-wa.mp4`, whatsapp, {
-        access: "public",
-        token,
-        contentType: "video/mp4",
-        addRandomSuffix: false,
-        allowOverwrite: true,
-      })
-      whatsappUrl = waBlob.url
-    }
-
-    const thumbBlob = await put(`stickers/${id}.jpg`, thumb, {
-      access: "public",
-      token,
-      contentType: "image/jpeg",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-    })
+    const videoUrl = await enviar(`stickers/${id}.mp4`, video, "video/mp4")
+    const whatsappUrl = whatsapp ? await enviar(`stickers/${id}-wa.mp4`, whatsapp, "video/mp4") : videoUrl
+    const thumbnailUrl = await enviar(`stickers/${id}.jpg`, thumb, "image/jpeg")
 
     if (existente) {
       await db.query(
@@ -123,8 +99,8 @@ try {
         [
           id,
           item.title,
-          thumbBlob.url,
-          videoBlob.url,
+          thumbnailUrl,
+          videoUrl,
           whatsappUrl,
           item.duration,
           categoria,
@@ -139,8 +115,8 @@ try {
         [
           id,
           item.title,
-          thumbBlob.url,
-          videoBlob.url,
+          thumbnailUrl,
+          videoUrl,
           whatsappUrl,
           item.duration,
           categoria,
@@ -153,7 +129,7 @@ try {
 
     item.publicadoEm = new Date().toISOString()
     item.galleryId = id
-    item.videoUrl = videoBlob.url
+    item.videoUrl = videoUrl
     gravarManifest(dir, manifest)
     feitos += 1
   }

@@ -1,8 +1,8 @@
-import { del, put } from "@vercel/blob"
 import { NextResponse } from "next/server"
 import { io, revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
-import { blobAuth, blobConfigured, getSql } from "@/lib/db"
+import { getSql } from "@/lib/db"
+import { deleteFile, putFile, storageConfigured } from "@/lib/storage"
 import { blockBots } from "@/lib/bot-check"
 import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log"
 import { limitRequest } from "@/lib/shared-rate-limit"
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     )
   }
 
-  if (!blobConfigured() || !getSql()) {
+  if (!storageConfigured() || !getSql()) {
     return NextResponse.json(
       {
         error: "Publicação ainda não está configurada. Você pode baixar a figurinha mesmo assim.",
@@ -179,9 +179,8 @@ export async function POST(request: Request) {
   const originLink = origin ? normalizeLink(origin.url) || null : null
   // Criar não pede conta; quem está conectado vira dono e acha a figurinha em "Minhas figurinhas".
   const id = crypto.randomUUID()
-  const auth = blobAuth()
   const sql = getSql()
-  if (!blobConfigured() || !sql) {
+  if (!storageConfigured() || !sql) {
     return NextResponse.json(
       {
         error: "Publicação ainda não está configurada. Você pode baixar a figurinha mesmo assim.",
@@ -205,34 +204,11 @@ export async function POST(request: Request) {
   let whatsappUrl: string | null = null
   let thumbnailUrl: string | null = null
   try {
-    const videoBlob = await put(`stickers/${id}.mp4`, Buffer.from(videoBytes), {
-      access: "public",
-      contentType: "video/mp4",
-      ...auth,
-      addRandomSuffix: false,
-      allowOverwrite: true,
-    })
-    videoUrl = videoBlob.url
-    if (separateWhatsapp) {
-      const whatsappBlob = await put(`stickers/${id}-wa.mp4`, Buffer.from(whatsappBytes), {
-        access: "public",
-        contentType: "video/mp4",
-        ...auth,
-        addRandomSuffix: false,
-        allowOverwrite: true,
-      })
-      whatsappUrl = whatsappBlob.url
-    } else {
-      whatsappUrl = videoUrl
-    }
-    const thumbBlob = await put(`stickers/${id}.jpg`, Buffer.from(thumbBytes), {
-      access: "public",
-      contentType: "image/jpeg",
-      ...auth,
-      addRandomSuffix: false,
-      allowOverwrite: true,
-    })
-    thumbnailUrl = thumbBlob.url
+    videoUrl = await putFile(`stickers/${id}.mp4`, Buffer.from(videoBytes), "video/mp4")
+    whatsappUrl = separateWhatsapp
+      ? await putFile(`stickers/${id}-wa.mp4`, Buffer.from(whatsappBytes), "video/mp4")
+      : videoUrl
+    thumbnailUrl = await putFile(`stickers/${id}.jpg`, Buffer.from(thumbBytes), "image/jpeg")
     await sql`
       INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "isPrivate", "userId", "sourceHash", "publisherIp", "originLink")
       VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)}, ${originLink})
@@ -261,7 +237,7 @@ export async function POST(request: Request) {
     const urls = [videoUrl, whatsappUrl !== videoUrl ? whatsappUrl : null, thumbnailUrl].filter(
       (url): url is string => Boolean(url),
     )
-    await Promise.all(urls.map((url) => del(url, auth).catch(() => undefined)))
+    await Promise.all(urls.map((url) => deleteFile(url).catch(() => undefined)))
     return NextResponse.json(
       { error: "Não deu para publicar agora. Seu arquivo continua disponível para baixar." },
       { status: 502 },

@@ -26,7 +26,8 @@ const MIXED_PAGES = ["/", "/feed"]
 const PRIVATE_PAGES = ["/figurinhas", "/pacotes", "/carteira", "/creditos"]
 const PACK_PAGE = /^\/pacotes\/[0-9a-f-]{36}$/
 const DATA_PATHS = /^\/api\/(auth\/get-session|creditos|stickers|packs(\/[^/]+)?)$/
-const BLOB_HOST = /^[a-z0-9-]+\.public\.blob\.vercel-storage\.com$/i
+// Mesma regra de lib/media-url.ts: Vercel Blob (as antigas) ou a URL pública do bucket R2.
+const MEDIA_HOST = /^(?:[a-z0-9-]+\.public\.blob\.vercel-storage\.com|pub-[a-f0-9]{32}\.r2\.dev)$/i
 
 const SESSION_KEY = "/__sessao"
 const STATE_KEY = "/__estado"
@@ -219,7 +220,7 @@ async function forgetAccount(userId) {
 }
 
 function mediaTarget(url, local) {
-  if (!local) return url.protocol === "https:" && BLOB_HOST.test(url.hostname) ? url.href : null
+  if (!local) return url.protocol === "https:" && MEDIA_HOST.test(url.hostname) ? url.href : null
   if (url.pathname !== "/api/media" || url.searchParams.has("download")) return null
   return url.searchParams.get("url")
 }

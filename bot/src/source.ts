@@ -1,16 +1,16 @@
-/** Busca a figurinha publicada: linha no Neon e MP4 no Vercel Blob. */
+/** Busca a figurinha publicada: linha no Neon e MP4 no Cloudflare R2 (ou no Vercel Blob, as antigas). */
 import { neon } from '@neondatabase/serverless';
 
 export const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 
 export type StickerSource = { id: string; title: string | null; url: string };
 
-/** Mesma regra do proxy de mídia do site: só HTTPS de uma loja pública do Vercel Blob. */
-export function isPublicBlobUrl(value: string): boolean {
+/** Mesma regra do proxy de mídia do site: só HTTPS de uma loja pública do Vercel Blob ou de um bucket R2. */
+export function isPublicMediaUrl(value: string): boolean {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
-    return /^[a-z0-9-]+\.public\.blob\.vercel-storage\.com$/i.test(url.hostname);
+    return /^(?:[a-z0-9-]+\.public\.blob\.vercel-storage\.com|pub-[a-f0-9]{32}\.r2\.dev)$/i.test(url.hostname);
   } catch {
     return false;
   }
@@ -25,14 +25,14 @@ export function createStickerLookup(databaseUrl: string) {
     const row = rows[0];
     if (!row) return undefined;
     const url = row.whatsappUrl || row.videoUrl;
-    if (!isPublicBlobUrl(url)) return undefined;
+    if (!isPublicMediaUrl(url)) return undefined;
     return { id: row.id, title: row.title, url };
   };
 }
 
 /** Baixa o MP4 com tempo limite e teto de tamanho. */
 export async function downloadSource(url: string): Promise<Buffer> {
-  if (!isPublicBlobUrl(url)) throw new Error('URL fora do Vercel Blob.');
+  if (!isPublicMediaUrl(url)) throw new Error('URL fora do armazenamento de mídia.');
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000), redirect: 'error' });
   if (!response.ok || !response.body) throw new Error(`Download falhou: HTTP ${response.status}`);
   const declared = Number(response.headers.get('content-length') ?? '0');
@@ -65,7 +65,7 @@ export function createPackLookup(databaseUrl: string, maxStickers = 30) {
     if (rows.length === 0) return undefined;
     const stickers = rows
       .map((row) => ({ id: row.id, title: row.title, url: row.whatsappUrl || row.videoUrl }))
-      .filter((sticker) => isPublicBlobUrl(sticker.url));
+      .filter((sticker) => isPublicMediaUrl(sticker.url));
     if (stickers.length === 0) return undefined;
     return { id, name: rows[0]!.name, stickers };
   };

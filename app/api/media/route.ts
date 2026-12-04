@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation"
 import { getSql } from "@/lib/db"
 import { limitRequest } from "@/lib/shared-rate-limit"
 import { safeErrorMessage } from "@/lib/sanitize"
-import { isPublicBlobUrl } from "@/lib/media-url"
+import { isPublicMediaUrl } from "@/lib/media-url"
 import { isJpeg, isMp4 } from "@/lib/mp4"
 import { parseRange } from "@/lib/http-range"
 
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   const raw = new URL(request.url).searchParams.get("url")
   const download = new URL(request.url).searchParams.get("download") === "1"
   if (!raw) return new NextResponse("Pedido inválido.", { status: 400 })
-  const target = isPublicBlobUrl(raw)
+  const target = isPublicMediaUrl(raw)
   if (!target) return new NextResponse("Endereço não permitido.", { status: 403 })
 
   const sql = getSql()
