@@ -1,3 +1,22 @@
+const R2_DEV_HOST = /^pub-[a-f0-9]{32}\.r2\.dev$/i
+
+/**
+ * Endereço para mostrar a mídia no site. Arquivo do bucket R2 vai por /m/<caminho>, que a Vercel guarda em cache e
+ * repassa para o r2.dev (ver next.config.ts): o r2.dev tem limite de requisições. Outros endereços ficam como estão.
+ */
+export function mediaSrc(url: string) {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol === "https:" && R2_DEV_HOST.test(parsed.hostname)) return `/m${parsed.pathname}`
+  } catch {
+    // Endereço inválido: devolve como veio.
+  }
+  return url
+}
+
+/** Espera antes de trocar para o /api/media quando a mídia falha: não multiplica pedidos num limite (429). */
+export const MEDIA_RETRY_MS = 1000
+
 export function mediaPath(url: string, download = false) {
   const params = new URLSearchParams({ url })
   if (download) params.set("download", "1")
@@ -8,7 +27,7 @@ export function mediaPath(url: string, download = false) {
  * Onde a mídia das figurinhas pode estar: uma loja pública do Vercel Blob (as antigas, até migrar) ou a URL
  * pública de um bucket do Cloudflare R2. Mesma regra em public/sw.js, na CSP (next.config.ts) e no bot.
  */
-export const MEDIA_HOSTS = [/^[a-z0-9-]+\.public\.blob\.vercel-storage\.com$/i, /^pub-[a-f0-9]{32}\.r2\.dev$/i]
+export const MEDIA_HOSTS = [/^[a-z0-9-]+\.public\.blob\.vercel-storage\.com$/i, R2_DEV_HOST]
 
 export function isPublicMediaUrl(value: string) {
   try {

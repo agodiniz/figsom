@@ -28,6 +28,7 @@ const PACK_PAGE = /^\/pacotes\/[0-9a-f-]{36}$/
 const DATA_PATHS = /^\/api\/(auth\/get-session|creditos|stickers|packs(\/[^/]+)?)$/
 // Mesma regra de lib/media-url.ts: Vercel Blob (as antigas) ou a URL pública do bucket R2.
 const MEDIA_HOST = /^(?:[a-z0-9-]+\.public\.blob\.vercel-storage\.com|pub-[a-f0-9]{32}\.r2\.dev)$/i
+const R2_DEV_HOST = /^pub-[a-f0-9]{32}\.r2\.dev$/i
 
 const SESSION_KEY = "/__sessao"
 const STATE_KEY = "/__estado"
@@ -220,9 +221,25 @@ async function forgetAccount(userId) {
 }
 
 function mediaTarget(url, local) {
-  if (!local) return url.protocol === "https:" && MEDIA_HOST.test(url.hostname) ? url.href : null
+  if (!local) return url.protocol === "https:" && MEDIA_HOST.test(url.hostname) ? canonical(url.href) : null
+  if (url.pathname.startsWith("/m/")) return url.origin + url.pathname
   if (url.pathname !== "/api/media" || url.searchParams.has("download")) return null
-  return url.searchParams.get("url")
+  const target = url.searchParams.get("url")
+  return target ? canonical(target) : null
+}
+
+/**
+ * Chave de cada arquivo: os do R2 viram /m/<caminho> no próprio site (como mediaSrc em lib/media-url.ts), que a
+ * Vercel guarda em cache. Uma cópia só, venha o pedido do /m, do r2.dev ou do /api/media; e o download sai pelo /m.
+ */
+function canonical(address) {
+  try {
+    const url = new URL(address, self.location.origin)
+    if (url.protocol === "https:" && R2_DEV_HOST.test(url.hostname)) return self.location.origin + "/m" + url.pathname
+    return url.href
+  } catch {
+    return address
+  }
 }
 
 /**
@@ -235,7 +252,9 @@ async function media(event, target, local) {
   try {
     let pending = downloads.get(target)
     if (!pending) {
-      pending = download(local ? event.request.url : target).finally(() => downloads.delete(target))
+      // Arquivo do R2 sai do /m (cache da Vercel) mesmo quando o pedido veio do /api/media.
+      const address = target.startsWith(self.location.origin + "/m/") ? target : local ? event.request.url : target
+      pending = download(address).finally(() => downloads.delete(target))
       downloads.set(target, pending)
     }
     const started = epoch
@@ -287,7 +306,11 @@ async function trim(cacheName, max) {
 /** Capas e vídeos citados numa página, sem a versão do WhatsApp, que não toca no site. */
 function mediaIn(html) {
   const text = html.replaceAll("%3A", ":").replaceAll("%2F", "/")
-  const found = text.match(/https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[^"'\\\s<>&]+/gi) ?? []
+  const found = [
+    ...(text.match(/https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[^"'\\\s<>&]+/gi) ?? []),
+    ...(text.match(/https:\/\/pub-[a-f0-9]{32}\.r2\.dev\/[^"'\\\s<>&]+/gi) ?? []),
+    ...(text.match(/\/m\/stickers\/[^"'\\\s<>&]+/g) ?? []),
+  ].map(canonical)
   return [...new Set(found)].filter((address) => !address.endsWith("-wa.mp4"))
 }
 

@@ -8,7 +8,7 @@ import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
 import { XIcon } from "@/components/icons/x"
 import { setSessionSound } from "@/components/feed/feed-watch"
 import { formatClock } from "@/lib/format"
-import { mediaPath } from "@/lib/media-url"
+import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import type { Sticker } from "@/lib/types"
 
@@ -22,7 +22,7 @@ export function FeedPeek({ sticker, onClose, onWatch }: { sticker: Sticker; onCl
   const [muted, setMuted] = useState(true)
   const [viaProxy, setViaProxy] = useState(false)
   const title = sticker.title || "Figurinha"
-  const poster = sticker.thumbnailUrl
+  const poster = mediaSrc(sticker.thumbnailUrl)
 
   useEffect(() => {
     const video = videoRef.current
@@ -83,13 +83,13 @@ export function FeedPeek({ sticker, onClose, onWatch }: { sticker: Sticker; onCl
           <CoverFallback className="absolute inset-0" logoClassName="size-20" />
           <video
             ref={videoRef}
-            src={viaProxy ? mediaPath(sticker.videoUrl) : sticker.videoUrl}
+            src={viaProxy ? mediaPath(sticker.videoUrl) : mediaSrc(sticker.videoUrl)}
             poster={poster}
             playsInline
             muted
             loop
             className="absolute inset-0 size-full object-cover"
-            onError={() => !viaProxy && setViaProxy(true)}
+            onError={() => !viaProxy && window.setTimeout(() => setViaProxy(true), MEDIA_RETRY_MS)}
           />
           <button
             type="button"

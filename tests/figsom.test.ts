@@ -3,7 +3,7 @@ import test from "node:test"
 import { computeCrop } from "../lib/crop.ts"
 import { sniffCodecBytes, exportPlan } from "../lib/export-plan.ts"
 import { readMp4Info } from "../lib/mp4.ts"
-import { isPublicMediaUrl } from "../lib/media-url.ts"
+import { isPublicMediaUrl, mediaSrc } from "../lib/media-url.ts"
 import { clientKey, rateLimit, resetRateLimits } from "../lib/rate-limit.ts"
 import { validateSourceFile } from "../lib/source-file.ts"
 import { needsSeparateWhatsappFile, whatsappClipSeconds } from "../lib/sticker-versions.ts"
@@ -109,6 +109,14 @@ test("whatsapp share file is an mp4 named figurinha-com-audio.mp4 and the fallba
   assert.equal(SOUND_STICKER_STEPS.length, 5)
   assert.match(SOUND_STICKER_STEPS[3], /botão de som/)
   assert.match(SOUND_STICKER_NOTE, /aos poucos/)
+})
+
+test("R2 media goes through /m on the site, anything else stays as it is", () => {
+  assert.equal(mediaSrc("https://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.mp4"), "/m/stickers/a.mp4")
+  assert.equal(mediaSrc("http://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.mp4"), "http://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.mp4")
+  assert.equal(mediaSrc("https://store.public.blob.vercel-storage.com/stickers/a.mp4"), "https://store.public.blob.vercel-storage.com/stickers/a.mp4")
+  assert.equal(mediaSrc("https://pub-0123456789abcdef0123456789abcdef.r2.dev.evil.test/a.mp4"), "https://pub-0123456789abcdef0123456789abcdef.r2.dev.evil.test/a.mp4")
+  assert.equal(mediaSrc("nao é url"), "nao é url")
 })
 
 test("media proxy only accepts a public Vercel Blob or R2 host", () => {

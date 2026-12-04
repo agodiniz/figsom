@@ -11,7 +11,7 @@ import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { formatClock } from "@/lib/format"
-import { mediaPath } from "@/lib/media-url"
+import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { shareSticker } from "@/lib/share-sticker"
@@ -48,8 +48,8 @@ export function StickerCard({
   // O <video> fica invisível até ter o primeiro quadro: antes disso o Chrome pinta preto por cima da capa.
   const [videoReady, setVideoReady] = useState(false)
   // Direto do Blob (CDN, sem passar pelo servidor); se falhar, tenta pelo /api/media.
-  const source = viaProxy ? mediaPath(sticker.videoUrl) : sticker.videoUrl
-  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : sticker.thumbnailUrl
+  const source = viaProxy ? mediaPath(sticker.videoUrl) : mediaSrc(sticker.videoUrl)
+  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : mediaSrc(sticker.thumbnailUrl)
   const title = sticker.title || "Figurinha"
   const botDown = useBotDown()
   const botNumber = useBotNumber()
@@ -150,7 +150,9 @@ export function StickerCard({
             loading="lazy"
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover"
-            onError={() => (posterViaProxy ? setPosterBroken(true) : setPosterViaProxy(true))}
+            onError={() =>
+              posterViaProxy ? setPosterBroken(true) : window.setTimeout(() => setPosterViaProxy(true), MEDIA_RETRY_MS)
+            }
           />
         )}
         {showVideo ? (
@@ -166,7 +168,7 @@ export function StickerCard({
             onError={() => {
               setVideoReady(false)
               if (viaProxy) setBroken(true)
-              else setViaProxy(true)
+              else window.setTimeout(() => setViaProxy(true), MEDIA_RETRY_MS)
             }}
           />
         ) : null}

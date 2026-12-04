@@ -10,7 +10,7 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 import { useAccountViews } from "@/hooks/use-account-views"
 import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { formatCount } from "@/lib/format"
-import { mediaPath } from "@/lib/media-url"
+import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { markSeen } from "@/lib/seen-stickers"
 import type { Sticker } from "@/lib/types"
@@ -253,7 +253,7 @@ function FeedTile({
   const pressed = useRef<{ x: number; y: number } | null>(null)
   const longPressed = useRef(false)
   const title = sticker.title || "Figurinha"
-  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : sticker.thumbnailUrl
+  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : mediaSrc(sticker.thumbnailUrl)
   const playing = hover || inView
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -329,12 +329,14 @@ function FeedTile({
           decoding="async"
           draggable={false}
           className="absolute inset-0 size-full object-cover"
-          onError={() => (posterViaProxy ? setPosterBroken(true) : setPosterViaProxy(true))}
+          onError={() =>
+            posterViaProxy ? setPosterBroken(true) : window.setTimeout(() => setPosterViaProxy(true), MEDIA_RETRY_MS)
+          }
         />
       )}
       {playing ? (
         <video
-          src={videoViaProxy ? mediaPath(sticker.videoUrl) : sticker.videoUrl}
+          src={videoViaProxy ? mediaPath(sticker.videoUrl) : mediaSrc(sticker.videoUrl)}
           autoPlay
           muted
           loop
@@ -342,7 +344,7 @@ function FeedTile({
           preload="auto"
           className={`absolute inset-0 size-full object-cover transition-opacity duration-150 ${videoReady ? "opacity-100" : "opacity-0"}`}
           onLoadedData={() => setVideoReady(true)}
-          onError={() => !videoViaProxy && setVideoViaProxy(true)}
+          onError={() => !videoViaProxy && window.setTimeout(() => setVideoViaProxy(true), MEDIA_RETRY_MS)}
         />
       ) : null}
       <span className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" aria-hidden="true" />

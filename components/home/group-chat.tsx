@@ -13,7 +13,7 @@ import {
   Wifi,
 } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
-import { mediaPath } from "@/lib/media-url"
+import { mediaSrc } from "@/lib/media-url"
 import { listStickers } from "@/lib/stickers"
 import type { Sticker } from "@/lib/types"
 
@@ -141,8 +141,8 @@ function StickerMedia({ sticker, className }: { sticker?: Sticker; className: st
   }
   return (
     <video
-      src={mediaPath(sticker.videoUrl)}
-      poster={mediaPath(sticker.thumbnailUrl)}
+      src={mediaSrc(sticker.videoUrl)}
+      poster={mediaSrc(sticker.thumbnailUrl)}
       autoPlay
       muted
       loop

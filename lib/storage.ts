@@ -51,6 +51,18 @@ export async function putFile(path: string, body: Buffer, contentType: string): 
   return `${r2.publicUrl}/${path}`
 }
 
+/**
+ * Baixa pela URL pública. Arquivo do bucket vem pela API S3 do R2, que não tem o limite de requisições do
+ * r2.dev: é a reserva do /api/media quando o caminho direto falha. Outros endereços vão por fetch comum.
+ */
+export async function fetchFile(url: string): Promise<Response> {
+  const r2 = r2Config()
+  if (r2 && url.startsWith(`${r2.publicUrl}/`)) {
+    return r2.client.fetch(`${r2.endpoint}/${url.slice(r2.publicUrl.length + 1)}`)
+  }
+  return fetch(url, { redirect: "error" })
+}
+
 /** Apaga pela URL pública. URL de fora do bucket é ignorada. */
 export async function deleteFile(url: string) {
   const r2 = r2Config()

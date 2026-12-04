@@ -21,7 +21,7 @@ import { pooledVideo, unlockPooledVideos } from "@/components/feed/video-pool"
 import { XIcon } from "@/components/icons/x"
 import { categoryLabel } from "@/lib/categories"
 import { formatClock, formatCount } from "@/lib/format"
-import { mediaPath } from "@/lib/media-url"
+import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { DEFAULT_REACTION, type Reaction } from "@/lib/reactions"
 import { markSeen } from "@/lib/seen-stickers"
@@ -284,8 +284,8 @@ function WatchSlide({
   // Sem autoplay (economia de dados, reduzir movimento), cada figurinha espera o toque para começar.
   const [started, setStarted] = useState(false)
   const title = sticker.title || "Figurinha"
-  const source = viaProxy ? mediaPath(sticker.videoUrl) : sticker.videoUrl
-  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : sticker.thumbnailUrl
+  const source = viaProxy ? mediaPath(sticker.videoUrl) : mediaSrc(sticker.videoUrl)
+  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : mediaSrc(sticker.thumbnailUrl)
   const category = categoryLabel(sticker.category)
   const waiting = !autoplay && !started
   const { state: reaction, react } = useReactToSticker(sticker)
@@ -299,7 +299,7 @@ function WatchSlide({
     const onLoaded = () => setLoadedSrc(video.getAttribute("src"))
     const onError = () => {
       if (viaProxy) setBroken(true)
-      else setViaProxy(true)
+      else window.setTimeout(() => setViaProxy(true), MEDIA_RETRY_MS)
     }
     video.addEventListener("loadeddata", onLoaded)
     video.addEventListener("error", onError)
@@ -474,7 +474,11 @@ function WatchSlide({
                     alt=""
                     decoding="async"
                     className="absolute inset-0 size-full object-cover"
-                    onError={() => (posterViaProxy ? setPosterBroken(true) : setPosterViaProxy(true))}
+                    onError={() =>
+                      posterViaProxy
+                        ? setPosterBroken(true)
+                        : window.setTimeout(() => setPosterViaProxy(true), MEDIA_RETRY_MS)
+                    }
                   />
                 )}
                 <div

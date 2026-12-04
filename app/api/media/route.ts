@@ -7,6 +7,7 @@ import { safeErrorMessage } from "@/lib/sanitize"
 import { isPublicMediaUrl } from "@/lib/media-url"
 import { isJpeg, isMp4 } from "@/lib/mp4"
 import { parseRange } from "@/lib/http-range"
+import { fetchFile } from "@/lib/storage"
 
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024
 
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
       | undefined
     if (!row) return new NextResponse("Mídia não encontrada.", { status: 404 })
 
-    const upstream = await fetch(target, { redirect: "error" })
+    const upstream = await fetchFile(target.toString())
     if (!upstream.ok || !upstream.body) {
       return new NextResponse("Não consegui abrir a mídia.", { status: 502 })
     }

@@ -35,6 +35,13 @@ const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
 ]
 
+// Mídia das figurinhas: /m/<caminho> repassa para o bucket do R2 (R2_PUBLIC_URL, hoje um pub-….r2.dev) e fica no
+// cache da Vercel. Assim o r2.dev, que tem limite de requisições, só é consultado quando o arquivo não está no cache.
+// Ver mediaSrc em lib/media-url.ts. Com domínio próprio no bucket, isto pode sair.
+const mediaOrigin = process.env.R2_PUBLIC_URL?.trim().replace(/\/+$/, "")
+// Vídeo e capa só mudam com --forcar no coletor: uma semana no cache, como no navegador.
+const MEDIA_CDN_SECONDS = 7 * 24 * 60 * 60
+
 // PostHog: /ingest repassa para a região escolhida (us ou eu), ver instrumentation-client.ts.
 const posthogRegion = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
 
@@ -78,13 +85,23 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      ...(mediaOrigin ? [{ source: "/m/:path*", destination: `${mediaOrigin}/:path*` }] : []),
       { source: "/ingest/static/:path*", destination: `https://${posthogRegion}-assets.i.posthog.com/static/:path*` },
       { source: "/ingest/array/:path*", destination: `https://${posthogRegion}-assets.i.posthog.com/array/:path*` },
       { source: "/ingest/:path*", destination: `https://${posthogRegion}.i.posthog.com/:path*` },
     ]
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }]
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/m/:path*",
+        headers: [
+          { key: "x-vercel-enable-rewrite-caching", value: "1" },
+          { key: "Vercel-CDN-Cache-Control", value: `max-age=${MEDIA_CDN_SECONDS}` },
+        ],
+      },
+    ]
   },
 }
 
