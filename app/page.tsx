@@ -1,17 +1,39 @@
-import { CreditsSection } from "@/components/home/credits-section"
-import { FeedSection } from "@/components/home/feed-section"
-import { Hero } from "@/components/home/hero"
-import { HowItWorks } from "@/components/home/how-it-works"
+import { Suspense } from "react"
+import { Landing } from "@/components/home/landing"
 import { OldFeedLinks } from "@/components/home/old-feed-links"
+import { SignedInHome } from "@/components/home/signed-in-home"
+import { getCurrentUser } from "@/lib/auth"
 
+/**
+ * A home muda com a sessão: quem entrou vê a home logada (as grátis ou o saldo, "Criar figurinha" e as últimas
+ * figurinhas); quem não entrou vê a landing. A sessão é lida no pedido, então tudo fica atrás do Suspense.
+ */
 export default function Home() {
   return (
     <div>
       <OldFeedLinks />
-      <Hero />
-      <FeedSection />
-      <HowItWorks />
-      <CreditsSection />
+      <Suspense fallback={<HomeSkeleton />}>
+        <HomeForViewer />
+      </Suspense>
+    </div>
+  )
+}
+
+async function HomeForViewer() {
+  const user = await getCurrentUser()
+  return user ? <SignedInHome user={user} /> : <Landing />
+}
+
+function HomeSkeleton() {
+  return (
+    <div aria-hidden="true" className="mx-auto grid max-w-xl gap-5 py-6">
+      <div className="h-8 w-40 animate-pulse rounded-full bg-[#111B21]/8" />
+      <div className="h-24 animate-pulse rounded-[1.5rem] bg-[#111B21]/8" />
+      <div className="h-14 animate-pulse rounded-full bg-[#111B21]/8" />
+      <div className="grid grid-cols-2 gap-3">
+        <div className="aspect-square animate-pulse rounded-[1.5rem] bg-[#111B21]/8" />
+        <div className="aspect-square animate-pulse rounded-[1.5rem] bg-[#111B21]/8" />
+      </div>
     </div>
   )
 }

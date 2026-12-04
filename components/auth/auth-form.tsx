@@ -75,7 +75,7 @@ export function AuthForm({
   const [sentTo, setSentTo] = useState<string | null>(null)
   const strengthId = useId()
   const hintId = useId()
-  const destination = safeReturnPath(returnTo) ?? "/feed"
+  const destination = safeReturnPath(returnTo) ?? "/"
   const signingUp = mode === "cadastro"
   const started = useRef(false)
 
