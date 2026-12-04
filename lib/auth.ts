@@ -3,6 +3,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api"
 import { nextCookies } from "better-auth/next-js"
 import { captcha } from "better-auth/plugins"
 import { headers } from "next/headers"
+import { connection } from "next/server"
 import { unstable_rethrow } from "next/navigation"
 import { Pool } from "pg"
 import { botVerdict } from "@/lib/bot-check"
@@ -34,6 +35,15 @@ function invalid(field: keyof typeof SIGN_UP_MESSAGES) {
   return new APIError("BAD_REQUEST", { code: `INVALID_${field.toUpperCase()}`, message: SIGN_UP_MESSAGES[field] })
 }
 
+/**
+ * O pg já trata `sslmode=require` (e prefer, verify-ca) como verify-full, mas avisa a cada conexão que isso vai mudar
+ * na próxima versão. Pedimos verify-full de uma vez: o mesmo comportamento de hoje, sem o aviso, e sem afrouxar quando
+ * o pg mudar. A URL do Neon (getSql) não passa por aqui.
+ */
+function pgConnectionString(url: string) {
+  return url.replace(/([?&])sslmode=(prefer|require|verify-ca)(?=&|$)/, "$1sslmode=verify-full")
+}
+
 function appUrl() {
   const configured = process.env.BETTER_AUTH_URL?.trim()
   if (configured) return configured
@@ -60,7 +70,7 @@ function trustedOrigins(): string[] {
 
 function createAuth(url: string) {
   return betterAuth({
-    database: new Pool({ connectionString: url, max: 3 }),
+    database: new Pool({ connectionString: pgConnectionString(url), max: 3 }),
     baseURL: appUrl(),
     trustedOrigins: trustedOrigins(),
     emailAndPassword: {
@@ -212,6 +222,9 @@ export async function getCurrentUser(requestHeaders?: Headers): Promise<CurrentU
   const auth = getAuth()
   if (!auth) return null
   try {
+    // Nas páginas, a sessão é do pedido: o Better Auth confere a validade com new Date(), que o Next só aceita depois
+    // de connection() (senão acusa "blocking route" ao prerenderizar). Nas rotas, os headers já vêm do pedido.
+    if (!requestHeaders) await connection()
     const session = await auth.api.getSession({ headers: requestHeaders ?? (await headers()) })
     if (!session) return null
     return { id: session.user.id, name: session.user.name, email: session.user.email }
