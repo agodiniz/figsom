@@ -240,14 +240,14 @@ type SqlFragment = ReturnType<Sql>
  */
 export function stickerStatsColumns(sql: Sql, stickerId: SqlFragment, viewer: string | null) {
   return sql`
-    (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = ${stickerId}) AS "sendCount",
-    (SELECT count(*) FROM sticker_reactions r WHERE r."stickerId" = ${stickerId}) AS "reactionCount",
-    (SELECT array_agg(t.reaction ORDER BY t.n DESC, t.reaction) FROM (
-      SELECT r.reaction, count(*) AS n FROM sticker_reactions r WHERE r."stickerId" = ${stickerId}
-      GROUP BY r.reaction ORDER BY n DESC, r.reaction LIMIT ${TOP_REACTIONS}
-    ) AS t) AS "topReactions",
-    (SELECT r.reaction FROM sticker_reactions r WHERE r."stickerId" = ${stickerId} AND r."userId" = ${viewer}::text) AS "myReaction",
-    (SELECT count(*) FROM sticker_comments c WHERE c."stickerId" = ${stickerId} AND c."hiddenAt" IS NULL) AS "commentCount",
+    (SELECT count(*) FROM sticker_sends stat_send WHERE stat_send."stickerId" = ${stickerId}) AS "sendCount",
+    (SELECT count(*) FROM sticker_reactions stat_r WHERE stat_r."stickerId" = ${stickerId}) AS "reactionCount",
+    (SELECT array_agg(stat_top.reaction ORDER BY stat_top.n DESC, stat_top.reaction) FROM (
+      SELECT stat_r.reaction, count(*) AS n FROM sticker_reactions stat_r WHERE stat_r."stickerId" = ${stickerId}
+      GROUP BY stat_r.reaction ORDER BY n DESC, stat_r.reaction LIMIT ${TOP_REACTIONS}
+    ) AS stat_top) AS "topReactions",
+    (SELECT stat_r.reaction FROM sticker_reactions stat_r WHERE stat_r."stickerId" = ${stickerId} AND stat_r."userId" = ${viewer}::text) AS "myReaction",
+    (SELECT count(*) FROM sticker_comments stat_c WHERE stat_c."stickerId" = ${stickerId} AND stat_c."hiddenAt" IS NULL) AS "commentCount",
     ${commentPreviewColumn(sql, stickerId)}
   `
 }
@@ -258,10 +258,10 @@ export function stickerStatsColumns(sql: Sql, stickerId: SqlFragment, viewer: st
  */
 function commentPreviewColumn(sql: Sql, stickerId: SqlFragment) {
   return sql`(
-    SELECT json_build_object('name', u.name, 'body', c.body)
-    FROM sticker_comments c JOIN "user" u ON u.id = c."userId"
-    WHERE c."stickerId" = ${stickerId} AND c."parentId" IS NULL AND c."hiddenAt" IS NULL
-    ORDER BY (SELECT count(*) FROM comment_reactions r WHERE r."commentId" = c.id) DESC, c."createdAt" DESC, c.id DESC
+    SELECT json_build_object('name', stat_u.name, 'body', stat_pc.body)
+    FROM sticker_comments stat_pc JOIN "user" stat_u ON stat_u.id = stat_pc."userId"
+    WHERE stat_pc."stickerId" = ${stickerId} AND stat_pc."parentId" IS NULL AND stat_pc."hiddenAt" IS NULL
+    ORDER BY (SELECT count(*) FROM comment_reactions stat_cr WHERE stat_cr."commentId" = stat_pc.id) DESC, stat_pc."createdAt" DESC, stat_pc.id DESC
     LIMIT 1
   ) AS "commentPreview"`
 }
