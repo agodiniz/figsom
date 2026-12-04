@@ -3,10 +3,13 @@
  * Sobe stickers/<id>.mp4, a versão de 5 s e a capa JPEG no Vercel Blob,
  * e grava a linha em stickers com sourceHash e sourceUrl únicos.
  *
- * Se o sourceUrl já existir, substitui os arquivos e atualiza o registro.
+ * Pula os itens que já têm publicadoEm no manifest: cada put() gasta operações
+ * avançadas do Blob, e reenviar o lote inteiro estourou a cota do plano Hobby.
+ * Com --forcar, reenvia também esses. Se o sourceUrl já existir no banco,
+ * substitui os arquivos e atualiza o registro.
  *
  * Uso:
- *   node publicar.mjs --dry-run [--limite N] [--categoria outros]
+ *   node publicar.mjs --dry-run [--limite N] [--categoria outros] [--forcar]
  */
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -30,13 +33,20 @@ const argv = process.argv
 const dir = saidaDir(argv)
 const limite = limiteDe(argv)
 const dryRun = temFlag(argv, "--dry-run")
+const forcar = temFlag(argv, "--forcar")
 const categoria = categoriaDe(argv)
 const manifest = carregarManifest(dir)
 
 const prontos = manifest.itens.filter(
   (item) => item.video && item.thumbnail && item.sourceUrl && item.sourceHash && !item.erro,
 )
-const lote = limite == null ? prontos : prontos.slice(0, limite)
+const pendentes = forcar ? prontos : prontos.filter((item) => !item.publicadoEm)
+const pulados = prontos.length - pendentes.length
+const lote = limite == null ? pendentes : pendentes.slice(0, limite)
+
+if (pulados > 0) {
+  console.log(`Pulando ${pulados} já publicadas. Use --forcar para reenviar.`)
+}
 
 console.log(
   dryRun

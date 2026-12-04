@@ -46,13 +46,14 @@ node publicar.mjs --dry-run --limite 5 --categoria outros
 | `--pausa ms` | Espera entre páginas. Padrão: 1200. |
 | `--categoria` | Slug da galeria. Padrão: `outros`. Os slugs são os de `lib/categories.ts`. |
 | `--dry-run` | Só na publicação. Mostra o que entraria e não sobe arquivo nem grava no banco. |
+| `--forcar` | Só na publicação. Reenvia também as que já têm `publicadoEm` no manifest. Sem ela, essas são puladas. |
 | `--headless` | Firefox sem janela. A Cloudflare costuma bloquear. O padrão é com janela. |
 | `--conectar ws://…` | Usa um Firefox que já está no ar, em vez de abrir outro. |
 | `--saida pasta` | Onde gravar. Padrão: `saida/` desta pasta. |
 
 `saida/` fica de fora do git. Pode apagar e rodar de novo.
 
-Rodar `coletar.mjs` outra vez não baixa de novo o que já tem WebP e áudio. `publicar.mjs` não insere de novo a mesma `sourceUrl` (`/figurinhas/<id>`).
+Rodar `coletar.mjs` outra vez não baixa de novo o que já tem WebP e áudio. `publicar.mjs` pula o que já tem `publicadoEm` no manifest, porque cada arquivo enviado gasta uma operação avançada do Vercel Blob (o Hobby dá 2 mil por mês e são 3 por figurinha). Também não insere de novo a mesma `sourceUrl` (`/figurinhas/<id>`).
 
 ## Formato
 
