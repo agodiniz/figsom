@@ -95,12 +95,14 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       {
-        source: "/m/:path*",
+        source: "/m/:path(.*\\.jpe?g)",
         headers: [
           { key: "x-vercel-enable-rewrite-caching", value: "1" },
           { key: "Vercel-CDN-Cache-Control", value: `max-age=${MEDIA_CDN_SECONDS}` },
         ],
       },
+      // Vídeo fica fora do cache: a Vercel devolveria a primeira resposta (um pedaço só) a qualquer Range.
+      { source: "/m/:path(.*\\.mp4)", headers: [{ key: "x-vercel-enable-rewrite-caching", value: "0" }] },
     ]
   },
 }

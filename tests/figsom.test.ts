@@ -111,8 +111,9 @@ test("whatsapp share file is an mp4 named figurinha-com-audio.mp4 and the fallba
   assert.match(SOUND_STICKER_NOTE, /aos poucos/)
 })
 
-test("R2 media goes through /m on the site, anything else stays as it is", () => {
-  assert.equal(mediaSrc("https://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.mp4"), "/m/stickers/a.mp4")
+test("R2 covers go through /m on the site, videos and anything else stay as they are", () => {
+  assert.equal(mediaSrc("https://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.jpg"), "/m/stickers/a.jpg")
+  assert.equal(mediaSrc("https://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.mp4"), "https://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.mp4")
   assert.equal(mediaSrc("http://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.mp4"), "http://pub-0123456789abcdef0123456789abcdef.r2.dev/stickers/a.mp4")
   assert.equal(mediaSrc("https://store.public.blob.vercel-storage.com/stickers/a.mp4"), "https://store.public.blob.vercel-storage.com/stickers/a.mp4")
   assert.equal(mediaSrc("https://pub-0123456789abcdef0123456789abcdef.r2.dev.evil.test/a.mp4"), "https://pub-0123456789abcdef0123456789abcdef.r2.dev.evil.test/a.mp4")

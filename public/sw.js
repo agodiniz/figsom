@@ -229,13 +229,16 @@ function mediaTarget(url, local) {
 }
 
 /**
- * Chave de cada arquivo: os do R2 viram /m/<caminho> no próprio site (como mediaSrc em lib/media-url.ts), que a
+ * Chave de cada arquivo: as capas do R2 viram /m/<caminho> no próprio site (como mediaSrc em lib/media-url.ts), que a
  * Vercel guarda em cache. Uma cópia só, venha o pedido do /m, do r2.dev ou do /api/media; e o download sai pelo /m.
+ * Vídeo continua no r2.dev: o cache da Vercel não respeita Range.
  */
 function canonical(address) {
   try {
     const url = new URL(address, self.location.origin)
-    if (url.protocol === "https:" && R2_DEV_HOST.test(url.hostname)) return self.location.origin + "/m" + url.pathname
+    if (url.protocol === "https:" && R2_DEV_HOST.test(url.hostname) && /\.jpe?g$/i.test(url.pathname)) {
+      return self.location.origin + "/m" + url.pathname
+    }
     return url.href
   } catch {
     return address

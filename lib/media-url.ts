@@ -1,13 +1,17 @@
 const R2_DEV_HOST = /^pub-[a-f0-9]{32}\.r2\.dev$/i
 
 /**
- * Endereço para mostrar a mídia no site. Arquivo do bucket R2 vai por /m/<caminho>, que a Vercel guarda em cache e
- * repassa para o r2.dev (ver next.config.ts): o r2.dev tem limite de requisições. Outros endereços ficam como estão.
+ * Endereço para mostrar a mídia no site. Capa do bucket R2 vai por /m/<caminho>, que a Vercel guarda em cache e
+ * repassa para o r2.dev (ver next.config.ts): o r2.dev tem limite de requisições. Vídeo não: o cache da Vercel
+ * guarda a primeira resposta e a devolve a qualquer Range (o "bytes=0-1" do Safari viraria o vídeo de todos).
+ * Outros endereços ficam como estão.
  */
 export function mediaSrc(url: string) {
   try {
     const parsed = new URL(url)
-    if (parsed.protocol === "https:" && R2_DEV_HOST.test(parsed.hostname)) return `/m${parsed.pathname}`
+    if (parsed.protocol === "https:" && R2_DEV_HOST.test(parsed.hostname) && /\.jpe?g$/i.test(parsed.pathname)) {
+      return `/m${parsed.pathname}`
+    }
   } catch {
     // Endereço inválido: devolve como veio.
   }
