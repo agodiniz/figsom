@@ -2,7 +2,7 @@ import { unstable_rethrow } from "next/navigation"
 import { io } from "next/cache"
 import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
-import { likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
+import { isCategory, likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
 
 type StickerRow = {
@@ -24,7 +24,9 @@ type StickerRow = {
 export const GALLERY_PAGE_SIZE = 24
 
 const SEED = /^[a-z0-9]{8,16}$/
-const SORT_KEY = /^[0-2][0-9a-f]{32}$/
+const SORT_KEY = /^[0-3][0-9a-f]{32}$/
+/** Categorias preferidas da conta que puxam figurinhas para a frente. */
+const FAVORITE_CATEGORIES = 3
 /** Publicadas há menos que isso, e ainda não vistas, vêm antes das outras. */
 const NEW_STICKER_DAYS = 7
 
@@ -35,27 +37,63 @@ export function newFeedSeed() {
 
 /**
  * Cursor = semente da ordem + chave da última figurinha + id, para desempatar.
- * A chave é a faixa (0 = nova e não vista, 1 = não vista, 2 = já vista) seguida do md5 de id + semente: dentro de
- * cada faixa a ordem é sorteada. A semente viaja no cursor, então a próxima página continua a mesma mistura.
+ * A chave é a faixa seguida do md5 de id + semente: dentro de cada faixa a ordem é sorteada. Faixas:
+ * 0 = nova e não vista, 1 = não vista de uma categoria preferida da conta, 2 = outra não vista, 3 = já vista.
+ * A semente e as categorias preferidas viajam no cursor: a próxima página continua a mesma mistura, sem uma
+ * figurinha mudar de faixa no meio da rolagem (e ser pulada).
  */
-export function encodeCursor(seed: string, sortKey: string, id: string) {
-  return Buffer.from(JSON.stringify([seed, sortKey, id])).toString("base64url")
+export function encodeCursor(seed: string, sortKey: string, id: string, favorites: string[] = []) {
+  return Buffer.from(JSON.stringify([seed, sortKey, id, favorites])).toString("base64url")
 }
 
 export function decodeCursor(
   cursor: string | null | undefined,
-): { seed: string; key: string; id: string } | null {
-  if (!cursor || cursor.length > 200) return null
+): { seed: string; key: string; id: string; favorites: string[] } | null {
+  if (!cursor || cursor.length > 300) return null
   try {
     const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
-    if (!Array.isArray(value) || value.length !== 3) return null
-    const [seed, key, id] = value
+    if (!Array.isArray(value) || value.length !== 4) return null
+    const [seed, key, id, favorites] = value
     if (typeof seed !== "string" || typeof key !== "string" || typeof id !== "string" || id.length > 64) return null
     if (!SEED.test(seed) || !SORT_KEY.test(key)) return null
-    return { seed, key, id }
+    if (!Array.isArray(favorites) || favorites.length > FAVORITE_CATEGORIES) return null
+    if (!favorites.every((item) => typeof item === "string" && isCategory(item))) return null
+    return { seed, key, id, favorites }
   } catch {
     return null
   }
+}
+
+/**
+ * Categorias de que a conta mais gosta nos últimos 90 dias: enviar pesa 3, pôr num pacote 2, assistir até o fim 1.
+ * Precisa de algum sinal (peso 3) para contar; sem conta, nenhuma. "Outros" não diz nada do gosto e fica de fora.
+ */
+async function favoriteCategories(sql: NonNullable<ReturnType<typeof getSql>>, userId: string | null | undefined) {
+  if (!userId) return []
+  const rows = (await sql`
+    SELECT category FROM (
+      SELECT s.category, count(*) * 3 AS weight
+      FROM sticker_sends ss JOIN stickers s ON s.id = ss."stickerId"
+      WHERE ss."userId" = ${userId} AND ss."createdAt" > now() - interval '90 days' AND s.category IS NOT NULL
+      GROUP BY s.category
+      UNION ALL
+      SELECT s.category, count(*) * 2
+      FROM pack_stickers ps JOIN packs p ON p.id = ps."packId" JOIN stickers s ON s.id = ps."stickerId"
+      WHERE p."userId" = ${userId} AND ps."addedAt" > now() - interval '90 days' AND s.category IS NOT NULL
+      GROUP BY s.category
+      UNION ALL
+      SELECT s.category, count(*)
+      FROM sticker_views v JOIN stickers s ON s.id = v."stickerId"
+      WHERE v."userId" = ${userId} AND v.completed AND v."seenAt" > now() - interval '90 days' AND s.category IS NOT NULL
+      GROUP BY s.category
+    ) AS signals
+    WHERE category <> 'outros'
+    GROUP BY category
+    HAVING sum(weight) >= 3
+    ORDER BY sum(weight) DESC, category
+    LIMIT ${FAVORITE_CATEGORIES}
+  `) as { category: string }[]
+  return rows.map((row) => row.category).filter(isCategory)
 }
 
 /** `filters` já validados: busca normalizada (normalizeSearch) e slug de categoria conhecido. */
@@ -77,6 +115,8 @@ export async function listStickers(
     // Busca mostra tudo na mesma faixa: quem procura pode estar atrás justamente de uma que já viu.
     const ranked = !pattern && !filters.sourceLink
     const seen = ranked ? (filters.seen ?? []) : []
+    const userId = ranked ? (filters.userId ?? null) : null
+    const favorites = cursor ? cursor.favorites : ranked ? await favoriteCategories(sql, userId) : []
     // A contagem de envios fica por fora da página já cortada: só conta as figurinhas que vão aparecer.
     const rows = (await sql`
       SELECT page.*,
@@ -85,10 +125,14 @@ export async function listStickers(
         SELECT * FROM (
           SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, "createdAt", category,
             (CASE
-              WHEN NOT ${ranked}::boolean THEN '1'
-              WHEN lower(left(id, 8)) = ANY(${seen}::text[]) THEN '2'
+              WHEN NOT ${ranked}::boolean THEN '2'
+              WHEN lower(left(id, 8)) = ANY(${seen}::text[]) THEN '3'
+              WHEN ${userId}::text IS NOT NULL AND EXISTS (
+                SELECT 1 FROM sticker_views v WHERE v."userId" = ${userId} AND v."stickerId" = stickers.id
+              ) THEN '3'
               WHEN "createdAt" > now() - make_interval(days => ${NEW_STICKER_DAYS}) THEN '0'
-              ELSE '1'
+              WHEN category = ANY(${favorites}::text[]) THEN '1'
+              ELSE '2'
             END || md5(id || ${seed}::text)) COLLATE "C" AS "sortKey"
           FROM stickers
           WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
@@ -117,7 +161,7 @@ export async function listStickers(
       stickers: page.map(mapSticker),
       databaseConfigured: true,
       error: null,
-      nextCursor: rows.length > limit && last?.sortKey ? encodeCursor(seed, last.sortKey, last.id) : null,
+      nextCursor: rows.length > limit && last?.sortKey ? encodeCursor(seed, last.sortKey, last.id, favorites) : null,
     }
   } catch (error) {
     unstable_rethrow(error)

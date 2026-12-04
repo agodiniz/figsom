@@ -307,11 +307,13 @@ test("cursor do feed guarda a semente da mistura e recusa lixo", async () => {
   const key = "10123456789abcdef0123456789abcdef"
   assert.equal(decodeCursor(encodeCursor(seed, "0123456789abcdef0123456789abcdef", "abc")), null)
   const cursor = encodeCursor(seed, key, "abc")
-  assert.deepEqual(decodeCursor(cursor), { seed, key, id: "abc" })
+  assert.deepEqual(decodeCursor(cursor), { seed, key, id: "abc", favorites: [] })
+  assert.deepEqual(decodeCursor(encodeCursor(seed, key, "abc", ["memes"]))?.favorites, ["memes"])
+  assert.equal(decodeCursor(encodeCursor(seed, key, "abc", ["x';--"])), null)
   assert.equal(decodeCursor("lixo"), null)
   assert.equal(decodeCursor(null), null)
-  assert.equal(decodeCursor(Buffer.from(JSON.stringify([seed, "zz", "x"])).toString("base64url")), null)
-  assert.equal(decodeCursor(Buffer.from(JSON.stringify(["x';--", key, "x"])).toString("base64url")), null)
+  assert.equal(decodeCursor(Buffer.from(JSON.stringify([seed, "zz", "x", []])).toString("base64url")), null)
+  assert.equal(decodeCursor(Buffer.from(JSON.stringify(["x';--", key, "x", []])).toString("base64url")), null)
 })
 
 test("figurinhas vistas: cookie curto, sem repetição, só as mais recentes", async () => {

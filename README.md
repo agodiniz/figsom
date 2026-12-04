@@ -21,9 +21,12 @@ Toque duplo salva no pacote; segurar a capa abre uma prévia. Cada figurinha tem
 link compartilhado.
 
 Para não repetir figurinha, o feed lembra as que a pessoa viu (1,5 s no modo assistir ou 1 s com a capa na tela): o cookie
-`figsom_vistas` guarda o começo do id das últimas 150 ([lib/seen-stickers.ts](lib/seen-stickers.ts)). A ordem tem três
-faixas, cada uma sorteada: novas (até 7 dias) que a pessoa não viu, as outras não vistas e, por último, as já vistas.
-Na busca não há faixas.
+`figsom_vistas` guarda o começo do id das últimas 150 ([lib/seen-stickers.ts](lib/seen-stickers.ts)). Com conta, as vistas
+também vão para a tabela `sticker_views` (em lotes, por `/api/stickers/vistas`), então valem em qualquer aparelho, e o
+feed aprende o gosto: as 3 categorias que a conta mais envia (peso 3), põe em pacote (2) e assiste até o fim (1) nos
+últimos 90 dias ("outros" não conta). A ordem tem quatro faixas, cada uma sorteada: novas (até 7 dias) não vistas, não
+vistas das categorias preferidas, as outras não vistas e, por último, as já vistas. As categorias preferidas ficam no
+cursor, para nenhuma figurinha trocar de faixa no meio da rolagem. Na busca não há faixas.
 
 O feed toca o corte inteiro, de até **8 segundos**. **Baixar para WhatsApp** entrega no máximo **5 segundos**, vídeo e áudio juntos, a partir do início do trecho. Figurinha com som feita de vídeo no WhatsApp guarda no máximo 5 segundos de áudio (O Globo, 27 nov 2026). Se o trecho já tem 5 segundos ou menos, um arquivo serve para os dois.
 

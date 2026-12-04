@@ -362,6 +362,23 @@ function WatchSlide({
     if (!near) setLoadedSrc(null)
   }
 
+  // Deu a volta no loop: assistiu até o fim, sinal de gosto que a conta guarda (lib/stickers.ts, favoriteCategories).
+  useEffect(() => {
+    const video = videoRef.current
+    if (!active || !attached || !video) return
+    let last = 0
+    let done = false
+    const onTime = () => {
+      if (!done && video.duration && last > video.duration * 0.8 && video.currentTime < last) {
+        done = true
+        markSeen(sticker.id, true)
+      }
+      last = video.currentTime
+    }
+    video.addEventListener("timeupdate", onTime)
+    return () => video.removeEventListener("timeupdate", onTime)
+  }, [active, attached, source, sticker.id])
+
   // Barra de progresso do loop, sem re-render: só o transform muda.
   useEffect(() => {
     if (!active) return

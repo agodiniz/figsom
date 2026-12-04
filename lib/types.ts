@@ -23,6 +23,8 @@ export type GalleryFilters = {
   sourceLink?: string | null
   /** Começo do id das figurinhas já vistas (cookie de seen-stickers): vão para o fim do feed. */
   seen?: string[]
+  /** Conta de quem pede: as vistas em qualquer aparelho também vão para o fim, e os gostos dela vêm antes. */
+  userId?: string | null
 }
 
 export type GalleryResult = {

@@ -7,6 +7,7 @@ import { FeedWatch } from "@/components/feed/feed-watch"
 import { FeedSearch } from "@/components/feed/feed-search"
 import { canAutoplayPreviews } from "@/components/gallery/sticker-card"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { useAccountViews } from "@/hooks/use-account-views"
 import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { formatCount } from "@/lib/format"
 import { mediaPath } from "@/lib/media-url"
@@ -57,6 +58,7 @@ export function FeedExplore({
   query: string
 }) {
   const router = useRouter()
+  useAccountViews()
   const wide = useMediaQuery("(min-width: 1024px)")
   const pages = useStickerPages({ stickers: initial, nextCursor, search: query || null })
   const { stickers, cursor, loading, failed, loadMore } = pages

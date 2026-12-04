@@ -4,7 +4,7 @@ import { FeedExplore } from "@/components/feed/feed-explore"
 import { FeedSearch } from "@/components/feed/feed-search"
 import { GalleryMessage } from "@/components/gallery/gallery-state"
 import { searchFilters } from "@/lib/search-link"
-import { readSeenStickers } from "@/lib/seen-stickers-server"
+import { readFeedViewer } from "@/lib/seen-stickers-server"
 import { listStickers } from "@/lib/stickers"
 
 export type GallerySearchParams = Promise<{ [key: string]: string | string[] | undefined }>
@@ -22,7 +22,7 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
   if (stickerId) redirect(`/feed/${stickerId}`)
   const filtering = Boolean(search || sourceLink)
 
-  const result = await listStickers({ search, sourceLink, category: null, seen: await readSeenStickers() })
+  const result = await listStickers({ search, sourceLink, category: null, ...(await readFeedViewer()) })
   if (result.error) {
     return (
       <GalleryMessage
