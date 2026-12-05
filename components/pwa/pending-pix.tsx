@@ -5,6 +5,7 @@ import { useEffect } from "react"
 import { toast } from "sonner"
 import { notifyCreditsChanged } from "@/components/credits/credit-badge"
 import { authClient } from "@/lib/auth-client"
+import { creditsHref } from "@/lib/bot-attribution"
 import { clearPendingPix, isPixOver, readPendingPix } from "@/lib/pending-pix"
 
 const TOAST_ID = "pix-pendente"
@@ -52,7 +53,7 @@ export function PendingPixWatcher() {
             id: TOAST_ID,
             duration: Infinity,
             closeButton: true,
-            action: { label: "Ver QR Code", onClick: () => router.push("/creditos") },
+            action: { label: "Ver QR Code", onClick: () => router.push(creditsHref("pix_pendente")) },
           })
         }
       } catch {

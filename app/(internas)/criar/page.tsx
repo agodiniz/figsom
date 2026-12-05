@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { TrackCriar } from "@/components/analytics/track-criar"
 import { VideoEditor } from "@/components/editor/video-editor"
 
 export const metadata: Metadata = {
@@ -13,6 +14,7 @@ export default function CriarPage() {
       <p className="mt-2 max-w-xl text-[#111B21]/75">
         Cole o link de um vídeo do TikTok ou do Instagram, escolha o trecho e receba a figurinha com som no WhatsApp.
       </p>
+      <TrackCriar />
       <VideoEditor />
     </div>
   )

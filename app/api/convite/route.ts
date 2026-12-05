@@ -40,6 +40,6 @@ export async function POST(request: Request) {
 
   const response = json({ ok: true })
   response.cookies.set(INVITE_COOKIE, code, inviteCookieOptions(request))
-  trackInviteOpened(request, inviterId, "figurinha")
+  await trackInviteOpened(request, inviterId, "figurinha")
   return response
 }

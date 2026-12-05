@@ -3,6 +3,7 @@ import { CreditPerks } from "@/components/credits/credit-store"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { DollarSignIcon } from "@/components/icons/custom"
+import { creditsHref } from "@/lib/bot-attribution"
 import { CREDIT_PACKAGES, pricePerCredit } from "@/lib/credit-packages"
 import { formatBRL } from "@/lib/format"
 import { ACCOUNT_EXTRA_PER_DAY, freeStickersLabel } from "@/lib/free-quota"
@@ -37,7 +38,7 @@ export function CreditsSection() {
             </p>
           ) : null}
           <Link
-            href="/creditos"
+            href={creditsHref("home")}
             className="mt-6 inline-flex h-12 items-center gap-1.5 rounded-full bg-[#25D366] px-6 text-base font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
           >
             Ver créditos

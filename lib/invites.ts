@@ -30,9 +30,9 @@ export function inviteCookieOptions(request: Request) {
  * convite_aberto: alguém abriu um convite. `origem` diz por onde: o link /convite/<código> ("link") ou o link de uma
  * figurinha compartilhada por quem tem conta ("figurinha"). Sem o id anônimo do PostHog, vai sem perfil de pessoa.
  */
-export function trackInviteOpened(request: Request, inviterId: string, origem: "link" | "figurinha") {
+export function trackInviteOpened(request: Request, inviterId: string, origem: "link" | "figurinha"): Promise<void> {
   const visitor = posthogVisitor(request)
-  trackServer("convite_aberto", visitor ?? `convite_${crypto.randomUUID()}`, {
+  return trackServer("convite_aberto", visitor ?? `convite_${crypto.randomUUID()}`, {
     quem_convidou: inviterId,
     origem,
     ...(visitor ? {} : { $process_person_profile: false }),

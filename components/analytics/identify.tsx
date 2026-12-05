@@ -2,6 +2,7 @@
 
 import posthog from "posthog-js"
 import { useEffect, useRef } from "react"
+import { whenPosthogReady } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import { MP4_SEAL } from "@/lib/mp4-seal"
 
@@ -13,21 +14,46 @@ import { MP4_SEAL } from "@/lib/mp4-seal"
  * conhece) e `mp4_com_selo` (a chave de lib/mp4-seal.ts). Assim dá para comparar os períodos antes e depois.
  */
 export function AnalyticsIdentify({ freePerDay }: { freePerDay: number }) {
-  const { data: session } = authClient.useSession()
+  const { data: session, isPending } = authClient.useSession()
   const userId = session?.user.id ?? null
   const last = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return
-    try {
-      if (userId && userId !== last.current) posthog.identify(userId)
-      else if (!userId && last.current) posthog.reset()
-      // Depois do reset, que apaga as propriedades fixas.
-      posthog.register({ cota_base: freePerDay, mp4_com_selo: MP4_SEAL })
-    } catch {
-      // Analytics nunca pode quebrar o site.
+    // Sessão ainda carregando: não dá para saber se saiu da conta, e um reset aqui apagaria o identify.
+    if (isPending && !userId) return
+    return whenPosthogReady(() => {
+      try {
+        if (userId && userId !== last.current) {
+          posthog.identify(userId)
+          last.current = userId
+        } else if (!userId && last.current) {
+          posthog.reset()
+          last.current = null
+        }
+        // Depois do reset, que apaga as propriedades fixas.
+        posthog.register({ cota_base: freePerDay, mp4_com_selo: MP4_SEAL })
+      } catch {
+        // Analytics nunca pode quebrar o site.
+      }
+    })
+  }, [freePerDay, isPending, userId])
+
+  // Trocar o consentimento muda a persistência e pode gerar outro id anônimo. Identifica de novo.
+  useEffect(() => {
+    if (!userId) return
+    const onConsent = () => {
+      whenPosthogReady(() => {
+        try {
+          posthog.identify(userId)
+          posthog.register({ cota_base: freePerDay, mp4_com_selo: MP4_SEAL })
+          last.current = userId
+        } catch {
+          // Analytics nunca pode quebrar o site.
+        }
+      })
     }
-    last.current = userId
+    window.addEventListener("figsom:consent", onConsent)
+    return () => window.removeEventListener("figsom:consent", onConsent)
   }, [freePerDay, userId])
 
   return null

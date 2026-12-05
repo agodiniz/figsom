@@ -284,7 +284,7 @@ export function createWallet(databaseUrl: string): Wallet {
 export type Payer =
   | { kind: 'free'; left: number; account?: Account; source: FreeSource }
   | { kind: 'credit'; account: Account }
-  | { kind: 'none'; hasAccount: boolean };
+  | { kind: 'none'; hasAccount: boolean; account?: Account };
 
 /** Selo do site na figurinha: só a paga com crédito sai sem. A grátis sempre leva o selo. */
 export function needsWatermark(payer: Payer): boolean {
@@ -318,7 +318,7 @@ export class Billing {
       const source = freeSource(this.rules, dailyLimit(this.rules, account) - left);
       return account ? { kind: 'free', left, account, source } : { kind: 'free', left, source };
     }
-    return { kind: 'none', hasAccount: !!account };
+    return account ? { kind: 'none', hasAccount: true, account } : { kind: 'none', hasAccount: false };
   }
 
   /** Cobra a figurinha já entregue com som. Devolve o que sobrou, para avisar a pessoa. */

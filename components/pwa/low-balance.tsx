@@ -9,6 +9,7 @@ import { useBotDown } from "@/hooks/use-bot-down"
 import { useOnline } from "@/hooks/use-online"
 import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
 import { authClient } from "@/lib/auth-client"
+import { creditsHref } from "@/lib/bot-attribution"
 import { findCreditPackage } from "@/lib/credit-packages"
 import { readCreditStatus, subscribeCreditStatus, type CreditStatus } from "@/lib/credit-status"
 import { formatBRL } from "@/lib/format"
@@ -61,7 +62,7 @@ function LowBalanceBar({ status }: { status: CreditStatus }) {
         type="button"
         onClick={() => {
           requestRecharge(pack.id)
-          router.push("/creditos")
+          router.push(creditsHref("saldo_baixo"))
         }}
         className="inline-flex h-11 shrink-0 touch-manipulation items-center gap-1.5 rounded-full bg-[#25D366] px-4 font-bold text-[#103928] outline-none hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
       >

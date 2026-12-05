@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
+import { creditsHref } from "@/lib/bot-attribution"
 import { authClient } from "@/lib/auth-client"
 import { setCreditStatus, type Recharge } from "@/lib/credit-status"
 import { cn } from "@/lib/utils"
@@ -76,7 +77,7 @@ export function CreditBadge() {
 
   return (
     <Link
-      href="/creditos"
+        href={creditsHref("menu")}
       aria-label={`${label}. Comprar créditos`}
       aria-current={active ? "page" : undefined}
       className={cn(

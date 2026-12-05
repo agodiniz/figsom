@@ -13,7 +13,7 @@ import { PasswordStrength } from "@/components/auth/password-strength"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ageRange, track } from "@/lib/analytics"
+import { ageRange, analyticsPath, track } from "@/lib/analytics"
 import { authClient, authErrorMessage } from "@/lib/auth-client"
 import { safeReturnPath } from "@/lib/return-path"
 import { sessionEntryPath } from "@/lib/session-entry"
@@ -77,15 +77,16 @@ export function AuthForm({
   const strengthId = useId()
   const hintId = useId()
   const destination = sessionEntryPath(safeReturnPath(returnTo) ?? "/")
+  const volta = analyticsPath(destination)
   const signingUp = mode === "cadastro"
   const started = useRef(false)
 
-  // Uma vez por formulário aberto: de onde a pessoa veio (o bot manda para /cadastro?volta=/creditos).
+  // Uma vez por formulário aberto. O token de /whatsapp/<token> não vai na propriedade.
   useEffect(() => {
-    if (!signingUp || started.current) return
+    if (started.current) return
     started.current = true
-    track("cadastro_iniciado", { volta: destination })
-  }, [signingUp, destination])
+    track(signingUp ? "cadastro_iniciado" : "login_iniciado", { volta })
+  }, [signingUp, volta])
 
   /** Ao sair do campo: mostra o erro se tiver algo escrito errado. Enquanto digita: só limpa o erro. */
   function check(field: SignUpField, value: string, final: boolean) {
@@ -146,7 +147,7 @@ export function AuthForm({
         }
         return
       }
-      if (signingUp) track("cadastro_concluido", { volta: destination, faixa_idade: ageRange(normalizeAge(body.age)!) })
+      // cadastro_concluido e login_concluido saem do servidor, com o id da conta: o clique some se a página troca antes do envio.
       // Com confirmação de e-mail ligada, o cadastro não abre sessão: falta tocar no link do e-mail.
       if (signingUp && !result.data?.token) {
         setSentTo(email)

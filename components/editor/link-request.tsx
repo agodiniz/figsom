@@ -5,6 +5,8 @@ import { ClipboardPasteIcon } from "@/components/icons/custom"
 import { Spinner } from "@/components/icons/spinner"
 import { ArrowRightIcon } from "@/components/icons/arrow-right"
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
+import { track } from "@/lib/analytics"
+import { authClient } from "@/lib/auth-client"
 import {
   parseVideoLink,
   pausedPlatformMessage,
@@ -37,27 +39,37 @@ export function LinkRequest({
   const [loading, setLoading] = useState<{ text: string; percent: number | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [keyboardHint, setKeyboardHint] = useState(false)
+  const { data: session } = authClient.useSession()
+  const logado = Boolean(session?.user)
   const parsed = parseVideoLink(link)
   const paused = parsed !== null && SITE_PAUSED_PLATFORMS.includes(parsed.platform)
   const disabled = busy || loading !== null
+
+  function failLink(plataforma: string, erro: string) {
+    track("link_falhou", { plataforma, erro, logado })
+  }
 
   async function load(raw: string) {
     const target = parseVideoLink(raw)
     if (!target) {
       setError(NOT_A_LINK)
+      failLink("nenhuma", "invalido")
       return
     }
     if (SITE_PAUSED_PLATFORMS.includes(target.platform)) {
       setError(pausedPlatformMessage(target.platform))
+      failLink(target.platform, "pausado")
       return
     }
     const name = VIDEO_PLATFORM_NAME[target.platform]
     if (!navigator.onLine) {
       setError("Sem internet não dá para buscar o link. Envie um vídeo do celular.")
+      failLink(target.platform, "offline")
       return
     }
     setError(null)
     setKeyboardHint(false)
+    track("link_enviado", { plataforma: target.platform, logado })
     setLoading({ text: `Buscando o vídeo do ${name}…`, percent: null })
     try {
       const response = await fetch("/api/link-video", {
@@ -68,6 +80,7 @@ export function LinkRequest({
       if (!response.ok || !response.body) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null
         setError(data?.error ?? `Não consegui pegar esse vídeo do ${name}.`)
+        failLink(target.platform, "resposta")
         return
       }
       const blob = await readWithProgress(response, (percent) =>
@@ -78,6 +91,7 @@ export function LinkRequest({
       setLink("")
     } catch {
       setError(`A conexão caiu enquanto baixava o vídeo do ${name}. Tenta de novo.`)
+      failLink(target.platform, "conexao")
     } finally {
       setLoading(null)
     }
@@ -90,6 +104,7 @@ export function LinkRequest({
     setLink(value)
     if (!parseVideoLink(value)) {
       setError(NOT_A_LINK)
+      failLink("nenhuma", "invalido")
       return true
     }
     void load(value)

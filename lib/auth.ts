@@ -9,7 +9,8 @@ import { Pool } from "pg"
 import { botVerdict } from "@/lib/bot-check"
 import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
-import { captureServer } from "@/lib/analytics-server"
+import { ageRange } from "@/lib/analytics-shared"
+import { captureServer, identifyServer, posthogDistinctId } from "@/lib/analytics-server"
 import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
 import { confirmWithLink, WHATSAPP_LINK_COOKIE } from "@/lib/whatsapp-link"
 import { emailConfigured, sendResetPasswordEmail, sendVerificationEmail } from "@/lib/email"
@@ -94,7 +95,8 @@ function createAuth(url: string) {
       sendVerificationEmail: async ({ user, url }) => {
         await sendVerificationEmail(user, url).catch(() => undefined)
       },
-      afterEmailVerification: async (user) => {
+      afterEmailVerification: async (user, request) => {
+        await identifyServer(user.id, posthogDistinctId(request?.headers.get("cookie")))
         await captureServer("email_confirmado", user.id)
       },
     },
@@ -111,6 +113,13 @@ function createAuth(url: string) {
           const password = (ctx.body as { newPassword?: unknown } | undefined)?.newPassword
           if (typeof password !== "string" || !passwordStrength(password).acceptable) throw invalid("password")
         }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-in/email") return
+        const userId = ctx.context.newSession?.user.id
+        if (!userId) return
+        await identifyServer(userId, posthogDistinctId(ctx.headers?.get("cookie")))
+        await captureServer("login_concluido", userId)
       }),
     },
     databaseHooks: {
@@ -131,12 +140,18 @@ function createAuth(url: string) {
           // vira depois, no bot. Falha aqui nunca derruba o cadastro.
           after: async (user, ctx) => {
             const requestHeaders = ctx?.headers ?? ctx?.request?.headers
+            const age = typeof user.age === "number" ? user.age : Number(user.age)
+            await identifyServer(user.id, posthogDistinctId(requestHeaders?.get("cookie")))
+            await captureServer("cadastro_concluido", user.id, {
+              faixa_idade: Number.isFinite(age) ? ageRange(age) : "desconhecida",
+            })
             const code = readCookie(requestHeaders, INVITE_COOKIE)
             if (code) await recordInvite(user.id, code).catch(() => undefined)
             // Veio pelo link de um toque do bot (/whatsapp/<token>): a conta já nasce com o WhatsApp confirmado, se o
             // celular do cadastro for o do link.
             const token = readCookie(requestHeaders, WHATSAPP_LINK_COOKIE)
             if (token && (await confirmWithLink(user.id, token).catch(() => false))) {
+              await identifyServer(user.id, posthogDistinctId(requestHeaders?.get("cookie")))
               await captureServer("whatsapp_confirmado", user.id, { via: "link", conta: "nova" })
             }
           },

@@ -166,14 +166,38 @@ export class JobQueue {
   }
 }
 
-/** Link da compra a partir do bot: o site conta quem chegou por aqui (link_creditos_do_bot_aberto). */
-export function creditsLink(site: string): string {
-  return `${site}/creditos?de=bot`;
+/** Qual mensagem do bot trouxe a pessoa. O site lê `origem` e o PostHog lê o UTM no $pageview. */
+export type BotOrigem = 'aviso_sem_selo' | 'limite_gratis' | 'pacote_incompleto' | 'bot';
+
+/** `de=bot` continua primeiro: o site antigo já contava esse link. */
+export function creditsQuery(origem: BotOrigem): string {
+  return new URLSearchParams({
+    de: 'bot',
+    origem,
+    utm_source: 'whatsapp',
+    utm_medium: 'bot',
+    utm_campaign: origem,
+  }).toString();
 }
 
-/** Cadastro que volta direto para a compra. */
-export function signUpLink(site: string): string {
-  return `${site}/cadastro?volta=${encodeURIComponent('/creditos?de=bot')}`;
+/** Query do link de um toque. Sem `de`: isso é da página de créditos, para onde o site redireciona. */
+export function oneTapQuery(origem: BotOrigem): string {
+  return new URLSearchParams({
+    origem,
+    utm_source: 'whatsapp',
+    utm_medium: 'bot',
+    utm_campaign: origem,
+  }).toString();
+}
+
+/** Link da compra a partir do bot: o site conta quem chegou por aqui (link_creditos_do_bot_aberto). */
+export function creditsLink(site: string, origem: BotOrigem = 'bot'): string {
+  return `${site}/creditos?${creditsQuery(origem)}`;
+}
+
+/** Cadastro que volta direto para a compra, com a mesma origem. */
+export function signUpLink(site: string, origem: BotOrigem = 'bot'): string {
+  return `${site}/cadastro?volta=${encodeURIComponent(`/creditos?${creditsQuery(origem)}`)}`;
 }
 
 /**
@@ -193,10 +217,10 @@ export function noCreditsText(
       ? `Suas ${freePerDay === 1 ? 'figurinha grátis' : `${freePerDay} figurinhas grátis`} com som de hoje acabaram. Amanhã tem mais.`
       : 'As figurinhas com som usam créditos.';
   const how = hasAccount
-    ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${creditsLink(site)}`
+    ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${creditsLink(site, 'limite_gratis')}`
     : oneTap
       ? `Para continuar agora, crie sua conta e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo. Este link já vem com o seu número e confirma este WhatsApp, sem código (vale 30 minutos): ${oneTap}\n\nJá tem conta? Use o mesmo link e toque em *Entrar*.`
-      : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${signUpLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
+      : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${signUpLink(site, 'limite_gratis')}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
   const more = hasAccount
     ? `Convide amigos pela Carteira e ganhe mais grátis por dia: ${site}/carteira`
     : accountExtra > 0
@@ -210,7 +234,7 @@ export function noCreditsText(
  * tem, ao cadastro que volta para a compra.
  */
 export function sealOfferText(site: string, hasAccount: boolean, oneTap?: string): string {
-  return `Quer sem o selo? Com qualquer pacote de créditos (30 por R$ 4,99), todas as suas figurinhas saem sem selo: ${hasAccount ? creditsLink(site) : (oneTap ?? signUpLink(site))}`;
+  return `Quer sem o selo? Com qualquer pacote de créditos (30 por R$ 4,99), todas as suas figurinhas saem sem selo: ${hasAccount ? creditsLink(site, 'aviso_sem_selo') : (oneTap ?? signUpLink(site, 'aviso_sem_selo'))}`;
 }
 
 /** Linha que vai depois de "Pronto!", dizendo quanto sobrou. */
@@ -226,5 +250,5 @@ export function usageText(usage: { freeLeft?: number; balance?: number }): strin
 }
 
 export function packShortText(sent: number, total: number, site: string): string {
-  return `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Compre mais em ${creditsLink(site)} e peça o pacote de novo.`;
+  return `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Compre mais em ${creditsLink(site, 'pacote_incompleto')} e peça o pacote de novo.`;
 }

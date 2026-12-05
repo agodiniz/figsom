@@ -12,6 +12,7 @@ import {
   markPaid,
   trackOrder,
 } from "@/lib/credits"
+import { posthogVisitor } from "@/lib/analytics-server"
 import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
 import { checkPix, createPix, pixDevMode, pixProvider } from "@/lib/pix"
@@ -46,7 +47,12 @@ export async function POST(request: Request) {
       expiresIn: PIX_EXPIRES_IN,
     })
     await attachPix(orderId, pix.pixId)
-    trackOrder("pix_gerado", { userId: user.id, packageId: pack.id, amountCents: pack.amountCents })
+    await trackOrder(
+      "pix_gerado",
+      { userId: user.id, packageId: pack.id, amountCents: pack.amountCents },
+      {},
+      posthogVisitor(request),
+    )
     return json(
       {
         order: { id: orderId, status: "PENDING", credits: pack.credits, amountCents: pack.amountCents },

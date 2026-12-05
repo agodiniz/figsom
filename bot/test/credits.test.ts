@@ -88,7 +88,11 @@ test('with credit, every sticker costs 1 credit and the free quota stays for whe
   assert.deepEqual(wallet.free, [{ userId: '5511912345678', detail: { stickerId: 'free1' } }]);
   assert.deepEqual(await billing.charge(chat, await billing.payer(chat, phone)), { freeLeft: 0 });
 
-  assert.deepEqual(await billing.payer(chat, phone), { kind: 'none', hasAccount: true });
+  assert.deepEqual(await billing.payer(chat, phone), {
+    kind: 'none',
+    hasAccount: true,
+    account: { userId: phone, balance: 0, freeToday: 2 },
+  });
   assert.deepEqual(await billing.payer('other', undefined), { kind: 'free', left: 2, source: 'base' });
   const stranger = new Billing(new DailyQuota(0), wallet);
   assert.deepEqual(await stranger.payer('x', '5521999999999'), { kind: 'none', hasAccount: false });
@@ -108,7 +112,11 @@ test('free stickers already used by the account count against the quota, even fr
   assert.equal(payer.kind, 'free');
   assert.equal(payer.kind === 'free' && payer.left, 1);
   assert.deepEqual(await billing.charge('fresh-chat', payer), { freeLeft: 0 });
-  assert.deepEqual(await billing.payer('fresh-chat', '5511912345678'), { kind: 'none', hasAccount: true });
+  assert.deepEqual(await billing.payer('fresh-chat', '5511912345678'), {
+    kind: 'none',
+    hasAccount: true,
+    account: { userId: '5511912345678', balance: 0, freeToday: 3 },
+  });
   assert.deepEqual(await billing.available('another-chat', '5511912345678'), { total: 0, hasAccount: true });
 });
 
@@ -147,7 +155,10 @@ test('messages point to the right page and say what is left', () => {
     noCreditsText('https://site', 3, false),
     /este número de WhatsApp.*https:\/\/site\/cadastro\?volta=%2Fcreditos%3Fde%3Dbot/,
   );
-  assert.match(sealOfferText('https://site', true), /^Quer sem o selo\?.*https:\/\/site\/creditos\?de=bot$/);
+  assert.match(
+    sealOfferText('https://site', true),
+    /^Quer sem o selo\?.*https:\/\/site\/creditos\?de=bot&origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo$/,
+  );
   assert.match(sealOfferText('https://site', false), /https:\/\/site\/cadastro\?volta=/);
   assert.equal(usageText({ balance: 1 }), 'Usou 1 crédito. Resta 1.');
   assert.equal(usageText({ balance: 12 }), 'Usou 1 crédito. Restam 12.');
@@ -217,5 +228,8 @@ test('one-tap links: only Brazilian mobiles, hashed like the site, and the messa
   assert.match(noCreditsText('https://site', 3, false, 2, link), /confirma este WhatsApp, sem código.*https:\/\/site\/whatsapp\/abc/s);
   assert.doesNotMatch(noCreditsText('https://site', 3, false, 2, link), /Carteira do site/);
   assert.match(seal('https://site', false, link), /https:\/\/site\/whatsapp\/abc$/);
-  assert.match(seal('https://site', true, link), /creditos\?de=bot$/);
+  assert.match(
+    seal('https://site', true, link),
+    /creditos\?de=bot&origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo$/,
+  );
 });

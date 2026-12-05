@@ -27,7 +27,7 @@ import {
   BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, noCreditsText, NOT_FOUND_TEXT,
   PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText, packShortText, packStartText, parseLinkRequest, parsePackCode,
   parsePhoneCode, parseStickerCode, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
-  sealOfferText, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type LinkRequest,
+  oneTapQuery, sealOfferText, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type BotOrigem, type LinkRequest,
 } from './request.ts';
 import { createAnalytics } from './analytics.ts';
 import { Billing, createWallet, needsWatermark, phoneFromJid, type ChargeDetail, type Payer } from './credits.ts';
@@ -147,7 +147,7 @@ function paidWith(payer: Payer, withSound: boolean): string {
 }
 
 function accountId(payer: Payer): string | undefined {
-  return payer.kind === 'none' ? undefined : payer.account?.userId;
+  return payer.account?.userId;
 }
 
 /** Contas já conferidas nesta execução: o convite só precisa ser tentado uma vez por conta. */
@@ -159,7 +159,7 @@ const inviteChecked = new Set<string>();
  */
 async function afterDelivery(payer: Payer, phone: string | undefined, who: { person: string; userId?: string }, withSound: boolean) {
   if (withSound && payer.kind === 'free' && payer.source !== 'base') {
-    analytics.capture('extra_gratis_usado', who, { motivo: payer.source });
+    await analytics.capture('extra_gratis_usado', who, { motivo: payer.source });
   }
   const userId = accountId(payer);
   if (!userId || !phone || inviteChecked.has(userId)) return;
@@ -167,7 +167,7 @@ async function afterDelivery(payer: Payer, phone: string | undefined, who: { per
   if (inviteChecked.size > 20_000) inviteChecked.clear();
   try {
     const inviterId = await wallet.convertInvite(userId, phone);
-    if (inviterId) analytics.capture('convite_convertido', who, { quem_convidou: inviterId });
+    if (inviterId) await analytics.capture('convite_convertido', who, { quem_convidou: inviterId });
   } catch (error) {
     inviteChecked.delete(userId);
     logError('Não consegui conferir o convite:', errorText(error));
@@ -179,11 +179,11 @@ async function afterDelivery(payer: Payer, phone: string | undefined, who: { per
  * entrar, e o número confirmado sem código. Sem número (chat @lid sem o alternativo) ou com o banco fora: undefined, e
  * a mensagem usa o link comum do cadastro.
  */
-async function oneTapLink(phone: string | undefined): Promise<string | undefined> {
+async function oneTapLink(phone: string | undefined, origem: BotOrigem): Promise<string | undefined> {
   if (!phone) return undefined;
   try {
     const token = await wallet.createLink(phone);
-    return token ? `${SITE_URL}/whatsapp/${token}` : undefined;
+    return token ? `${SITE_URL}/whatsapp/${token}?${oneTapQuery(origem)}` : undefined;
   } catch (error) {
     logError('Não consegui criar o link de um toque:', errorText(error));
     return undefined;
@@ -323,6 +323,8 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Pacote inteiro, uma figurinha por vez. Uma figurinha que falha não derruba as outras. */
 async function deliverPack(jid: string, phone: string | undefined, packId: string): Promise<void> {
   const started = performance.now();
+  // Eventos do meio do pacote esperam no fim, para o PostHog não atrasar a figurinha seguinte.
+  const tracked: Promise<void>[] = [];
   try {
     const pack = await findPack(packId);
     if (!pack) {
@@ -332,9 +334,12 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
     const who = { person: personKey(jid, phone) };
     const available = await billing.available(personKey(jid, phone), phone);
     if (available.total === 0) {
-      const oneTap = available.hasAccount ? undefined : await oneTapLink(phone);
+      const blocked = await billing.payer(personKey(jid, phone), phone);
+      const oneTap = available.hasAccount ? undefined : await oneTapLink(phone, 'limite_gratis');
       await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount, FREE_RULES.accountExtra, oneTap));
-      analytics.capture('limite_gratis_mostrado', who, { tinha_conta: available.hasAccount, pedido: 'pacote' });
+      await analytics.capture('limite_gratis_mostrado', { ...who, userId: accountId(blocked) }, {
+        tinha_conta: available.hasAccount, pedido: 'pacote', momento: 'bloqueado',
+      });
       return;
     }
     await say(jid, packStartText(pack.name, pack.stickers.length));
@@ -358,13 +363,19 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
             requester: phone ?? jid, userId: payer.account?.userId,
             origin: 'pacote', detail, watermarked,
           });
-          if (withSound) await billing.charge(personKey(jid, phone), payer, detail);
+          const charged = withSound ? await billing.charge(personKey(jid, phone), payer, detail) : undefined;
           sent++;
           if (watermarked) sealed = payer;
-          await afterDelivery(payer, phone, { ...who, userId: payer.account?.userId }, withSound);
-          analytics.capture('figurinha_enviada_bot', { ...who, userId: payer.account?.userId }, {
+          const sentWho = { ...who, userId: payer.account?.userId };
+          await afterDelivery(payer, phone, sentWho, withSound);
+          tracked.push(analytics.capture('figurinha_enviada_bot', sentWho, {
             com_selo: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound), origem: 'pacote',
-          });
+          }));
+          if (charged?.freeLeft === 0) {
+            tracked.push(analytics.capture('limite_gratis_mostrado', sentWho, {
+              tinha_conta: hasAccount(payer), pedido: 'pacote', momento: 'ultima',
+            }));
+          }
         }
       } catch (error) {
         logError('Figurinha do pacote falhou:', errorText(error));
@@ -373,15 +384,25 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
     }
     const done = short ? packShortText(sent, pack.stickers.length, SITE_URL) : packDoneText(sent, pack.stickers.length);
     // Saiu alguma com selo: a oferta de tirar o selo vai uma vez, no fim do pacote.
-    const sealedOneTap = sealed && !hasAccount(sealed) ? await oneTapLink(phone) : undefined;
+    const sealedOneTap = sealed && !hasAccount(sealed) ? await oneTapLink(phone, 'aviso_sem_selo') : undefined;
     await say(jid, sealed ? `${done}\n\n${sealOfferText(SITE_URL, hasAccount(sealed), sealedOneTap)}` : done);
-    if (sealed) analytics.capture('aviso_sem_selo_enviado', { ...who, userId: accountId(sealed) }, { pedido: 'pacote' });
-    if (short) analytics.capture('limite_gratis_mostrado', who, { tinha_conta: available.hasAccount, pedido: 'pacote' });
+    if (sealed) {
+      await analytics.capture('aviso_sem_selo_enviado', { ...who, userId: accountId(sealed) }, { pedido: 'pacote' });
+    }
+    if (short) {
+      const blocked = await billing.payer(personKey(jid, phone), phone);
+      await analytics.capture('limite_gratis_mostrado', { ...who, userId: accountId(blocked) }, {
+        tinha_conta: blocked.kind === 'none' ? blocked.hasAccount : available.hasAccount,
+        pedido: 'pacote',
+        momento: 'bloqueado',
+      });
+    }
     log(`pacote com ${sent}/${pack.stickers.length} figurinhas em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
     logError('Pacote falhou:', errorText(error));
     await say(jid, ERROR_TEXT);
   } finally {
+    await Promise.all(tracked);
     await socket.sendPresenceUpdate('paused', jid).catch(() => undefined);
   }
 }
@@ -395,9 +416,11 @@ async function deliver(
     const payer = await billing.payer(personKey(jid, phone), phone);
     const who = { person: personKey(jid, phone), userId: accountId(payer) };
     if (payer.kind === 'none') {
-      const oneTap = payer.hasAccount ? undefined : await oneTapLink(phone);
+      const oneTap = payer.hasAccount ? undefined : await oneTapLink(phone, 'limite_gratis');
       await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount, FREE_RULES.accountExtra, oneTap));
-      analytics.capture('limite_gratis_mostrado', who, { tinha_conta: payer.hasAccount, pedido: origin });
+      await analytics.capture('limite_gratis_mostrado', who, {
+        tinha_conta: payer.hasAccount, pedido: origin, momento: 'bloqueado',
+      });
       return;
     }
     await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
@@ -411,15 +434,21 @@ async function deliver(
       requester: phone ?? jid, userId: payer.account?.userId, origin, detail, watermarked,
     });
     // Só cobra o que chegou com som. A versão muda sai de graça.
-    const usage = withSound ? usageText(await billing.charge(personKey(jid, phone), payer, detail)) : undefined;
+    const charged = withSound ? await billing.charge(personKey(jid, phone), payer, detail) : undefined;
+    const usage = charged ? usageText(charged) : undefined;
     const reply = notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT);
     // Com selo: a oferta de tirar o selo vai junto, na mesma mensagem.
-    const oneTap = watermarked && !hasAccount(payer) ? await oneTapLink(phone) : undefined;
+    const oneTap = watermarked && !hasAccount(payer) ? await oneTapLink(phone, 'aviso_sem_selo') : undefined;
     await say(jid, watermarked ? `${reply}\n\n${sealOfferText(SITE_URL, hasAccount(payer), oneTap)}` : reply);
-    analytics.capture('figurinha_enviada_bot', who, {
+    await analytics.capture('figurinha_enviada_bot', who, {
       com_selo: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound), origem: origin,
     });
-    if (watermarked) analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
+    if (watermarked) await analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
+    if (charged?.freeLeft === 0) {
+      await analytics.capture('limite_gratis_mostrado', who, {
+        tinha_conta: hasAccount(payer), pedido: origin, momento: 'ultima',
+      });
+    }
     await afterDelivery(payer, phone, who, withSound);
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
@@ -450,7 +479,7 @@ async function confirmPhone(jid: string, phone: string | undefined, code: string
   try {
     const account = await wallet.confirmPhone(phone, code);
     await say(jid, account ? phoneConfirmedText(account.name, account.email, SITE_URL, FREE_RULES.accountExtra) : PHONE_NOT_CONFIRMED_TEXT);
-    if (account) analytics.capture('whatsapp_confirmado', { userId: account.userId, person: personKey(jid, phone) });
+    if (account) await analytics.capture('whatsapp_confirmado', { userId: account.userId, person: personKey(jid, phone) });
   } catch (error) {
     logError('Não consegui confirmar o WhatsApp:', errorText(error));
     await say(jid, ERROR_TEXT);

@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon, WalletIcon } from "@/components/icons/custom"
+import { creditsHref } from "@/lib/bot-attribution"
 import type { FreeToday } from "@/lib/credits"
 import { cn } from "@/lib/utils"
 
@@ -41,7 +42,7 @@ export function CreditWallet({
         </div>
         {buy ? (
           <Link
-            href="/creditos"
+            href={creditsHref("carteira")}
             className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-bold text-[#103928] outline-none transition-colors hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
           >
             <AnimatedIcon icon={DollarSignIcon} size={16} />

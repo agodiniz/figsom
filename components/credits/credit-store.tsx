@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { CREDIT_PACKAGES, discountPercent, findCreditPackage, pricePerCredit, type CreditPackage } from "@/lib/credit-packages"
 import { useBotDown } from "@/hooks/use-bot-down"
 import { track } from "@/lib/analytics"
+import { readOrigem } from "@/lib/bot-attribution"
 import { authClient } from "@/lib/auth-client"
 import { formatBRL } from "@/lib/format"
 import {
@@ -54,10 +55,20 @@ export function CreditStore({ signedIn }: { signedIn: boolean }) {
   const { data: session } = authClient.useSession()
   const userId = session?.user.id ?? null
 
-  // Uma vez por visita: quem chegou pelo link do bot (?de=bot) e quem voltou do cadastro com um pacote escolhido.
+  const visitTracked = useRef(false)
+
+  // Uma vez por visita: de onde veio (bot, menu, home…) e quem voltou do cadastro com um pacote escolhido.
+  // UTM e origem ficam na URL: o $pageview do PostHog pode sair depois deste efeito.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.get("de") === "bot") track("link_creditos_do_bot_aberto", { logado: signedIn })
+    if (!visitTracked.current) {
+      visitTracked.current = true
+      const fromBot = params.get("de") === "bot" || params.get("utm_medium") === "bot"
+      const origem = readOrigem(params.get("origem")) ?? (fromBot ? "bot" : "site")
+      const pacote = findCreditPackage(params.get("pacote"))?.id ?? null
+      track("creditos_visitado", { origem, logado: signedIn, pacote })
+      if (fromBot) track("link_creditos_do_bot_aberto", { origem, logado: signedIn })
+    }
     const chosen = signedIn ? findCreditPackage(params.get("pacote")) : null
     if (chosen) queueMicrotask(() => setSelected((current) => current ?? chosen))
     if (params.has("de") || params.has("pacote")) {
@@ -69,7 +80,7 @@ export function CreditStore({ signedIn }: { signedIn: boolean }) {
   }, [signedIn])
 
   function choose(option: CreditPackage) {
-    track("pacote_escolhido", { pacote: option.id, logado: signedIn })
+    track("pacote_escolhido", { pacote: option.id, valor: option.amountCents / 100, logado: signedIn })
     if (!signedIn) {
       router.push(`/cadastro?volta=${encodeURIComponent(`/creditos?pacote=${option.id}`)}`)
       return

@@ -1,4 +1,4 @@
-import { trackServer } from "@/lib/analytics-server"
+import { identifyServer, trackServer } from "@/lib/analytics-server"
 import { getSql } from "@/lib/db"
 import { LOW_BALANCE, rechargePackage, type CreditPackage } from "@/lib/credit-packages"
 import { ACCOUNT_EXTRA_PER_DAY, FREE_PER_DAY, inviteExtraToday } from "@/lib/free-quota"
@@ -56,20 +56,25 @@ export async function expireOrder(orderId: string) {
     UPDATE credit_orders SET status = 'EXPIRED' WHERE id = ${orderId} AND status = 'PENDING'
     RETURNING "userId", "packageId", "amountCents"
   `
-  trackOrder("pix_expirou", rows[0], { motivo: "venceu" })
+  await trackOrder("pix_expirou", rows[0], { motivo: "venceu" })
 }
 
 type OrderRow = { userId: string; packageId: string; amountCents: number }
 
-/** pix_gerado, pix_pago e pix_expirou com o pacote e o valor em reais. */
-export function trackOrder(
+/**
+ * pix_gerado, pix_pago e pix_expirou com o pacote e o valor em reais.
+ * `anonId` é o distinct_id do navegador (cookie), quando o pedido veio dele: liga o Pix à visita.
+ */
+export async function trackOrder(
   event: "pix_gerado" | "pix_pago" | "pix_expirou",
   row: Record<string, unknown> | undefined,
   extra: Record<string, string> = {},
+  anonId?: string | null,
 ) {
   if (!row) return
   const order = row as OrderRow
-  trackServer(event, order.userId, { pacote: order.packageId, valor: Number(order.amountCents) / 100, ...extra })
+  await identifyServer(order.userId, anonId)
+  await trackServer(event, order.userId, { pacote: order.packageId, valor: Number(order.amountCents) / 100, ...extra })
 }
 
 /**
@@ -82,7 +87,7 @@ export async function cancelOrder(userId: string, orderId: string) {
     WHERE id = ${orderId} AND "userId" = ${userId} AND status = 'PENDING'
     RETURNING id, "userId", "packageId", "amountCents"
   `
-  trackOrder("pix_expirou", rows[0], { motivo: "fechou" })
+  await trackOrder("pix_expirou", rows[0], { motivo: "fechou" })
   return rows.length > 0
 }
 
@@ -112,7 +117,7 @@ export async function markPaid(pixId: string, amountCents: number) {
     )
     SELECT p."userId", p."packageId", p."amountCents" FROM paid p JOIN credited c ON c."orderId" = p.id
   `
-  trackOrder("pix_pago", rows[0])
+  await trackOrder("pix_pago", rows[0])
   return rows.length > 0
 }
 

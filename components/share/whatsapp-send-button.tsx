@@ -143,6 +143,7 @@ export function WhatsappSendButton({
           rel="noopener noreferrer"
           data-testid="receive-sound-sticker"
           className={optionClass(true)}
+          onClick={() => track("bot_pedido_aberto", { lugar: "galeria", com_selo: withSeal })}
         >
           <OptionContent
             icon={MessageCircleIcon}

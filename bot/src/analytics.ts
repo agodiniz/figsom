@@ -1,7 +1,8 @@
 /**
  * Eventos do funil no PostHog, mandados pelo bot (os do site estão em lib/analytics.ts e lib/analytics-server.ts).
- * Quem tem conta com o WhatsApp confirmado vai com o id da conta, o mesmo do site. Quem não tem vai com um hash do
- * número: o número nunca sai em texto aberto. Sem POSTHOG_KEY, nada é mandado.
+ * Quem tem conta com o WhatsApp confirmado vai com o id da conta, o mesmo do site, e um $identify liga o hash
+ * anônimo a essa conta. Quem não tem vai com um hash do número: o número nunca sai em texto aberto.
+ * Sem POSTHOG_KEY, nada é mandado. capture devolve a Promise: quem chama espera depois de já ter respondido no WhatsApp.
  */
 import { createHash } from 'node:crypto';
 
@@ -20,7 +21,9 @@ export function anonymousId(person: string): string {
   return `wa_${createHash('sha256').update(`figsom-analytics:${person}`).digest('hex').slice(0, 24)}`;
 }
 
-export type Analytics = { capture(event: BotEvent, who: { userId?: string; person: string }, properties?: Properties): void };
+export type Analytics = {
+  capture(event: BotEvent, who: { userId?: string; person: string }, properties?: Properties): Promise<void>;
+};
 
 /**
  * `defaults` vai em todo evento: hoje, a cota grátis do dia (`cota_base`), para comparar períodos com FREE_PER_DAY
@@ -33,35 +36,52 @@ export function createAnalytics(
   defaults: Properties = {},
 ): Analytics {
   const endpoint = `${host.replace(/\/+$/, '')}/i/v0/e/`;
-  return {
-    capture(event, who, properties = {}) {
-      if (!key) return;
-      const distinctId = who.userId ?? anonymousId(who.person);
-      const body = JSON.stringify({
-        api_key: key,
-        event,
-        distinct_id: distinctId,
-        timestamp: new Date().toISOString(),
-        properties: {
-          ...defaults,
-          ...properties,
-          tem_conta: !!who.userId,
-          $lib: 'figsom-bot',
-          // Sem conta, não cria perfil de pessoa no PostHog: é só um hash.
-          ...(who.userId ? {} : { $process_person_profile: false }),
-        },
-      });
-      // Nunca segura o atendimento: manda em segundo plano e só registra a falha.
-      void fetch(endpoint, {
+  const identified = new Set<string>();
+
+  async function post(event: string, distinctId: string, properties: Properties): Promise<boolean> {
+    try {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body,
+        body: JSON.stringify({
+          api_key: key,
+          event,
+          distinct_id: distinctId,
+          timestamp: new Date().toISOString(),
+          properties,
+        }),
         signal: AbortSignal.timeout(5_000),
-      })
-        .then((response) => {
-          if (!response.ok) onError(`PostHog recusou ${event}: ${response.status}`);
-        })
-        .catch((error: unknown) => onError(`Não consegui mandar ${event}: ${error instanceof Error ? error.message : String(error)}`));
+      });
+      if (!response.ok) {
+        onError(`PostHog recusou ${event}: ${response.status}`);
+        return false;
+      }
+      return true;
+    } catch (error: unknown) {
+      onError(`Não consegui mandar ${event}: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  }
+
+  return {
+    async capture(event, who, properties = {}) {
+      if (!key) return;
+      const distinctId = who.userId ?? anonymousId(who.person);
+      if (who.userId && !identified.has(who.userId)) {
+        const linked = await post('$identify', who.userId, {
+          $anon_distinct_id: anonymousId(who.person),
+          $lib: 'figsom-bot',
+        });
+        if (linked) identified.add(who.userId);
+      }
+      await post(event, distinctId, {
+        ...defaults,
+        ...properties,
+        tem_conta: !!who.userId,
+        $lib: 'figsom-bot',
+        // Sem conta, não cria perfil de pessoa no PostHog: é só um hash.
+        ...(who.userId ? {} : { $process_person_profile: false }),
+      });
     },
   };
 }

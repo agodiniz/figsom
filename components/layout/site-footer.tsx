@@ -4,6 +4,7 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { InstallButton } from "@/components/install/install-button"
 import { Button } from "@/components/ui/button"
+import { creditsHref } from "@/lib/bot-attribution"
 
 export function SiteFooter() {
   return (
@@ -25,7 +26,7 @@ export function SiteFooter() {
             asChild
             className="h-12 w-full bg-[#25D366] px-5 text-[#111B21] hover:bg-[#1ebe5d] sm:h-11 sm:w-auto sm:self-start"
           >
-            <Link href="/creditos">
+            <Link href={creditsHref("rodape")}>
               <AnimatedIcon icon={DollarSignIcon} size={18} />
               Comprar créditos
             </Link>

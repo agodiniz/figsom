@@ -89,6 +89,11 @@ function Editor() {
   const [visibility, setVisibility] = useState<Visibility>("publica")
   // Link do TikTok/Instagram de onde veio o vídeo (nulo para vídeo do aparelho): a busca do feed acha por ele.
   const [originLink, setOriginLink] = useState<string | null>(null)
+  const logado = Boolean(session?.user)
+
+  function failSticker(erro: string, origem = videoOrigin(originLink)) {
+    track("figurinha_falhou", { erro, origem, logado })
+  }
   const categoryRef = useRef<HTMLFieldSetElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const doneRef = useRef<HTMLElement>(null)
@@ -155,6 +160,7 @@ function Editor() {
     const message = validateSourceFile(file)
     if (message) {
       setError(message)
+      failSticker("arquivo", link ? videoOrigin(link) : "arquivo")
       return
     }
     setError(null)
@@ -164,6 +170,7 @@ function Editor() {
       if (next.duration < MIN_DURATION_SECONDS) {
         URL.revokeObjectURL(next.url)
         setError("Esse vídeo é curto demais.")
+        failSticker("curto", link ? videoOrigin(link) : "arquivo")
         return
       }
       setSource((previous) => {
@@ -186,6 +193,7 @@ function Editor() {
       if (!heavyPhone) void loadWarmup()
     } catch {
       setError("Não consegui ler esse vídeo. Tenta outro MP4, MOV ou WebM.")
+      failSticker("leitura", link ? videoOrigin(link) : "arquivo")
     } finally {
       setReading(false)
       if (inputRef.current) inputRef.current.value = ""
@@ -293,7 +301,11 @@ function Editor() {
       setSealedUrl(sealed ? URL.createObjectURL(sealed) : null)
       setPhase("done")
       ready.play()
-      track("figurinha_criada", { origem: videoOrigin(originLink), duracao: Math.round(duration * 10) / 10 })
+      track("figurinha_criada", {
+        origem: videoOrigin(originLink),
+        duracao: Math.round(duration * 10) / 10,
+        logado,
+      })
       if (full.size > MAX_PUBLISH_VIDEO_BYTES || !whatsapp) {
         setPublish({
           status: "failed",
@@ -308,6 +320,7 @@ function Editor() {
     } catch (exportError) {
       ready.cancel()
       console.error(exportError)
+      failSticker("exportacao")
       setPhase("edit")
       setError(
         exportError instanceof Error && /Não consegui|aparelho|prévia|HEVC/i.test(exportError.message)
@@ -514,6 +527,7 @@ function Editor() {
           <ReceiveAction
             publish={publish}
             downloadHref={withSeal && sealedUrl ? sealedUrl : (whatsappUrl ?? resultUrl)}
+            comSelo={Boolean(withSeal && sealedUrl)}
           />
           {publish.status === "published" && signedIn ? (
             <InviteNudge stickerId={publish.id} isPrivate={isPrivate} />
@@ -823,7 +837,15 @@ function PublishStatus({
  * Uma ação só: receber a figurinha com som pelo nosso número. Sem publicação ou sem número
  * configurado, o arquivo é baixado, para a figurinha não se perder.
  */
-function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downloadHref: string }) {
+function ReceiveAction({
+  publish,
+  downloadHref,
+  comSelo,
+}: {
+  publish: PublishState
+  downloadHref: string
+  comSelo: boolean
+}) {
   const botDown = useBotDown()
   const botNumber = useBotNumber()
   const primary =
@@ -846,6 +868,7 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
           rel="noopener noreferrer"
           data-testid="receive-sound-sticker"
           className={primary}
+          onClick={() => track("bot_pedido_aberto", { lugar: "criar", com_selo: comSelo })}
         >
           <WhatsappIcon className="size-6" />
           Receber no WhatsApp
@@ -864,6 +887,7 @@ function ReceiveAction({ publish, downloadHref }: { publish: PublishState; downl
         href={downloadHref}
         download="figurinha-com-audio-whatsapp.mp4"
         className={primary}
+        onClick={() => track("mp4_baixado", { botao: "baixar", com_selo: comSelo })}
       >
         <AnimatedIcon icon={DownloadIcon} />
         Baixar figurinha

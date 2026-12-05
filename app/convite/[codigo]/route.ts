@@ -19,6 +19,6 @@ export async function GET(request: Request, { params }: RouteContext<"/convite/[
   if (!inviterId) return response
 
   response.cookies.set(INVITE_COOKIE, code, inviteCookieOptions(request))
-  trackInviteOpened(request, inviterId, "link")
+  await trackInviteOpened(request, inviterId, "link")
   return response
 }
