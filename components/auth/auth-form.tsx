@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label"
 import { ageRange, track } from "@/lib/analytics"
 import { authClient, authErrorMessage } from "@/lib/auth-client"
 import { safeReturnPath } from "@/lib/return-path"
+import { sessionEntryPath } from "@/lib/session-entry"
 import {
   formatPhone,
   MAX_NAME,
@@ -75,7 +76,7 @@ export function AuthForm({
   const [sentTo, setSentTo] = useState<string | null>(null)
   const strengthId = useId()
   const hintId = useId()
-  const destination = safeReturnPath(returnTo) ?? "/"
+  const destination = sessionEntryPath(safeReturnPath(returnTo) ?? "/")
   const signingUp = mode === "cadastro"
   const started = useRef(false)
 

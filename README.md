@@ -168,8 +168,9 @@ para valer entre as instâncias da Vercel. As rotas do site usam o mesmo esquema
 
 ### Home de quem entrou
 
-A home logada ([components/home/signed-in-home.tsx](components/home/signed-in-home.tsx)) mostra o que aconteceu
-com as figurinhas da pessoa, não um botão de criar (criar fica na barra de baixo e, no desktop, no topo):
+Quem está conectado e abre `/` vai para `/criar`. A landing continua em `/` para quem não entrou. A home social
+([components/home/signed-in-home.tsx](components/home/signed-in-home.tsx)) ficou em `/inicio` (Para você, no menu da
+conta e no topo no desktop) e mostra o que aconteceu com as figurinhas da pessoa:
 
 - **Sua figurinha**: a que teve movimento de outras pessoas mais recente, ou a mais nova. Sem movimento, "Ninguém
   ouviu ainda" e "Mandar no WhatsApp"; com movimento, quantas pessoas ouviram, quem reagiu ou comentou e "Mandar de

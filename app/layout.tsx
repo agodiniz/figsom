@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
+import { OldFeedLinks } from "@/components/home/old-feed-links"
 import { InviteLinks } from "@/components/invite/invite-links"
 import { AnalyticsIdentify } from "@/components/analytics/identify"
 import { FREE_PER_DAY } from "@/lib/free-quota"
@@ -78,6 +79,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <WhatsappConfirmPrompt />
         <ServiceWorker />
         <AnalyticsIdentify freePerDay={FREE_PER_DAY} />
+        {/* Links antigos da home (/#figurinha-…, /#feed). O # sobrevive ao redirect de / para /criar. */}
+        <OldFeedLinks />
         <InviteLinks />
         <PublishQueue />
         <PendingPixWatcher />

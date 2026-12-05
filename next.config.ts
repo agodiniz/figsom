@@ -1,4 +1,5 @@
 import type { NextConfig } from "next"
+import { rootEntryRedirects } from "./lib/session-entry"
 
 // Muda a cada deploy. Fica no ambiente para os processos do build usarem todos o mesmo valor.
 process.env.NEXT_PUBLIC_FIGSOM_BUILD ??=
@@ -78,12 +79,9 @@ const nextConfig: NextConfig = {
     },
   },
   // O extrato passou a morar na Carteira, e o feed saiu da home (buscas compartilhadas continuam valendo).
+  // Quem tem o cookie da sessão e abre / cai em /criar (lib/session-entry.ts). A busca (?q, ?categoria) vem antes.
   async redirects() {
-    return [
-      { source: "/creditos/extrato", destination: "/carteira", permanent: true },
-      { source: "/", has: [{ type: "query", key: "q" }], destination: "/feed", permanent: true },
-      { source: "/", has: [{ type: "query", key: "categoria" }], destination: "/feed", permanent: true },
-    ]
+    return [{ source: "/creditos/extrato", destination: "/carteira", permanent: true }, ...rootEntryRedirects()]
   },
   async rewrites() {
     return [

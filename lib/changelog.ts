@@ -6,6 +6,14 @@ export type ReleaseNote = { id: string; title: string; items: string[] }
  */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    id: "2026-12-05-criar-na-entrada",
+    title: "Abrir já é criar",
+    items: [
+      "Quem está conectado cai direto em Criar figurinha.",
+      "O que aconteceu com as suas, o tema do dia e os destaques ficam em Para você, no menu da conta.",
+    ],
+  },
+  {
     id: "2026-12-04-comentarios",
     title: "Comente nas figurinhas",
     items: [

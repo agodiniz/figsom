@@ -6,6 +6,7 @@ import { DropdownMenu } from "radix-ui"
 import { useSyncExternalStore } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { HeartIcon } from "@/components/icons/heart"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { LogoutIcon } from "@/components/icons/logout"
@@ -103,6 +104,16 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
             <span className="block truncate text-sm font-normal text-[#111B21]/60">{user.email}</span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="my-1 h-px bg-[#111B21]/8" />
+          <DropdownMenu.Item asChild>
+            <Link
+              href="/inicio"
+              data-testid="account-for-you"
+              className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+            >
+              <AnimatedIcon icon={HeartIcon} size={18} trigger="[role='menuitem']" />
+              Para você
+            </Link>
+          </DropdownMenu.Item>
           {needsConfirm ? (
             <DropdownMenu.Item
               data-testid="account-confirm-whatsapp"

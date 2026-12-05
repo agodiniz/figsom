@@ -23,7 +23,7 @@ const ENGINE_FILES = [
 const PUBLIC_PAGES = ["/", "/criar", "/feed", "/entrar", "/cadastro", "/termos", "/privacidade", "/cookies"]
 // Mostram figurinhas numa ordem nova a cada carregamento.
 const MIXED_PAGES = ["/", "/feed"]
-const PRIVATE_PAGES = ["/figurinhas", "/pacotes", "/carteira", "/creditos"]
+const PRIVATE_PAGES = ["/figurinhas", "/pacotes", "/carteira", "/creditos", "/inicio"]
 const PACK_PAGE = /^\/pacotes\/[0-9a-f-]{36}$/
 const DATA_PATHS = /^\/api\/(auth\/get-session|creditos|stickers|packs(\/[^/]+)?)$/
 // Mesma regra de lib/media-url.ts: Vercel Blob (as antigas) ou a URL pública do bucket R2.

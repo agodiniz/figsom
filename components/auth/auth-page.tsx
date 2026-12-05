@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { ACCOUNT_EXTRA_PER_DAY } from "@/lib/free-quota"
 import { INVITE_COOKIE, inviterNameByCode } from "@/lib/invites"
 import { safeReturnPath } from "@/lib/return-path"
+import { redirectForSession } from "@/lib/session-entry"
 import { formatPhone } from "@/lib/signup-rules"
 import { linkPhone, WHATSAPP_LINK_COOKIE } from "@/lib/whatsapp-link"
 
@@ -41,7 +42,7 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
   const params = await searchParams
   const raw = Array.isArray(params.volta) ? params.volta[0] : params.volta
   const returnTo = safeReturnPath(raw) ?? undefined
-  if (await getCurrentUser()) redirect(returnTo ?? "/")
+  if (await getCurrentUser()) redirect(redirectForSession(returnTo))
   if (mode === "entrar" && params.senha === "nova") {
     return (
       <div className="grid gap-5">

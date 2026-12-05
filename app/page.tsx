@@ -1,27 +1,33 @@
 import { Suspense } from "react"
+import { redirect } from "next/navigation"
 import { Landing } from "@/components/home/landing"
-import { OldFeedLinks } from "@/components/home/old-feed-links"
-import { SignedInHome } from "@/components/home/signed-in-home"
 import { getCurrentUser } from "@/lib/auth"
+import { sessionEntryPath } from "@/lib/session-entry"
 
 /**
- * A home muda com a sessão: quem entrou vê a home logada (o que aconteceu com a figurinha dela, tema do dia, amigos,
- * destaques, pacote do grupo e convite); quem não entrou vê a landing. A sessão é lida no pedido, então tudo fica atrás do Suspense.
+ * Quem não entrou vê a landing. Quem entrou vai para /criar (a home social ficou em /inicio).
+ * O cookie da sessão também redireciona no next.config, antes da página; isto cobre a navegação
+ * pelo app, quando o pedido chega aqui com a sessão conferida. A query segue junto.
  */
-export default function Home() {
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <div>
-      <OldFeedLinks />
-      <Suspense fallback={<HomeSkeleton />}>
-        <HomeForViewer />
-      </Suspense>
-    </div>
+    <Suspense fallback={<HomeSkeleton />}>
+      <HomeForViewer searchParams={searchParams} />
+    </Suspense>
   )
 }
 
-async function HomeForViewer() {
+async function HomeForViewer({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const user = await getCurrentUser()
-  return user ? <SignedInHome user={user} /> : <Landing />
+  if (!user) return <Landing />
+  const params = await searchParams
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string") query.append(key, value)
+    else if (Array.isArray(value)) for (const item of value) query.append(key, item)
+  }
+  const qs = query.toString()
+  redirect(sessionEntryPath(qs ? `/?${qs}` : "/"))
 }
 
 function HomeSkeleton() {

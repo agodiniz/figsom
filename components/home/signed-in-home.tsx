@@ -18,9 +18,9 @@ import {
 } from "@/lib/home-activity"
 
 /**
- * A home de quem entrou. O próximo gesto é mandar, ouvir ou reagir: no topo, o que aconteceu com a figurinha da
- * pessoa (quem ouviu, reagiu, comentou ou pediu); depois o tema do dia, quem passou pelas suas, destaques da galera,
- * o pacote do grupo e o convite. Criar fica na barra de baixo (e no topo, no desktop); o saldo, no selo do topo.
+ * A home social de quem entrou, em /inicio. O próximo gesto é mandar, ouvir ou reagir: no topo, o que aconteceu com
+ * a figurinha da pessoa (quem ouviu, reagiu, comentou ou pediu); depois o tema do dia, quem passou pelas suas,
+ * destaques da galera, o pacote do grupo e o convite. Abrir / com sessão vai para /criar. O saldo fica no selo do topo.
  * Sem ofensiva, ranking, placar ou pontos: nada aqui conta posição nem cobra volta diária.
  * A ativação do WhatsApp fica na faixa do topo (components/account/whatsapp-confirm-banner.tsx).
  */
