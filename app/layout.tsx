@@ -13,6 +13,7 @@ import { FloatingActions } from "@/components/layout/floating-actions"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
 import { AppUpdate } from "@/components/pwa/app-update"
+import { BotBackNotice } from "@/components/pwa/bot-back-notice"
 import { BotNotice } from "@/components/pwa/bot-notice"
 import { LowBalance } from "@/components/pwa/low-balance"
 import { PendingPixWatcher } from "@/components/pwa/pending-pix"
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />
           <BotNotice />
+          <BotBackNotice />
           <WhatsappConfirmBanner />
           <LowBalance />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4">

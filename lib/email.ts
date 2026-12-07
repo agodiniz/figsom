@@ -60,11 +60,24 @@ function firstName(name: string | null | undefined) {
   return (name ?? "").trim().split(/\s+/)[0] || "oi"
 }
 
-async function send(input: { to: string; subject: string; html: string; text: string }) {
+async function send(input: {
+  to: string
+  subject: string
+  html: string
+  text: string
+  replyTo?: string
+}) {
   const smtp = smtpSettings()
   if (smtp) {
     const from = process.env.EMAIL_FROM?.trim() || `${SENDER_NAME} <${smtp.user}>`
-    await gmail(smtp).sendMail({ from, to: input.to, subject: input.subject, html: input.html, text: input.text })
+    await gmail(smtp).sendMail({
+      from,
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+      text: input.text,
+      replyTo: input.replyTo,
+    })
     return
   }
   const resend = resendSettings()
@@ -72,7 +85,14 @@ async function send(input: { to: string; subject: string; html: string; text: st
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${resend.key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: resend.from, to: [input.to], subject: input.subject, html: input.html, text: input.text }),
+    body: JSON.stringify({
+      from: resend.from,
+      to: [input.to],
+      subject: input.subject,
+      html: input.html,
+      text: input.text,
+      reply_to: input.replyTo,
+    }),
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   })
@@ -129,35 +149,134 @@ export async function sendModerationAlert(subject: string, lines: string[]) {
   }
 }
 
-function layout(title: string, paragraphs: string[], action: { label: string; url: string }, footer: string) {
-  const url = escapeHtml(action.url)
-  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#F0F2F5;font-family:Arial,Helvetica,sans-serif;color:#111B21">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:24px;padding:32px">
-<tr><td>
-<h1 style="margin:0 0 16px;font-size:22px">${escapeHtml(title)}</h1>
-${paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${p}</p>`).join("")}
-<p style="margin:24px 0"><a href="${url}" style="display:inline-block;background:#25D366;color:#103928;font-weight:bold;text-decoration:none;padding:14px 24px;border-radius:999px">${escapeHtml(action.label)}</a></p>
-<p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:#667781">Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all">${url}</span></p>
-<p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#667781">${escapeHtml(footer)}</p>
-</td></tr></table></td></tr></table></body></html>`
+const FONT = "'Figtree',Arial,Helvetica,sans-serif"
+const HELP_TEXT = "Precisa de ajuda? É só responder este e-mail. Uma pessoa do time lê e responde."
+
+/** Para onde vão as respostas: SUPPORT_EMAIL, ou o próprio endereço do Gmail que envia. */
+function supportAddress() {
+  return process.env.SUPPORT_EMAIL?.trim() || smtpSettings()?.user || null
+}
+
+/**
+ * Modelo com a cara do site: fundo creme, logo e nome no topo, cartão branco, botão verde e, embaixo, o convite para
+ * responder o e-mail em caso de dúvida. Tabelas e estilos inline, que é o que os leitores de e-mail aceitam.
+ * A logo é o ícone do app no próprio site (fundo creme igual ao do e-mail), por link: anexo aparece como arquivo
+ * no Gmail. `fallbackLink` escreve o endereço do botão por extenso, só onde ele carrega um código (confirmação, senha).
+ */
+type Template = {
+  title: string
+  paragraphs: string[]
+  action: { label: string; url: string }
+  footer: string
+  fallbackLink?: boolean
+}
+
+function brandLayout(input: Template) {
+  const url = escapeHtml(input.action.url)
+  const logo = escapeHtml(`${new URL(input.action.url).origin}/icons/icon-192.png`)
+  const fallback = input.fallbackLink
+    ? `<p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#667781">Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all">${url}</span></p>`
+    : ""
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(input.title)}</title></head>
+<body style="margin:0;padding:0;background:#FCF5EB;font-family:${FONT};color:#111B21">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FCF5EB"><tr><td align="center" style="padding:28px 16px 40px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+<tr><td style="padding:0 0 16px">
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+    <td style="padding-right:6px;vertical-align:middle"><img src="${logo}" width="48" height="48" alt="" style="display:block;border:0"></td>
+    <td style="vertical-align:middle;font-family:${FONT};font-size:20px;font-weight:bold;letter-spacing:-0.3px;color:#111B21">Figurinhas <span style="color:#008069">com áudio</span></td>
+  </tr></table>
+</td></tr>
+<tr><td style="background:#FFFFFF;border-radius:28px;padding:32px 28px;border:1px solid #EDE6DB">
+  <h1 style="margin:0 0 18px;font-family:${FONT};font-size:24px;line-height:1.25;letter-spacing:-0.3px;color:#111B21">${escapeHtml(input.title)}</h1>
+  ${input.paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#111B21">${p}</p>`).join("\n  ")}
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 8px"><tr><td style="background:#25D366;border-radius:999px">
+    <a href="${url}" style="display:inline-block;padding:15px 28px;font-family:${FONT};font-size:16px;font-weight:bold;color:#103928;text-decoration:none">${escapeHtml(input.action.label)}</a>
+  </td></tr></table>
+  ${fallback}
+</td></tr>
+<tr><td style="padding:16px 0 0">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#D9FDD3;border-radius:20px;padding:16px 20px;font-size:15px;line-height:1.5;color:#103928">
+    <strong>Precisa de ajuda?</strong> É só responder este e-mail. Uma pessoa do time lê e responde.
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.55;color:#667781;text-align:center">${escapeHtml(input.footer)}</td></tr>
+</table>
+</td></tr></table>
+</body></html>`
+}
+
+/** Versão só texto do mesmo modelo: parágrafos sem HTML, o botão como endereço, a ajuda e o rodapé. */
+function plainText(input: Template) {
+  return [
+    ...input.paragraphs.map((p) => p.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))),
+    `${input.action.label}: ${input.action.url}`,
+    HELP_TEXT,
+    input.footer,
+  ].join("\n\n")
+}
+
+export type EmailContent = { subject: string; html: string; text: string }
+
+function render(subject: string, template: Template): EmailContent {
+  return { subject, html: brandLayout(template), text: plainText(template) }
+}
+
+export function verificationEmail(user: { name?: string | null }, url: string) {
+  return render("Confirme seu e-mail · Figurinhas com áudio", {
+    title: "Confirme seu e-mail",
+    paragraphs: [
+      `Olá, ${escapeHtml(firstName(user.name))}!`,
+      "Toque no botão para confirmar seu e-mail e entrar na sua conta do Figurinhas com áudio.",
+    ],
+    action: { label: "Confirmar e-mail", url },
+    footer: "O link vale por 1 hora. Se você não criou essa conta, pode ignorar este e-mail.",
+    fallbackLink: true,
+  })
+}
+
+export function resetPasswordEmail(user: { name?: string | null }, url: string) {
+  return render("Criar uma nova senha · Figurinhas com áudio", {
+    title: "Criar uma nova senha",
+    paragraphs: [
+      `Olá, ${escapeHtml(firstName(user.name))}!`,
+      "Recebemos um pedido para trocar a senha da sua conta. Toque no botão para criar uma nova.",
+    ],
+    action: { label: "Criar nova senha", url },
+    footer: "O link vale por 1 hora e funciona uma vez. Se você não pediu, ignore este e-mail: sua senha continua a mesma.",
+    fallbackLink: true,
+  })
+}
+
+/**
+ * Aviso único de que o bot voltou com número novo (scripts/bot-voltou-email.ts). Quem ainda não ativou o WhatsApp
+ * fica sabendo que já dá para tentar de novo (as tentativas no número antigo ficaram sem resposta); quem já ativou,
+ * que tudo continua igual. Sem o número, sem link de login e sem "ative sua conta" no assunto: menos cara de golpe.
+ */
+export function botBackEmail(user: { name?: string | null }, input: { siteUrl: string; needsActivation: boolean }) {
+  return render("O bot do Figurinhas com áudio voltou", {
+    title: "O bot voltou!",
+    paragraphs: [
+      `Olá, ${escapeHtml(firstName(user.name))}!`,
+      "O bot do WhatsApp ficou fora do ar e já voltou, com um número novo.",
+      input.needsActivation
+        ? "Se você tentou ativar sua conta nesses dias e não teve resposta, a falha foi nossa. Já funciona de novo: é só abrir o site e tentar outra vez. Leva uns 10 segundos."
+        : "Para pedir suas figurinhas, use os botões do site: eles já abrem a conversa com o número novo. Sua conta, seus créditos e suas figurinhas continuam do mesmo jeito.",
+    ],
+    action: { label: "Abrir o site", url: input.siteUrl },
+    footer:
+      "Você recebeu este e-mail porque tem conta no Figurinhas com áudio. É um aviso único sobre o serviço; não mandamos propaganda por aqui.",
+  })
+}
+
+async function deliver(to: string, email: EmailContent) {
+  await send({ to, ...email, replyTo: supportAddress() ?? undefined })
 }
 
 export async function sendVerificationEmail(user: { email: string; name?: string | null }, url: string) {
-  const name = escapeHtml(firstName(user.name))
   try {
     await allowSend(user.email)
-    await send({
-      to: user.email,
-      subject: "Confirme seu e-mail · Figurinhas com áudio",
-      html: layout(
-        "Confirme seu e-mail",
-        [`Olá, ${name}!`, "Toque no botão para confirmar seu e-mail e entrar na sua conta do Figurinhas com áudio."],
-        { label: "Confirmar e-mail", url },
-        "O link vale por 1 hora. Se você não criou essa conta, pode ignorar este e-mail.",
-      ),
-      text: `Olá, ${firstName(user.name)}!\n\nConfirme seu e-mail do Figurinhas com áudio: ${url}\n\nO link vale por 1 hora. Se você não criou essa conta, ignore este e-mail.`,
-    })
+    await deliver(user.email, verificationEmail(user, url))
   } catch (error) {
     console.error("verification email failed", safeErrorMessage(error))
     throw error
@@ -165,22 +284,37 @@ export async function sendVerificationEmail(user: { email: string; name?: string
 }
 
 export async function sendResetPasswordEmail(user: { email: string; name?: string | null }, url: string) {
-  const name = escapeHtml(firstName(user.name))
   try {
     await allowSend(user.email)
-    await send({
-      to: user.email,
-      subject: "Criar uma nova senha · Figurinhas com áudio",
-      html: layout(
-        "Criar uma nova senha",
-        [`Olá, ${name}!`, "Recebemos um pedido para trocar a senha da sua conta. Toque no botão para criar uma nova."],
-        { label: "Criar nova senha", url },
-        "O link vale por 1 hora e funciona uma vez. Se você não pediu, ignore este e-mail: sua senha continua a mesma.",
-      ),
-      text: `Olá, ${firstName(user.name)}!\n\nPara criar uma nova senha do Figurinhas com áudio, abra: ${url}\n\nO link vale por 1 hora. Se você não pediu, ignore este e-mail.`,
-    })
+    await deliver(user.email, resetPasswordEmail(user, url))
   } catch (error) {
     console.error("reset email failed", safeErrorMessage(error))
     throw error
   }
+}
+
+export async function sendBotBackEmail(
+  user: { email: string; name?: string | null },
+  input: { siteUrl: string; needsActivation: boolean },
+) {
+  await allowSend(user.email)
+  await deliver(user.email, botBackEmail(user, input))
+}
+
+/**
+ * Teste de todos os modelos para quem cuida do site (scripts/email-modelos.ts --teste=...). Sem os tetos por
+ * endereço, que existem contra abuso pelo site: este só roda na mão, com acesso ao servidor. Conta no teto diário.
+ */
+export async function sendTemplateSamples(to: string, siteUrl: string) {
+  const samples: EmailContent[] = [
+    verificationEmail({ name: "Teste" }, `${siteUrl}/api/auth/verify-email?token=exemplo`),
+    resetPasswordEmail({ name: "Teste" }, `${siteUrl}/redefinir-senha?token=exemplo`),
+    botBackEmail({ name: "Teste" }, { siteUrl, needsActivation: true }),
+    botBackEmail({ name: "Teste" }, { siteUrl, needsActivation: false }),
+  ]
+  for (const email of samples) {
+    if (!(await sharedRateLimit("email-day", dailyLimit(), DAY)).ok) throw new EmailError("Teto diário de e-mails do site atingido.")
+    await deliver(to, { ...email, subject: `[Teste] ${email.subject}` })
+  }
+  return samples.length
 }

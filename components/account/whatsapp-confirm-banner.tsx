@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { useBotDown } from "@/hooks/use-bot-down"
 import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
+import { botBackActive } from "@/lib/bot-back"
 import { openConfirmPrompt } from "@/lib/phone-status"
 import { botNumber } from "@/lib/whatsapp-bot"
 
@@ -24,11 +25,20 @@ export function WhatsappConfirmBanner() {
     <div role="status" data-testid="whatsapp-confirm-banner" className="border-b border-[#8a5a00]/15 bg-[#FFF3D6] text-[#5c3d00]">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 text-sm leading-snug">
         <WhatsappIcon className="size-5 shrink-0 text-[#1DAA61]" />
-        <p className="min-w-0 flex-1">
-          <strong>Ative sua conta no WhatsApp.</strong>{" "}
-          <span className="hidden sm:inline">Confirme seu número para o bot reconhecer sua conta e ganhe mais grátis por dia. Leva uns 10 segundos.</span>
-          <span className="sm:hidden">Confirme o número e ganhe mais grátis.</span>
-        </p>
+        {botBackActive() ? (
+          // Até BOT_BACK_UNTIL: o bot voltou com número novo. Quem tentou ativar no antigo não teve resposta.
+          <p className="min-w-0 flex-1">
+            <strong>O bot voltou, com número novo.</strong>{" "}
+            <span className="hidden sm:inline">Se você tentou ativar sua conta e não teve resposta, tente de novo: agora funciona. Leva uns 10 segundos.</span>
+            <span className="sm:hidden">Ative sua conta: agora funciona.</span>
+          </p>
+        ) : (
+          <p className="min-w-0 flex-1">
+            <strong>Ative sua conta no WhatsApp.</strong>{" "}
+            <span className="hidden sm:inline">Confirme seu número para o bot reconhecer sua conta e ganhe mais grátis por dia. Leva uns 10 segundos.</span>
+            <span className="sm:hidden">Confirme o número e ganhe mais grátis.</span>
+          </p>
+        )}
         <button
           type="button"
           onClick={openConfirmPrompt}
