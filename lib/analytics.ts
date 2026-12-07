@@ -26,6 +26,8 @@ export type ClientEvent =
   | "convite_enviado_whatsapp"
   | "convite_compartilhado"
   | "pacote_compartilhado"
+  | "oferta_creditos_mostrada"
+  | "oferta_creditos_clicada"
 
 type Properties = Record<string, string | number | boolean | null>
 

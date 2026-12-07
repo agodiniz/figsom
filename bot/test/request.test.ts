@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { JobQueue, LruCache, NO_FREE_SHORT_TEXT, packShortText, parseStickerCode, SenderLimiter } from '../src/request.ts';
+import {
+  JobQueue, LruCache, NO_FREE_SHORT_TEXT, packShortText, parseStickerCode, parseStickerRef, SenderLimiter,
+} from '../src/request.ts';
 
 const ID = '3f2b8c1e-9a4d-4e2f-8b7c-1d2e3f4a5b6c';
 
@@ -52,6 +54,16 @@ test('fila recusa pedido duplicado do mesmo chat e respeita o teto', async () =>
 test('o texto que o site escreve é o que o bot entende', async () => {
   const { stickerRequestText } = await import('../../lib/whatsapp-bot.ts');
   assert.equal(parseStickerCode(stickerRequestText(ID)), ID);
+  assert.equal(parseStickerRef(stickerRequestText(ID)), undefined);
+  assert.equal(parseStickerCode(stickerRequestText(ID, 'ab12cd34')), ID);
+  assert.equal(parseStickerRef(stickerRequestText(ID, 'ab12cd34')), 'ab12cd34');
+});
+
+test('the site ref only counts right after the sticker code and with 8 characters', () => {
+  assert.equal(parseStickerRef(`#ab12cd34 FIG-${ID}`), undefined);
+  assert.equal(parseStickerRef(`FIG-${ID} #ab12cd3`), undefined);
+  assert.equal(parseStickerRef(`FIG-${ID} #ab12cd345`), undefined);
+  assert.equal(parseStickerRef(`FIG-${ID} #AB12CD34`), 'ab12cd34');
 });
 
 test('pack code is read from the site text and does not match a sticker code', async () => {

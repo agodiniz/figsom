@@ -25,6 +25,7 @@ import {
   whatsappFile,
 } from "@/lib/whatsapp-share"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
+import { tagBotRequest } from "@/lib/bot-ref"
 
 const VIDEO_HINT = "Baixamos o vídeo. No WhatsApp, toque no clipe e anexe o arquivo."
 
@@ -143,7 +144,10 @@ export function WhatsappSendButton({
           rel="noopener noreferrer"
           data-testid="receive-sound-sticker"
           className={optionClass(true)}
-          onClick={() => track("bot_pedido_aberto", { lugar: "galeria", com_selo: withSeal })}
+          onClick={(event) => {
+            if (stickerId) tagBotRequest(event.currentTarget, stickerId, botNumber)
+            track("bot_pedido_aberto", { lugar: "galeria", com_selo: withSeal })
+          }}
         >
           <OptionContent
             icon={MessageCircleIcon}

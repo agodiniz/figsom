@@ -13,6 +13,7 @@ import { SaveToPack } from "@/components/packs/save-to-pack"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { shareSticker } from "@/lib/share-sticker"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
+import { tagBotRequest } from "@/lib/bot-ref"
 import { isSocialSticker, type Sticker } from "@/lib/types"
 
 type Layout = "rail" | "row"
@@ -74,6 +75,7 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
           data-testid="send-sticker"
           aria-label={`Receber ${title} com som no WhatsApp`}
           className={`group/send ${item}`}
+          onClick={(event) => tagBotRequest(event.currentTarget, sticker.id, botNumber)}
         >
           {whatsappContent}
         </a>

@@ -13,7 +13,11 @@ import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CREDIT_PACKAGES, discountPercent, findCreditPackage, pricePerCredit, type CreditPackage } from "@/lib/credit-packages"
-import { useBotDown } from "@/hooks/use-bot-down"
+import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
+import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
+import { tagBotRequest } from "@/lib/bot-ref"
+import { clearPendingSticker, readPendingSticker } from "@/lib/pending-sticker"
+import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { track } from "@/lib/analytics"
 import { readOrigem } from "@/lib/bot-attribution"
 import { authClient } from "@/lib/auth-client"
@@ -361,10 +365,7 @@ function PixCheckout({
           {option.credits} créditos entraram na sua carteira.
           {checkout.balance !== null ? ` Saldo agora: ${checkout.balance} créditos.` : null}
         </DialogDescription>
-        <p className="text-sm text-[#111B21]/65">Peça pelo bot no WhatsApp: cada figurinha com som usa 1 crédito.</p>
-        <Button type="button" className="mt-1 h-11 w-full" onClick={onDone}>
-          Pronto
-        </Button>
+        <PendingStickerAction onDone={onDone} />
       </div>
     )
   }
@@ -438,6 +439,51 @@ function PixCheckout({
           </p>
         </div>
       ) : null}
+    </>
+  )
+}
+
+/**
+ * Depois do Pix pago: quem veio do editor sem grátis nem saldo (lib/pending-sticker.ts) recebe a figurinha que estava
+ * esperando com um toque. Sem figurinha guardada, só o lembrete de pedir pelo bot.
+ */
+function PendingStickerAction({ onDone }: { onDone: () => void }) {
+  const botDown = useBotDown()
+  const botNumber = useBotNumber()
+  const [stickerId] = useState(readPendingSticker)
+  const href = stickerId && !botDown ? soundStickerChatHref(stickerId, botNumber) : null
+  if (!stickerId || !href) {
+    return (
+      <>
+        <p className="text-sm text-[#111B21]/65">Peça pelo bot no WhatsApp: cada figurinha com som usa 1 crédito.</p>
+        <Button type="button" className="mt-1 h-11 w-full" onClick={onDone}>
+          Pronto
+        </Button>
+      </>
+    )
+  }
+  return (
+    <>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="receive-pending-sticker"
+        onClick={(event) => {
+          tagBotRequest(event.currentTarget, stickerId, botNumber)
+          track("bot_pedido_aberto", { lugar: "compra", com_selo: false })
+          // Fechar aqui tiraria o link da página antes de o navegador abri-lo: o Pronto fica embaixo.
+          clearPendingSticker()
+        }}
+        className="mt-1 inline-flex h-12 w-full touch-manipulation items-center justify-center gap-2.5 rounded-full bg-[#25D366] px-5 text-base font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
+      >
+        <WhatsappIcon className="size-6" />
+        Receber a figurinha no WhatsApp
+      </a>
+      <p className="text-sm text-[#111B21]/65">A figurinha que você criou chega com som e sem selo, usando 1 crédito.</p>
+      <Button type="button" variant="ghost" className="h-11 w-full" onClick={onDone}>
+        Pronto
+      </Button>
     </>
   )
 }

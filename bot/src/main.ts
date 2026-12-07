@@ -26,7 +26,7 @@ import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
   BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, NO_FREE_SHORT_TEXT, noCreditsText, NOT_FOUND_TEXT,
   PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText, packShortText, packStartText, parseLinkRequest, parsePackCode,
-  parsePhoneCode, parseStickerCode, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
+  parsePhoneCode, parseStickerCode, parseStickerRef, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
   guestLimitText, guestShortText, oneTapQuery, sealOfferText, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText,
   type BotOrigem, type GuestOffer, type LinkRequest,
 } from './request.ts';
@@ -39,7 +39,7 @@ import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { SendHealth } from './send-health.ts';
 import { createHitStore, OnceNotice, personKey, SharedDailyQuota, SharedLimiter } from './shared-limits.ts';
-import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
+import { createPackLookup, createRefLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
 import { createTraceLog, newTraceId, type Origin } from './trace.ts';
 import { addStickerMetadata } from './webp.ts';
 
@@ -87,6 +87,7 @@ if (!DATABASE_URL) {
 
 const findSticker = createStickerLookup(DATABASE_URL);
 const findPack = createPackLookup(DATABASE_URL);
+const findRef = createRefLookup(DATABASE_URL);
 const queue = new JobQueue(MAX_PENDING);
 /** Limites por pessoa no banco, valendo para os dois números (principal e reserva). Ver shared-limits.ts. */
 const hits = createHitStore(DATABASE_URL);
@@ -611,6 +612,12 @@ async function onMessage(message: WAMessage): Promise<void> {
     return;
   }
   const id = parseStickerCode(text);
+  // Pedido vindo do botão do site: os eventos desta pessoa, sem conta, passam a cair no navegador dela no PostHog.
+  const ref = id ? parseStickerRef(text) : undefined;
+  if (ref) {
+    const siteId = await findRef(ref);
+    if (siteId) analytics.linkSite(who, siteId);
+  }
   const linkRequest = id ? undefined : parseLinkRequest(text);
   if (linkRequest && 'error' in linkRequest) {
     await say(jid, linkRequest.error);

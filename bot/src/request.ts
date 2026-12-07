@@ -8,6 +8,16 @@ export function parseStickerCode(text: string): string | undefined {
   return CODE.exec(text)?.[1]?.toLowerCase();
 }
 
+const REF = /\bFIG-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s+#([a-z0-9]{8})\b/i;
+
+/**
+ * Código curto depois do código da figurinha ("FIG-<uuid> #abc12345"), que o site põe no botão do WhatsApp para
+ * ligar o pedido ao navegador no PostHog (lib/bot-ref.ts no site). Undefined quando não veio.
+ */
+export function parseStickerRef(text: string): string | undefined {
+  return REF.exec(text)?.[1]?.toLowerCase();
+}
+
 const PACK_CODE = /\bPACOTE-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
 
 /** Id do pacote no texto "… PACOTE-<uuid>", ou undefined. */

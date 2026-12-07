@@ -15,13 +15,24 @@ export function botNumber() {
   return normalizeBotNumber(process.env.NEXT_PUBLIC_FIGSOM_BOT_NUMBER)
 }
 
-export function stickerRequestText(stickerId: string) {
-  return `Quero esta figurinha com som 🔊 ${STICKER_CODE_PREFIX}${stickerId}`
+/**
+ * Código curto depois do código da figurinha ("FIG-<id> #abc12345"): liga o pedido no bot ao navegador que tocou no
+ * botão, para o PostHog (sql/033_bot_refs.sql). 8 letras minúsculas ou dígitos. O bot lê com o mesmo formato.
+ */
+export const BOT_REF = /^[a-z0-9]{8}$/
+
+export function isBotRef(value: unknown): value is string {
+  return typeof value === "string" && BOT_REF.test(value)
 }
 
-export function soundStickerChatHref(stickerId: string, number: string | null = botNumber()) {
+export function stickerRequestText(stickerId: string, ref?: string | null) {
+  const tag = ref && isBotRef(ref) ? ` #${ref}` : ""
+  return `Quero esta figurinha com som 🔊 ${STICKER_CODE_PREFIX}${stickerId}${tag}`
+}
+
+export function soundStickerChatHref(stickerId: string, number: string | null = botNumber(), ref?: string | null) {
   if (!number) return null
-  return `https://wa.me/${number}?text=${encodeURIComponent(stickerRequestText(stickerId))}`
+  return `https://wa.me/${number}?text=${encodeURIComponent(stickerRequestText(stickerId, ref))}`
 }
 
 /** Pacote inteiro: o bot manda todas as figurinhas do pacote, uma depois da outra. */

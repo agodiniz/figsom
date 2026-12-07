@@ -7,7 +7,7 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { creditsHref } from "@/lib/bot-attribution"
 import { authClient } from "@/lib/auth-client"
-import { setCreditStatus, type Recharge } from "@/lib/credit-status"
+import { setCreditStatus, type FreeStatus, type Recharge } from "@/lib/credit-status"
 import { cn } from "@/lib/utils"
 
 /** Evento que a loja dispara quando um Pix é pago, para o saldo do topo atualizar na hora. */
@@ -34,13 +34,18 @@ export function CreditBadge() {
         if (!response.ok) return
         const body = (await response.json()) as {
           balance?: number
-          free?: { left: number; perDay: number } | null
+          free?: FreeStatus | null
           recharge?: Recharge | null
         }
         if (stopped || typeof body.balance !== "number") return
         setBalance(body.balance)
         setFree(body.free ?? null)
-        setCreditStatus({ userId: userId as string, balance: body.balance, recharge: body.recharge ?? null })
+        setCreditStatus({
+          userId: userId as string,
+          balance: body.balance,
+          recharge: body.recharge ?? null,
+          free: body.free ?? null,
+        })
       } catch {
         // Sem rede: fica o último saldo.
       }

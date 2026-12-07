@@ -6,8 +6,9 @@ import { creditFailure } from "@/lib/credit-api"
 import { pixProvider } from "@/lib/pix"
 
 /**
- * GET: saldo de créditos do usuário, as grátis de hoje (o selo do topo mostra "2 de 3" quando o saldo zera), os pacotes
- * à venda e, com saldo baixo, o pacote sugerido para recarregar.
+ * GET: saldo de créditos do usuário, as grátis de hoje (o selo do topo mostra "2 de 3" quando o saldo zera; o editor
+ * usa `verified` e `unlock` para escolher entre ativar o WhatsApp e comprar), os pacotes à venda e, com saldo baixo, o
+ * pacote sugerido para recarregar.
  */
 export async function GET(request: Request) {
   const user = await requireUser(request)
@@ -18,7 +19,12 @@ export async function GET(request: Request) {
       pixProvider() ? rechargeOffer(user.id, balance).catch(() => null) : null,
       freeToday(user.id).catch(() => null),
     ])
-    return json({ balance, free: free ? { left: free.left, perDay: free.perDay } : null, packages: CREDIT_PACKAGES, recharge })
+    return json({
+      balance,
+      free: free ? { left: free.left, perDay: free.perDay, verified: free.verified, unlock: free.unlock } : null,
+      packages: CREDIT_PACKAGES,
+      recharge,
+    })
   } catch (error) {
     return creditFailure(error, "credit balance")
   }

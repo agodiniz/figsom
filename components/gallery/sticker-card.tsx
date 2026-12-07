@@ -14,6 +14,7 @@ import { formatClock } from "@/lib/format"
 import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
+import { tagBotRequest } from "@/lib/bot-ref"
 import { shareSticker } from "@/lib/share-sticker"
 import type { Sticker } from "@/lib/types"
 
@@ -208,6 +209,7 @@ export function StickerCard({
             aria-label={`Receber ${title} com som no WhatsApp`}
             title="Receber no WhatsApp"
             className={`group/send ${actionClass}`}
+            onClick={(event) => tagBotRequest(event.currentTarget, sticker.id, botNumber)}
           >
             <WhatsappIcon className={sendIconClass} />
           </a>

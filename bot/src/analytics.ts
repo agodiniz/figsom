@@ -1,7 +1,8 @@
 /**
  * Eventos do funil no PostHog, mandados pelo bot (os do site estão em lib/analytics.ts e lib/analytics-server.ts).
  * Quem tem conta com o WhatsApp confirmado vai com o id da conta, o mesmo do site, e um $identify liga o hash
- * anônimo a essa conta. Quem não tem vai com um hash do número: o número nunca sai em texto aberto.
+ * anônimo a essa conta. Quem não tem vai com o id anônimo do navegador de onde pediu (linkSite), quando o pedido trouxe
+ * o código do site, ou com um hash do número: o número nunca sai em texto aberto.
  * Sem POSTHOG_KEY, nada é mandado. capture devolve a Promise: quem chama espera depois de já ter respondido no WhatsApp.
  */
 import { createHash } from 'node:crypto';
@@ -23,7 +24,15 @@ export function anonymousId(person: string): string {
 
 export type Analytics = {
   capture(event: BotEvent, who: { userId?: string; person: string }, properties?: Properties): Promise<void>;
+  /**
+   * Liga a pessoa (sem conta) ao id anônimo do PostHog do navegador de onde veio o pedido (código "#abc12345" da
+   * mensagem). Daí em diante, os eventos dela sem conta vão com esse id, e o funil do site continua no bot.
+   */
+  linkSite(person: string, distinctId: string): void;
 };
+
+/** Pessoas lembradas com o id do site. Passando disso, as mais antigas saem: é só analytics. */
+const MAX_LINKED = 20_000;
 
 /**
  * `defaults` vai em todo evento: hoje, a cota grátis do dia (`cota_base`), para comparar períodos com FREE_PER_DAY
@@ -37,6 +46,7 @@ export function createAnalytics(
 ): Analytics {
   const endpoint = `${host.replace(/\/+$/, '')}/i/v0/e/`;
   const identified = new Set<string>();
+  const siteIds = new Map<string, string>();
 
   async function post(event: string, distinctId: string, properties: Properties): Promise<boolean> {
     try {
@@ -66,7 +76,7 @@ export function createAnalytics(
   return {
     async capture(event, who, properties = {}) {
       if (!key) return;
-      const distinctId = who.userId ?? anonymousId(who.person);
+      const distinctId = who.userId ?? siteIds.get(who.person) ?? anonymousId(who.person);
       if (who.userId && !identified.has(who.userId)) {
         const linked = await post('$identify', who.userId, {
           $anon_distinct_id: anonymousId(who.person),
@@ -82,6 +92,11 @@ export function createAnalytics(
         // Sem conta, não cria perfil de pessoa no PostHog: é só um hash.
         ...(who.userId ? {} : { $process_person_profile: false }),
       });
+    },
+    linkSite(person, distinctId) {
+      siteIds.delete(person);
+      siteIds.set(person, distinctId);
+      if (siteIds.size > MAX_LINKED) siteIds.delete(siteIds.keys().next().value!);
     },
   };
 }

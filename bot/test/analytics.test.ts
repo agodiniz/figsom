@@ -38,3 +38,24 @@ test('events go with the account id when there is one, and nothing is sent witho
   assert.equal((sent[2]!.body.properties as Record<string, unknown>).$process_person_profile, false);
   assert.ok(!JSON.stringify(sent).includes('5511912345678'));
 });
+
+test('a person without account linked to the site goes with the browser id, and the account still wins', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return new Response('{}');
+  }) as typeof fetch;
+  try {
+    const analytics = createAnalytics('phc_test');
+    analytics.linkSite('5511912345678', '0193-browser-id');
+    await analytics.capture('limite_gratis_mostrado', { person: '5511912345678' });
+    await analytics.capture('limite_gratis_mostrado', { person: '5511900000000' });
+    await analytics.capture('figurinha_enviada_bot', { userId: 'u1', person: '5511912345678' });
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(sent[0]!.distinct_id, '0193-browser-id');
+  assert.equal(sent[1]!.distinct_id, anonymousId('5511900000000'));
+  assert.equal(sent.at(-1)!.distinct_id, 'u1');
+});

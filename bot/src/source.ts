@@ -70,3 +70,21 @@ export function createPackLookup(databaseUrl: string, maxStickers = 30) {
     return { id, name: rows[0]!.name, stickers };
   };
 }
+
+/**
+ * Id anônimo do PostHog do navegador que tocou em "Receber no WhatsApp", pelo código curto da mensagem
+ * (sql/033_bot_refs.sql). Vale 1 dia. Undefined se não achou ou se o banco falhou: o evento fica no id do número.
+ */
+export function createRefLookup(databaseUrl: string) {
+  const sql = neon(databaseUrl);
+  return async function findRef(ref: string): Promise<string | undefined> {
+    try {
+      const rows = (await sql`
+        SELECT "distinctId" FROM bot_refs WHERE ref = ${ref} AND at > NOW() - INTERVAL '1 day' LIMIT 1
+      `) as { distinctId: string }[];
+      return rows[0]?.distinctId;
+    } catch {
+      return undefined;
+    }
+  };
+}
