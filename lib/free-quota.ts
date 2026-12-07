@@ -4,6 +4,12 @@
  */
 export const FREE_PER_DAY = Math.max(0, Number(process.env.FREE_PER_DAY ?? 3))
 
+/**
+ * Quantas das FREE_PER_DAY quem não tem conta com o WhatsApp confirmado pode usar. O resto só sai com a conta.
+ * Igual a FREE_GUEST_PER_DAY do bot; nunca passa da base.
+ */
+export const GUEST_FREE_PER_DAY = Math.min(FREE_PER_DAY, Math.max(0, Number(process.env.FREE_GUEST_PER_DAY ?? 1)))
+
 /** Grátis a mais por dia para a conta com o WhatsApp confirmado. Igual a ACCOUNT_EXTRA_PER_DAY do bot. */
 export const ACCOUNT_EXTRA_PER_DAY = Math.max(0, Number(process.env.ACCOUNT_EXTRA_PER_DAY ?? 2))
 
@@ -19,4 +25,19 @@ export function inviteExtraToday(convertedToday: number) {
 /** "3 figurinhas grátis" / "1 figurinha grátis". */
 export function freeStickersLabel(count = FREE_PER_DAY) {
   return count === 1 ? "1 figurinha grátis" : `${count} figurinhas grátis`
+}
+
+/** Grátis por dia de uma conta com o WhatsApp confirmado, sem contar convites. */
+export const ACCOUNT_FREE_PER_DAY = FREE_PER_DAY + ACCOUNT_EXTRA_PER_DAY
+
+/** A conta muda a cota: sem ela, há menos grátis do que com ela. */
+export const ACCOUNT_UNLOCKS_FREE = ACCOUNT_FREE_PER_DAY > GUEST_FREE_PER_DAY
+
+/**
+ * A regra em poucas palavras, para os textos do site: "1 grátis por dia sem conta, 5 com conta". Sem diferença entre
+ * as duas, só "3 figurinhas grátis por dia".
+ */
+export function freeRuleLabel() {
+  if (GUEST_FREE_PER_DAY >= FREE_PER_DAY && ACCOUNT_EXTRA_PER_DAY === 0) return `${freeStickersLabel()} por dia`
+  return `${GUEST_FREE_PER_DAY === 1 ? "1 grátis" : `${GUEST_FREE_PER_DAY} grátis`} por dia sem conta, ${ACCOUNT_FREE_PER_DAY} com conta`
 }

@@ -1,8 +1,8 @@
-import { FREE_PER_DAY } from "@/lib/free-quota"
+import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
 
 /**
  * Eventos do funil que só o servidor vê, mandados direto à API de captura do PostHog. O distinct_id é o id da
- * conta, o mesmo que o navegador usa em posthog.identify. Todo evento leva `cota_base` (FREE_PER_DAY), como os
+ * conta, o mesmo que o navegador usa em posthog.identify. Todo evento leva `cota_base` (FREE_PER_DAY) e `cota_sem_conta` (GUEST_FREE_PER_DAY), como os
  * do bot, para comparar períodos com cotas grátis diferentes.
  *
  * O envio é esperado (await) antes da função da Vercel responder. `after()` perdia o evento quando a função
@@ -36,7 +36,7 @@ export async function captureServer(event: ServerEvent | "$identify", distinctId
         event,
         distinct_id: distinctId,
         timestamp: new Date().toISOString(),
-        properties: { cota_base: FREE_PER_DAY, ...properties, $lib: "figsom-servidor" },
+        properties: { cota_base: FREE_PER_DAY, cota_sem_conta: GUEST_FREE_PER_DAY, ...properties, $lib: "figsom-servidor" },
       }),
       signal: AbortSignal.timeout(2000),
     })

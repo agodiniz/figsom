@@ -4,7 +4,7 @@ import { redirect } from "next/navigation"
 import { AuthForm } from "@/components/auth/auth-form"
 import { Logo } from "@/components/brand/logo"
 import { getCurrentUser } from "@/lib/auth"
-import { ACCOUNT_EXTRA_PER_DAY } from "@/lib/free-quota"
+import { ACCOUNT_FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
 import { INVITE_COOKIE, inviterNameByCode } from "@/lib/invites"
 import { safeReturnPath } from "@/lib/return-path"
 import { redirectForSession } from "@/lib/session-entry"
@@ -88,7 +88,8 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
   const inviteCode = mode === "cadastro" ? (await cookies()).get(INVITE_COOKIE)?.value : undefined
   if (mode === "cadastro" && (inviteCode || params.convite === "1")) {
     const inviter = inviteCode ? await inviterNameByCode(inviteCode).catch(() => null) : null
-    const extra = ACCOUNT_EXTRA_PER_DAY
+    // O que a conta confirmada ganha a mais do que quem não tem conta: o resto da base mais o extra da conta.
+    const extra = Math.max(0, ACCOUNT_FREE_PER_DAY - GUEST_FREE_PER_DAY)
     return (
       <div className="grid gap-5">
         <p role="status" className="rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm leading-relaxed text-[#103928]">

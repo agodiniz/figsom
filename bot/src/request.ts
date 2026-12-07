@@ -167,7 +167,7 @@ export class JobQueue {
 }
 
 /** Qual mensagem do bot trouxe a pessoa. O site lê `origem` e o PostHog lê o UTM no $pageview. */
-export type BotOrigem = 'aviso_sem_selo' | 'limite_gratis' | 'pacote_incompleto' | 'bot';
+export type BotOrigem = 'aviso_sem_selo' | 'limite_gratis' | 'pacote_incompleto' | 'conta_gratis' | 'bot';
 
 /** `de=bot` continua primeiro: o site antigo já contava esse link. */
 export function creditsQuery(origem: BotOrigem): string {
@@ -198,6 +198,49 @@ export function creditsLink(site: string, origem: BotOrigem = 'bot'): string {
 /** Cadastro que volta direto para a compra, com a mesma origem. */
 export function signUpLink(site: string, origem: BotOrigem = 'bot'): string {
   return `${site}/cadastro?volta=${encodeURIComponent(`/creditos?${creditsQuery(origem)}`)}`;
+}
+
+/** Cadastro que volta para a Carteira: para quem cria a conta pelas grátis, não para comprar. */
+export function accountLink(site: string, origem: BotOrigem = 'conta_gratis'): string {
+  return `${site}/cadastro?volta=${encodeURIComponent(`/carteira?${oneTapQuery(origem)}`)}`;
+}
+
+/** Quantas grátis por dia, por extenso: "1 figurinha grátis", "3 figurinhas grátis". */
+function freeCount(count: number): string {
+  return count === 1 ? '1 figurinha grátis' : `${count} figurinhas grátis`;
+}
+
+/** As regras do dia para quem ainda não tem conta: quantas sem conta, quantas a conta libera hoje e por dia. */
+export type GuestOffer = { guestPerDay: number; unlock: number; accountPerDay: number };
+
+/** Primeira linha para quem não tem conta e gastou as grátis de hoje: logo depois da última, ou num pedido a mais. */
+function guestOutText(offer: GuestOffer, moment: 'ultima' | 'bloqueado'): string {
+  const rule = offer.guestPerDay === 1 ? 'sem conta, é 1 por dia' : `sem conta, são ${offer.guestPerDay} por dia`;
+  if (moment === 'ultima') {
+    return offer.guestPerDay === 1
+      ? `Essa foi a sua figurinha grátis de hoje: ${rule}.`
+      : `Essa foi a última figurinha grátis de hoje: ${rule}.`;
+  }
+  const rest = offer.guestPerDay === 1 ? 'e a de hoje já foi' : 'e as de hoje já foram';
+  return `Sem conta, ${offer.guestPerDay === 1 ? 'é 1 figurinha grátis' : `são ${freeCount(offer.guestPerDay)}`} por dia, ${rest}.`;
+}
+
+/**
+ * Quem não tem conta gastou as grátis de hoje, e a conta libera mais: o convite para criar a conta, no lugar da oferta
+ * de tirar o selo. Leva o link, então vai no máximo uma vez a cada 24 horas (como o de noCreditsText); nas outras vezes,
+ * guestShortText.
+ */
+export function guestLimitText(site: string, offer: GuestOffer, moment: 'ultima' | 'bloqueado', oneTap?: string): string {
+  const gain = `libere mais ${offer.unlock} hoje, sem pagar nada. Com conta, são ${freeCount(offer.accountPerDay)} por dia`;
+  const how = oneTap
+    ? `Crie sua conta com *este WhatsApp* e ${gain}. Este link já vem com o seu número e confirma este WhatsApp, sem código (vale 30 minutos): ${oneTap}\n\nJá tem conta? Use o mesmo link e toque em *Entrar*.`
+    : `Crie sua conta com *este número de WhatsApp* e ${gain}: ${accountLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
+  return `${guestOutText(offer, moment)}\n\n${how}`;
+}
+
+/** O mesmo aviso sem link, quando o link já foi nas últimas 24 horas. */
+export function guestShortText(offer: GuestOffer, moment: 'ultima' | 'bloqueado'): string {
+  return `${guestOutText(offer, moment)} Com conta neste WhatsApp, são ${freeCount(offer.accountPerDay)} por dia. Senão, amanhã tem mais.`;
 }
 
 /**

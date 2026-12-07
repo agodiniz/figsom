@@ -1,7 +1,7 @@
 import { identifyServer, trackServer } from "@/lib/analytics-server"
 import { getSql } from "@/lib/db"
 import { LOW_BALANCE, rechargePackage, type CreditPackage } from "@/lib/credit-packages"
-import { ACCOUNT_EXTRA_PER_DAY, FREE_PER_DAY, inviteExtraToday } from "@/lib/free-quota"
+import { ACCOUNT_EXTRA_PER_DAY, ACCOUNT_FREE_PER_DAY, FREE_PER_DAY, GUEST_FREE_PER_DAY, inviteExtraToday } from "@/lib/free-quota"
 
 /**
  * Pedidos de créditos e saldo. Creditar e estornar são idempotentes: o pedido só muda de estado uma vez
@@ -157,8 +157,9 @@ export async function rechargeOffer(userId: string, balance: number) {
 
 /**
  * Grátis de hoje (fuso de Brasília) já usadas pelo WhatsApp da conta, e a cota do dia: a base, mais o extra da conta
- * com o WhatsApp confirmado, mais o extra dos convites que viraram hoje. Mesma conta do bot (bot/src/credits.ts).
- * O bot só registra as grátis pedidas pelo número confirmado na conta.
+ * com o WhatsApp confirmado, mais o extra dos convites que viraram hoje. Sem o WhatsApp confirmado, o bot trata a
+ * pessoa como sem conta: só GUEST_FREE_PER_DAY, e `unlock` diz quantas por dia a confirmação libera.
+ * Mesma conta do bot (bot/src/credits.ts). O bot só registra as grátis pedidas pelo número confirmado na conta.
  */
 export async function freeToday(userId: string) {
   const rows = await db()`
@@ -174,10 +175,12 @@ export async function freeToday(userId: string) {
       )::int AS invites
   `
   const used = Number(rows[0]?.used ?? 0)
-  const account = rows[0]?.verified ? ACCOUNT_EXTRA_PER_DAY : 0
-  const invite = rows[0]?.verified ? inviteExtraToday(Number(rows[0]?.invites ?? 0)) : 0
-  const perDay = FREE_PER_DAY + account + invite
-  return { used, left: Math.max(0, perDay - used), perDay, extra: { account, invite } }
+  const verified = Boolean(rows[0]?.verified)
+  const account = verified ? ACCOUNT_EXTRA_PER_DAY : 0
+  const invite = verified ? inviteExtraToday(Number(rows[0]?.invites ?? 0)) : 0
+  const perDay = verified ? FREE_PER_DAY + account + invite : GUEST_FREE_PER_DAY
+  const unlock = verified ? 0 : Math.max(0, ACCOUNT_FREE_PER_DAY - GUEST_FREE_PER_DAY)
+  return { used, left: Math.max(0, perDay - used), perDay, verified, unlock, extra: { account, invite } }
 }
 
 export type FreeToday = Awaited<ReturnType<typeof freeToday>>

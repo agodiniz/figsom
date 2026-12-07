@@ -115,8 +115,16 @@ function FreeLine({ free, balance }: { free: FreeToday | null; balance: number |
   )
 }
 
-/** "Inclui +2 do WhatsApp confirmado e +4 de convites." */
+/** "Inclui +2 do WhatsApp confirmado e +4 de convites.", ou, sem o WhatsApp confirmado, o que a confirmação libera. */
 function ExtraNote({ free }: { free: FreeToday }) {
+  if (!free.verified && free.unlock > 0) {
+    return (
+      <p className="mt-2 text-xs text-white/60">
+        Sem o WhatsApp confirmado, é {free.perDay === 1 ? "1 grátis" : `${free.perDay} grátis`} por dia. Confirme o seu
+        e ganhe {free.perDay + free.unlock} por dia.
+      </p>
+    )
+  }
   const parts = [
     free.extra.account > 0 ? `+${free.extra.account} do WhatsApp confirmado` : null,
     free.extra.invite > 0 ? `+${free.extra.invite} de convites` : null,

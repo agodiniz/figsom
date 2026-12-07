@@ -27,10 +27,13 @@ import {
   BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, NO_FREE_SHORT_TEXT, noCreditsText, NOT_FOUND_TEXT,
   PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText, packShortText, packStartText, parseLinkRequest, parsePackCode,
   parsePhoneCode, parseStickerCode, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
-  oneTapQuery, sealOfferText, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type BotOrigem, type LinkRequest,
+  guestLimitText, guestShortText, oneTapQuery, sealOfferText, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText,
+  type BotOrigem, type GuestOffer, type LinkRequest,
 } from './request.ts';
 import { createAnalytics } from './analytics.ts';
-import { Billing, createWallet, needsWatermark, phoneFromJid, type ChargeDetail, type Payer } from './credits.ts';
+import {
+  accountLimit, Billing, createWallet, guestLimit, needsWatermark, phoneFromJid, type ChargeDetail, type Payer,
+} from './credits.ts';
 import { botNumberFromId, createHeartbeat, parsePriority } from './heartbeat.ts';
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
@@ -51,9 +54,14 @@ const MAX_PACKS_PER_SENDER = Number(process.env.MAX_PACKS_PER_SENDER || 3);
 /** 0 = número principal; 1 = reserva, que o site só usa quando o principal está fora do ar. */
 const BOT_PRIORITY = parsePriority(process.env.BOT_PRIORITY);
 const FREE_PER_DAY = Math.max(0, Number(process.env.FREE_PER_DAY ?? 3));
-/** Extras de grátis por dia (iguais a lib/free-quota.ts do site): conta com WhatsApp confirmado e convites que viraram. */
+/**
+ * Regras das grátis (iguais a lib/free-quota.ts do site): sem conta, só FREE_GUEST_PER_DAY das FREE_PER_DAY do dia (o
+ * resto sai com a conta e o WhatsApp confirmado: número de conta é mais difícil de usar para abuso, que faz o WhatsApp
+ * bloquear o bot). A conta ganha ainda ACCOUNT_EXTRA_PER_DAY, e os convites que viraram, mais.
+ */
 const FREE_RULES = {
   base: FREE_PER_DAY,
+  guest: Math.max(0, Number(process.env.FREE_GUEST_PER_DAY ?? 1)),
   accountExtra: Math.max(0, Number(process.env.ACCOUNT_EXTRA_PER_DAY ?? 2)),
   perInvite: Math.max(0, Number(process.env.INVITE_EXTRA ?? 2)),
   inviteCap: Math.max(0, Number(process.env.INVITE_EXTRA_MAX_PER_DAY ?? 6)),
@@ -143,7 +151,7 @@ const analytics = createAnalytics(
   process.env.POSTHOG_KEY?.trim(),
   process.env.POSTHOG_HOST?.trim() || undefined,
   (message) => logError(message),
-  { cota_base: FREE_PER_DAY },
+  { cota_base: FREE_PER_DAY, cota_sem_conta: guestLimit(FREE_RULES) },
 );
 
 /** Como a figurinha foi paga, para o evento figurinha_enviada_bot. A que saiu sem som não é cobrada. */
@@ -197,17 +205,50 @@ async function oneTapLink(phone: string | undefined, origem: BotOrigem): Promise
 }
 
 /**
- * Sem cota nem crédito: o aviso com o link da compra no primeiro pedido em 24 horas, depois só o texto curto.
- * Devolve se o link foi.
+ * Quem não tem conta, quando a conta liberaria mais grátis hoje: as regras para o convite de criar a conta, que fica
+ * no lugar da oferta de tirar o selo. undefined quando a conta não muda nada hoje.
  */
-async function sayNoCredits(jid: string, phone: string | undefined, hasAccount: boolean): Promise<boolean> {
+async function guestOffer(jid: string, phone: string | undefined): Promise<GuestOffer | undefined> {
+  const unlock = await billing.unlockable(personKey(jid, phone));
+  if (unlock <= 0) return undefined;
+  return { guestPerDay: guestLimit(FREE_RULES), unlock, accountPerDay: accountLimit(FREE_RULES) };
+}
+
+/**
+ * Aviso de que as grátis sem conta acabaram. O link (de um toque, para a Carteira) divide com o aviso de limite a vez
+ * de uma a cada 24 horas: a mesma pessoa não recebe dois links no dia.
+ */
+async function guestNotice(
+  jid: string, phone: string | undefined, offer: GuestOffer, moment: 'ultima' | 'bloqueado',
+): Promise<{ text: string; withLink: boolean }> {
+  if (!(await noCreditsNotice.take(personKey(jid, phone)))) return { text: guestShortText(offer, moment), withLink: false };
+  const oneTap = await oneTapLink(phone, 'conta_gratis');
+  return { text: guestLimitText(SITE_URL, offer, moment, oneTap), withLink: true };
+}
+
+/** O que o aviso de limite ofereceu: criar a conta (grátis a mais) ou comprar créditos. */
+type Oferta = 'conta' | 'compra';
+
+/**
+ * Sem cota nem crédito: o aviso com o link no primeiro pedido em 24 horas, depois só o texto curto. Quem não tem
+ * conta, e ganharia grátis com ela, ouve da conta; os outros, da compra. Devolve se o link foi e o que ofereceu.
+ */
+async function sayNoCredits(
+  jid: string, phone: string | undefined, hasAccount: boolean,
+): Promise<{ withLink: boolean; oferta: Oferta }> {
+  const offer = hasAccount ? undefined : await guestOffer(jid, phone);
+  if (offer) {
+    const notice = await guestNotice(jid, phone, offer, 'bloqueado');
+    await say(jid, notice.text);
+    return { withLink: notice.withLink, oferta: 'conta' };
+  }
   if (!(await noCreditsNotice.take(personKey(jid, phone)))) {
     await say(jid, NO_FREE_SHORT_TEXT);
-    return false;
+    return { withLink: false, oferta: 'compra' };
   }
   const oneTap = hasAccount ? undefined : await oneTapLink(phone, 'limite_gratis');
   await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, hasAccount, FREE_RULES.accountExtra, oneTap));
-  return true;
+  return { withLink: true, oferta: 'compra' };
 }
 
 /** Tem conta com o WhatsApp confirmado: a oferta do selo leva direto à compra, sem cadastro. */
@@ -355,9 +396,9 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
     const available = await billing.available(personKey(jid, phone), phone);
     if (available.total === 0) {
       const blocked = await billing.payer(personKey(jid, phone), phone);
-      const withLink = await sayNoCredits(jid, phone, available.hasAccount);
+      const { withLink, oferta } = await sayNoCredits(jid, phone, available.hasAccount);
       await analytics.capture('limite_gratis_mostrado', { ...who, userId: accountId(blocked) }, {
-        tinha_conta: available.hasAccount, pedido: 'pacote', momento: 'bloqueado', com_link: withLink,
+        tinha_conta: available.hasAccount, pedido: 'pacote', momento: 'bloqueado', com_link: withLink, oferta,
       });
       return;
     }
@@ -401,13 +442,21 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
       }
       if (index < pack.stickers.length - 1) await pause(PACK_GAP_MS);
     }
-    const shortWithLink = short && (await noCreditsNotice.take(personKey(jid, phone)));
-    const done = short
-      ? packShortText(sent, pack.stickers.length, shortWithLink ? SITE_URL : undefined)
-      : packDoneText(sent, pack.stickers.length);
+    // Sem conta, quando a conta liberaria mais hoje: no lugar da compra e da oferta do selo, o convite para a conta.
+    const guest = available.hasAccount ? undefined : await guestOffer(jid, phone);
+    const guestShort = short && guest ? await guestNotice(jid, phone, guest, 'bloqueado') : undefined;
+    const shortWithLink = guestShort
+      ? guestShort.withLink
+      : short && (await noCreditsNotice.take(personKey(jid, phone)));
+    const done = guestShort
+      ? `Mandei ${sent} de ${pack.stickers.length} figurinhas.\n\n${guestShort.text}`
+      : short
+        ? packShortText(sent, pack.stickers.length, shortWithLink ? SITE_URL : undefined)
+        : packDoneText(sent, pack.stickers.length);
     // Saiu alguma com selo: a oferta de tirar o selo vai no fim do pacote, se a pessoa ainda não a recebeu. Não vai
-    // junto do link de limite, que já leva à compra.
-    const offer = sealed && !shortWithLink && (await sealNotice.take(personKey(jid, phone))) ? sealed : undefined;
+    // junto do link de limite, que já leva à compra, nem para quem ouve da conta.
+    const offer =
+      sealed && !guest && !shortWithLink && (await sealNotice.take(personKey(jid, phone))) ? sealed : undefined;
     const sealedOneTap = offer && !hasAccount(offer) ? await oneTapLink(phone, 'aviso_sem_selo') : undefined;
     await say(jid, offer ? `${done}\n\n${sealOfferText(SITE_URL, hasAccount(offer), sealedOneTap)}` : done);
     if (offer) {
@@ -420,6 +469,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
         pedido: 'pacote',
         momento: 'bloqueado',
         com_link: shortWithLink,
+        oferta: guestShort ? 'conta' : 'compra',
       });
     }
     log(`pacote com ${sent}/${pack.stickers.length} figurinhas em ${((performance.now() - started) / 1000).toFixed(1)} s`);
@@ -441,9 +491,9 @@ async function deliver(
     const payer = await billing.payer(personKey(jid, phone), phone);
     const who = { person: personKey(jid, phone), userId: accountId(payer) };
     if (payer.kind === 'none') {
-      const withLink = await sayNoCredits(jid, phone, payer.hasAccount);
+      const { withLink, oferta } = await sayNoCredits(jid, phone, payer.hasAccount);
       await analytics.capture('limite_gratis_mostrado', who, {
-        tinha_conta: payer.hasAccount, pedido: origin, momento: 'bloqueado', com_link: withLink,
+        tinha_conta: payer.hasAccount, pedido: origin, momento: 'bloqueado', com_link: withLink, oferta,
       });
       return;
     }
@@ -459,10 +509,14 @@ async function deliver(
     });
     // Só cobra o que chegou com som. A versão muda sai de graça.
     const charged = withSound ? await billing.charge(personKey(jid, phone), payer, detail) : undefined;
-    const usage = charged ? usageText(charged) : undefined;
+    // Sem conta, quando a conta liberaria mais hoje: o convite para a conta fica no lugar da oferta do selo e, na
+    // última grátis, no lugar da linha "Essa foi a última".
+    const guest = hasAccount(payer) ? undefined : await guestOffer(jid, phone);
+    const guestOut = guest && charged?.freeLeft === 0 ? await guestNotice(jid, phone, guest, 'ultima') : undefined;
+    const usage = guestOut?.text ?? (charged ? usageText(charged) : undefined);
     const reply = notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT);
     // Com selo: a oferta de tirar o selo vai junto, na mesma mensagem, só na primeira vez desta pessoa.
-    const offer = watermarked && (await sealNotice.take(personKey(jid, phone)));
+    const offer = watermarked && !guest && (await sealNotice.take(personKey(jid, phone)));
     const oneTap = offer && !hasAccount(payer) ? await oneTapLink(phone, 'aviso_sem_selo') : undefined;
     await say(jid, offer ? `${reply}\n\n${sealOfferText(SITE_URL, hasAccount(payer), oneTap)}` : reply);
     await analytics.capture('figurinha_enviada_bot', who, {
@@ -471,7 +525,8 @@ async function deliver(
     if (offer) await analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
     if (charged?.freeLeft === 0) {
       await analytics.capture('limite_gratis_mostrado', who, {
-        tinha_conta: hasAccount(payer), pedido: origin, momento: 'ultima', com_link: false,
+        tinha_conta: hasAccount(payer), pedido: origin, momento: 'ultima', com_link: guestOut?.withLink ?? false,
+        oferta: guestOut ? 'conta' : 'compra',
       });
     }
     await afterDelivery(payer, phone, who, withSound);
@@ -503,7 +558,7 @@ async function confirmPhone(jid: string, phone: string | undefined, code: string
   }
   try {
     const account = await wallet.confirmPhone(phone, code);
-    await say(jid, account ? phoneConfirmedText(account.name, account.email, SITE_URL, FREE_RULES.accountExtra) : PHONE_NOT_CONFIRMED_TEXT);
+    await say(jid, account ? phoneConfirmedText(account.name, account.email, SITE_URL, accountLimit(FREE_RULES) - guestLimit(FREE_RULES)) : PHONE_NOT_CONFIRMED_TEXT);
     if (account) await analytics.capture('whatsapp_confirmado', { userId: account.userId, person: personKey(jid, phone) });
   } catch (error) {
     logError('Não consegui confirmar o WhatsApp:', errorText(error));

@@ -3,7 +3,7 @@ import { Figtree } from "next/font/google"
 import { OldFeedLinks } from "@/components/home/old-feed-links"
 import { InviteLinks } from "@/components/invite/invite-links"
 import { AnalyticsIdentify } from "@/components/analytics/identify"
-import { FREE_PER_DAY } from "@/lib/free-quota"
+import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
 import { WhatsappConfirmBanner } from "@/components/account/whatsapp-confirm-banner"
 import { WhatsappConfirmPrompt } from "@/components/account/whatsapp-confirm-prompt"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
@@ -80,7 +80,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <InstallPrompt />
         <WhatsappConfirmPrompt />
         <ServiceWorker />
-        <AnalyticsIdentify freePerDay={FREE_PER_DAY} />
+        <AnalyticsIdentify freePerDay={FREE_PER_DAY} guestFreePerDay={GUEST_FREE_PER_DAY} />
         {/* Links antigos da home (/#figurinha-…, /#feed). O # sobrevive ao redirect de / para /criar. */}
         <OldFeedLinks />
         <InviteLinks />

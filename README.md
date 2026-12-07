@@ -262,7 +262,10 @@ eventos do Modo Teste, e `POST /v2/transparents/simulate-payment?id=<pix_char_�
 As grátis do dia vêm em três camadas, nesta ordem, contadas igual no site ([lib/free-quota.ts](lib/free-quota.ts)) e
 no bot (`bot/src/credits.ts`), com as mesmas variáveis:
 
-- `FREE_PER_DAY` (3): todo WhatsApp, sem conta.
+- `FREE_PER_DAY` (3): todo WhatsApp. Sem conta, só `FREE_GUEST_PER_DAY` (1) delas: o resto sai depois de criar a
+  conta e confirmar o WhatsApp. Número de conta é mais difícil de usar para abuso, e abuso faz o WhatsApp bloquear o
+  bot. Quem usou a grátis sem conta e confirma a conta no mesmo dia fica com o que falta (5 − 1 = 4). Para desligar
+  o teto, `FREE_GUEST_PER_DAY` igual a `FREE_PER_DAY` nos dois.
 - `ACCOUNT_EXTRA_PER_DAY` (2): a conta com o WhatsApp **confirmado no bot**. Conta só com e-mail não ganha: nasceria
   conta falsa.
 - `INVITE_EXTRA` (2) por convite que valeu hoje, até `INVITE_EXTRA_MAX_PER_DAY` (6), para quem convidou.
@@ -319,6 +322,11 @@ com o resto do funil no ar, para o PostHog mostrar o efeito de cada um.
 **1 grátis por dia.** Troque `FREE_PER_DAY=1` no bot (Railway) **e** no site (Vercel), e reimplante os dois. Todo
 evento leva `cota_base` com o valor em uso (bot, servidor e navegador), então dá para filtrar os períodos no PostHog.
 Para voltar, `FREE_PER_DAY=3` nos dois.
+
+**1 grátis sem conta.** Ligado por padrão (`FREE_GUEST_PER_DAY=1`, bot e site). Todo evento leva também
+`cota_sem_conta`, e `limite_gratis_mostrado` leva `oferta` (`conta` ou `compra`). Quem não tem conta recebe, junto da
+grátis do dia, o convite para criar a conta com o link de um toque (`origem=conta_gratis`, que termina na Carteira),
+no lugar da oferta de tirar o selo. Esse link divide com o aviso de limite a vez de uma a cada 24 horas.
 
 **Selo no MP4 do site.** `NEXT_PUBLIC_MP4_COM_SELO=1` na Vercel e novo deploy ([lib/mp4-seal.ts](lib/mp4-seal.ts),
 `sql/030_sealed_stickers.sql`). Com a chave ligada:

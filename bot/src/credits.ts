@@ -85,10 +85,11 @@ export type Account = {
 };
 
 /**
- * Grátis do dia. Todo WhatsApp tem `base`. A conta com o WhatsApp confirmado ganha `accountExtra`, e cada convite que
- * virou hoje dá `perInvite` a mais, até `inviteCap`. Precisa ser igual a lib/free-quota.ts do site.
+ * Grátis do dia. Todo WhatsApp tem `base`, mas sem conta só usa até `guest` delas: o resto só sai com a conta e o
+ * WhatsApp confirmado. A conta ganha ainda `accountExtra`, e cada convite que virou hoje dá `perInvite` a mais, até
+ * `inviteCap`. Precisa ser igual a lib/free-quota.ts do site.
  */
-export type FreeRules = { base: number; accountExtra: number; perInvite: number; inviteCap: number };
+export type FreeRules = { base: number; accountExtra: number; perInvite: number; inviteCap: number; guest: number };
 
 /** Quanto do extra de convite a conta tem hoje. */
 export function inviteExtra(rules: FreeRules, invitesToday: number): number {
@@ -97,8 +98,18 @@ export function inviteExtra(rules: FreeRules, invitesToday: number): number {
 
 /** Cota grátis do dia desta pessoa: a base, mais os extras quando há conta confirmada. */
 export function dailyLimit(rules: FreeRules, account: Account | undefined): number {
-  if (!account) return rules.base;
+  if (!account) return guestLimit(rules);
   return rules.base + rules.accountExtra + inviteExtra(rules, account.invitesToday ?? 0);
+}
+
+/** Grátis do dia sem conta: a base, até o teto de quem não tem conta. */
+export function guestLimit(rules: FreeRules): number {
+  return Math.max(0, Math.min(rules.base, rules.guest));
+}
+
+/** Grátis do dia de uma conta recém-confirmada, sem convites: a base inteira mais o extra da conta. */
+export function accountLimit(rules: FreeRules): number {
+  return rules.base + rules.accountExtra;
 }
 
 /** De onde sai a próxima grátis, pela ordem: a base do dia, o extra da conta, o extra de convite. */
@@ -299,7 +310,22 @@ export class Billing {
     private readonly onError: (message: string) => void = () => undefined,
     rules: Partial<FreeRules> = {},
   ) {
-    this.rules = { base: quota.limit, accountExtra: 0, perInvite: 0, inviteCap: 0, ...rules };
+    const base = rules.base ?? quota.limit;
+    this.rules = { base, accountExtra: 0, perInvite: 0, inviteCap: 0, guest: base, ...rules };
+  }
+
+  get freeRules(): FreeRules {
+    return this.rules;
+  }
+
+  /**
+   * Grátis que a conta liberaria hoje para quem ainda não tem: o que falta da cota de uma conta, descontado o que este
+   * WhatsApp já usou hoje sem conta. 0 quando a conta não muda nada.
+   */
+  async unlockable(chat: string): Promise<number> {
+    const withAccount = accountLimit(this.rules);
+    if (withAccount <= guestLimit(this.rules)) return 0;
+    return this.quota.left(chat, withAccount);
   }
 
   /** Quantas figurinhas com som este chat ainda pode receber agora (cota + saldo). */

@@ -176,7 +176,7 @@ test('phone confirmation codes hash like the site and emails are masked in the r
 
 test('a confirmed account gets the account extra, each converted invite adds more up to the cap, in that order', async () => {
   const { dailyLimit, freeSource, inviteExtra, invitePhoneHash } = await import('../src/credits.ts');
-  const rules = { base: 3, accountExtra: 2, perInvite: 2, inviteCap: 6 };
+  const rules = { base: 3, accountExtra: 2, perInvite: 2, inviteCap: 6, guest: 3 };
   assert.equal(dailyLimit(rules, undefined), 3);
   assert.equal(dailyLimit(rules, { userId: 'u', balance: 0, freeToday: 0 }), 5);
   assert.equal(dailyLimit(rules, { userId: 'u', balance: 0, freeToday: 0, invitesToday: 1 }), 7);
@@ -202,6 +202,72 @@ test('a confirmed account gets the account extra, each converted invite adds mor
   // Sem conta, só a base.
   const anonymous = new Billing(new DailyQuota(3), wallet, undefined, rules);
   assert.equal((await anonymous.available('x', undefined)).total, 3);
+});
+
+test('without an account only the guest cap is free; confirming the account the same day frees the rest', async () => {
+  const { accountLimit, dailyLimit, guestLimit } = await import('../src/credits.ts');
+  const rules = { base: 3, accountExtra: 2, perInvite: 2, inviteCap: 6, guest: 1 };
+  assert.equal(guestLimit(rules), 1);
+  assert.equal(accountLimit(rules), 5);
+  assert.equal(dailyLimit(rules, undefined), 1);
+  assert.equal(dailyLimit(rules, { userId: 'u', balance: 0, freeToday: 0 }), 5);
+  // O teto sem conta nunca passa da base.
+  assert.equal(guestLimit({ ...rules, guest: 9 }), 3);
+
+  const phone = '5511912345678';
+  const balances: Record<string, number> = {};
+  const wallet = fakeWallet(balances);
+  const billing = new Billing(new DailyQuota(3), wallet, undefined, rules);
+  assert.equal(await billing.unlockable(phone), 5);
+  const first = await billing.payer(phone, phone);
+  assert.equal(first.kind, 'free');
+  assert.deepEqual(await billing.charge(phone, first), { freeLeft: 0 });
+  assert.deepEqual(await billing.payer(phone, phone), { kind: 'none', hasAccount: false });
+  assert.equal((await billing.available(phone, phone)).total, 0);
+  // A conta liberaria as 4 que faltam hoje (5 menos a que já foi).
+  assert.equal(await billing.unlockable(phone), 4);
+
+  // Confirmou o WhatsApp numa conta no mesmo dia: sobram 4, não 5.
+  balances[phone] = 0;
+  assert.equal((await billing.available(phone, phone)).total, 4);
+  let sent = 0;
+  for (;;) {
+    const payer = await billing.payer(phone, phone);
+    if (payer.kind !== 'free') break;
+    await billing.charge(phone, payer);
+    sent++;
+  }
+  assert.equal(sent, 4);
+
+  // Sem teto (guest igual à base), a conta só libera o extra dela.
+  const open = new Billing(new DailyQuota(3), fakeWallet({}), undefined, { ...rules, guest: 3 });
+  assert.equal((await open.available('x', undefined)).total, 3);
+  // Sem extra de conta e com o teto na base, a conta não libera nada: sem convite para a conta.
+  const none = new Billing(new DailyQuota(3), fakeWallet({}), undefined, { base: 3, accountExtra: 0, guest: 3 });
+  assert.equal(await none.unlockable('x'), 0);
+});
+
+test('the account offer replaces the seal offer: one link, to the wallet, and a short version without it', async () => {
+  const { guestLimitText, guestShortText, accountLink } = await import('../src/request.ts');
+  const offer = { guestPerDay: 1, unlock: 4, accountPerDay: 5 };
+  const oneTap = 'https://site/whatsapp/abc?origem=conta_gratis';
+
+  const last = guestLimitText('https://site', offer, 'ultima', oneTap);
+  assert.match(last, /^Essa foi a sua figurinha grátis de hoje: sem conta, é 1 por dia\./);
+  assert.match(last, /libere mais 4 hoje, sem pagar nada\. Com conta, são 5 figurinhas grátis por dia/);
+  assert.equal(last.match(/https:\/\//g)?.length, 1);
+  assert.doesNotMatch(last, /créditos|R\$/);
+
+  const blocked = guestLimitText('https://site', offer, 'bloqueado');
+  assert.match(blocked, /^Sem conta, é 1 figurinha grátis por dia, e a de hoje já foi\./);
+  assert.match(blocked, /https:\/\/site\/cadastro\?volta=%2Fcarteira%3Forigem%3Dconta_gratis/);
+  assert.match(blocked, /Carteira do site: https:\/\/site\/carteira$/);
+  assert.match(accountLink('https://site'), /utm_campaign%3Dconta_gratis/);
+
+  const short = guestShortText(offer, 'bloqueado');
+  assert.doesNotMatch(short, /https?:/);
+  assert.match(short, /são 5 figurinhas grátis por dia\. Senão, amanhã tem mais\.$/);
+  assert.match(guestShortText({ ...offer, guestPerDay: 2 }, 'ultima'), /^Essa foi a última figurinha grátis de hoje: sem conta, são 2 por dia\./);
 });
 
 test('limit messages offer the account extra to strangers and the invite to accounts', async () => {

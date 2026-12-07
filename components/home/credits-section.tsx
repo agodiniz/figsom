@@ -6,7 +6,7 @@ import { DollarSignIcon } from "@/components/icons/custom"
 import { creditsHref } from "@/lib/bot-attribution"
 import { CREDIT_PACKAGES, pricePerCredit } from "@/lib/credit-packages"
 import { formatBRL } from "@/lib/format"
-import { ACCOUNT_EXTRA_PER_DAY, freeStickersLabel } from "@/lib/free-quota"
+import { ACCOUNT_EXTRA_PER_DAY, ACCOUNT_FREE_PER_DAY, ACCOUNT_UNLOCKS_FREE, freeStickersLabel, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
 
 /** Apresenta os créditos na home: o que são, quanto custam e o que vem grátis. */
 export function CreditsSection() {
@@ -27,14 +27,18 @@ export function CreditsSection() {
             direto no seu WhatsApp
           </h2>
           <p className="mt-4 max-w-lg leading-relaxed text-white/75">
-            Todo dia, cada WhatsApp recebe {freeStickersLabel()} com som pelo nosso número, com o nosso selo no canto. Com
+            Todo dia, nosso número manda figurinhas com som grátis, com o nosso selo no canto:{" "}
+            {ACCOUNT_UNLOCKS_FREE
+              ? `${freeStickersLabel(GUEST_FREE_PER_DAY)} sem conta e ${ACCOUNT_FREE_PER_DAY} com conta.`
+              : `${freeStickersLabel()} para cada WhatsApp.`}{" "}
+            Com
             créditos, toda figurinha sai <strong className="font-semibold text-white">sem selo</strong> e cada uma usa 1
             crédito. Compre no Pix, sem assinatura.
           </p>
-          {ACCOUNT_EXTRA_PER_DAY > 0 ? (
+          {ACCOUNT_UNLOCKS_FREE ? (
             <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/65">
-              Crie sua conta, confirme o Zap e ganhe +{ACCOUNT_EXTRA_PER_DAY} grátis por dia. Convide amigos e ganhe mais
-              ainda.
+              Crie sua conta, confirme o Zap e ganhe {ACCOUNT_FREE_PER_DAY} grátis por dia
+              {ACCOUNT_EXTRA_PER_DAY > 0 ? ". Convide amigos e ganhe mais ainda." : "."}
             </p>
           ) : null}
           <Link

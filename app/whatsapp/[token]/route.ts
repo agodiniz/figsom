@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { identifyServer, posthogVisitor, trackServer } from "@/lib/analytics-server"
-import { creditsSearch, sanitizeBotOrigin } from "@/lib/bot-attribution"
+import { botLinkDestination, sanitizeBotOrigin } from "@/lib/bot-attribution"
 import { getCurrentUser } from "@/lib/auth"
 import {
   confirmWithLink,
@@ -12,16 +12,17 @@ import {
 
 /**
  * Link de um toque que o bot manda (lib/whatsapp-link.ts).
- * - Com conta conectada: confirma o WhatsApp do link, se for o celular da conta, e vai para a compra.
+ * - Com conta conectada: confirma o WhatsApp do link, se for o celular da conta, e vai para a compra (ou para a
+ *   Carteira, quando o link é o convite do bot para criar a conta e liberar as grátis: origem conta_gratis).
  * - Sem conta conectada: guarda o token num cookie e abre o cadastro com o celular preenchido. A conta nasce com o
  *   WhatsApp confirmado (lib/auth.ts). Quem já tem conta entra pelo "Entrar" e volta para cá, já conectado.
  * Link vencido ou usado: segue para a compra ou o cadastro, como antes.
- * A query (origem, UTM) segue até /creditos, para saber qual mensagem do bot trouxe a pessoa.
+ * A query (origem, UTM) segue até o destino, para saber qual mensagem do bot trouxe a pessoa.
  */
 export async function GET(request: Request, { params }: RouteContext<"/whatsapp/[token]">) {
   const { token } = await params
   const user = await getCurrentUser(request.headers)
-  const store = `/creditos?${creditsSearch(new URL(request.url).searchParams.get("origem"))}`
+  const store = botLinkDestination(new URL(request.url).searchParams.get("origem"))
   const returnTo = attributionReturn(request, token)
 
   if (user) {

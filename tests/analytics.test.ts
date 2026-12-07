@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { ageRange, analyticsPath, videoOrigin } from "../lib/analytics-shared.ts"
 import { captureServer, identifyServer, posthogDistinctId } from "../lib/analytics-server.ts"
-import { creditsHref, creditsSearch, readOrigem, sanitizeBotOrigin } from "../lib/bot-attribution.ts"
+import { botLinkDestination, creditsHref, creditsSearch, readOrigem, sanitizeBotOrigin } from "../lib/bot-attribution.ts"
 import { safeReturnPath } from "../lib/return-path.ts"
 
 const AVISO =
@@ -50,6 +50,15 @@ test("link do bot leva origem e UTM, e cabe no volta do cadastro", () => {
   assert.equal(safeReturnPath(back), back)
   const credits = `/creditos?${creditsSearch("pacote_incompleto")}`
   assert.equal(safeReturnPath(credits), credits)
+})
+
+test("o convite do bot para criar a conta termina na Carteira; os outros links, na compra", () => {
+  const wallet = botLinkDestination("conta_gratis")
+  assert.equal(wallet, "/carteira?origem=conta_gratis&utm_source=whatsapp&utm_medium=bot&utm_campaign=conta_gratis")
+  assert.equal(safeReturnPath(wallet), wallet)
+  assert.equal(botLinkDestination("limite_gratis"), `/creditos?${creditsSearch("limite_gratis")}`)
+  assert.equal(botLinkDestination("lixo"), `/creditos?${creditsSearch(null)}`)
+  assert.equal(botLinkDestination(null), `/creditos?${creditsSearch(null)}`)
 })
 
 test("o servidor espera o envio e identifica com o id da conta", async () => {

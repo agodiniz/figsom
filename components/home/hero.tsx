@@ -5,7 +5,7 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { CompassIcon } from "@/components/icons/custom"
 import { Button } from "@/components/ui/button"
-import { freeStickersLabel } from "@/lib/free-quota"
+import { freeRuleLabel } from "@/lib/free-quota"
 
 export function Hero() {
   return (
@@ -13,7 +13,7 @@ export function Hero() {
       <div>
         <p className="inline-flex items-center gap-2 rounded-full bg-[#E6FFDA] px-3 py-1 text-sm font-semibold text-[#103928]">
           <span className="size-2 rounded-full bg-[#25D366]" aria-hidden="true" />
-          {freeStickersLabel()} por dia no WhatsApp
+          {freeRuleLabel()}, no WhatsApp
         </p>
         <h1 className="mt-5 max-w-2xl text-[2.6rem] leading-[1.05] font-bold tracking-tight text-balance text-[#111B21] sm:text-6xl">
           Seu vídeo vira

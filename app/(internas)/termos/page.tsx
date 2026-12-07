@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
-import { freeStickersLabel } from "@/lib/free-quota"
+import { FREE_PER_DAY, freeStickersLabel, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
 import { MP4_SEAL } from "@/lib/mp4-seal"
 import { MIN_AGE } from "@/lib/signup-rules"
 
@@ -76,7 +76,10 @@ export default function TermosPage() {
         <p>
           Criar figurinhas e usar o feed é grátis e não pede conta. Cada número de WhatsApp recebe{" "}
           {freeStickersLabel()} com som por dia, com o selo do site; a cota vira à meia-noite, no horário de
-          Brasília. Enquanto a conta cujo celular é esse WhatsApp tem saldo, cada figurinha com som usa 1 crédito e
+          Brasília.
+          {GUEST_FREE_PER_DAY < FREE_PER_DAY
+            ? ` Sem uma conta com esse WhatsApp confirmado, só dá para usar ${freeStickersLabel(GUEST_FREE_PER_DAY)} por dia; as outras são liberadas depois da confirmação.`
+            : null} Enquanto a conta cujo celular é esse WhatsApp tem saldo, cada figurinha com som usa 1 crédito e
           sai sem selo, e as grátis do dia ficam guardadas: voltam, com selo, quando o saldo acaba. Só é cobrada a
           figurinha que chega com som.
           {MP4_SEAL

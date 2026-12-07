@@ -11,9 +11,9 @@ import { MP4_SEAL } from "@/lib/mp4-seal"
  * (cadastro → WhatsApp confirmado → Pix pago) fica numa pessoa só. Ao sair da conta, volta a ser anônimo.
  *
  * Todo evento do navegador leva a configuração dos testes do item 7: `cota_base` (FREE_PER_DAY, que só o servidor
- * conhece) e `mp4_com_selo` (a chave de lib/mp4-seal.ts). Assim dá para comparar os períodos antes e depois.
+ * conhece), `cota_sem_conta` (GUEST_FREE_PER_DAY) e `mp4_com_selo` (a chave de lib/mp4-seal.ts). Assim dá para comparar os períodos antes e depois.
  */
-export function AnalyticsIdentify({ freePerDay }: { freePerDay: number }) {
+export function AnalyticsIdentify({ freePerDay, guestFreePerDay }: { freePerDay: number; guestFreePerDay: number }) {
   const { data: session, isPending } = authClient.useSession()
   const userId = session?.user.id ?? null
   const last = useRef<string | null>(null)
@@ -31,12 +31,12 @@ export function AnalyticsIdentify({ freePerDay }: { freePerDay: number }) {
           last.current = null
         }
         // Depois do reset, que apaga as propriedades fixas.
-        posthog.register({ cota_base: freePerDay, mp4_com_selo: MP4_SEAL })
+        posthog.register({ cota_base: freePerDay, cota_sem_conta: guestFreePerDay, mp4_com_selo: MP4_SEAL })
       } catch {
         // Analytics nunca pode quebrar o site.
       }
     })
-  }, [freePerDay, isPending, userId])
+  }, [freePerDay, guestFreePerDay, isPending, userId])
 
   // Trocar o consentimento muda a persistência e pode gerar outro id anônimo. Identifica de novo.
   useEffect(() => {
@@ -45,7 +45,7 @@ export function AnalyticsIdentify({ freePerDay }: { freePerDay: number }) {
       whenPosthogReady(() => {
         try {
           posthog.identify(userId)
-          posthog.register({ cota_base: freePerDay, mp4_com_selo: MP4_SEAL })
+          posthog.register({ cota_base: freePerDay, cota_sem_conta: guestFreePerDay, mp4_com_selo: MP4_SEAL })
           last.current = userId
         } catch {
           // Analytics nunca pode quebrar o site.
@@ -54,7 +54,7 @@ export function AnalyticsIdentify({ freePerDay }: { freePerDay: number }) {
     }
     window.addEventListener("figsom:consent", onConsent)
     return () => window.removeEventListener("figsom:consent", onConsent)
-  }, [freePerDay, userId])
+  }, [freePerDay, guestFreePerDay, userId])
 
   return null
 }

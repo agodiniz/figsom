@@ -5,7 +5,7 @@ import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { ScissorsIcon } from "@/components/icons/custom"
 import { Link2Icon } from "@/components/icons/link-2"
 import { SendIcon } from "@/components/icons/send"
-import { freeStickersLabel } from "@/lib/free-quota"
+import { freeRuleLabel } from "@/lib/free-quota"
 
 type Step = {
   icon: IconComponent
@@ -37,7 +37,7 @@ const STEPS: Step[] = [
   {
     icon: SendIcon,
     title: ["Receba no WhatsApp", "com o som original"],
-    text: `Nosso número te manda a figurinha pronta para salvar. São ${freeStickersLabel()} por dia; depois, 1 crédito cada.`,
+    text: `Nosso número te manda a figurinha pronta para salvar. Grátis: ${freeRuleLabel()}. Depois, 1 crédito cada.`,
     href: "/feed",
     cta: "Ver exemplos",
     ctaIcon: CompassIcon,

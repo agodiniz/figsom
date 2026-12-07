@@ -108,6 +108,12 @@ Quando o número é de uma conta, cada grátis usada entra em `credit_ledger` co
 Use o mesmo `FREE_PER_DAY` no bot e no site. Todo evento do PostHog leva `cota_base` com esse valor, para comparar
 períodos com cotas diferentes (o teste de 1 grátis por dia, no README do site).
 
+**Sem conta, só `FREE_GUEST_PER_DAY` grátis por dia** (padrão 1, o mesmo no site; `cota_sem_conta` nos eventos). As
+outras saem depois de criar a conta e confirmar este WhatsApp, e quem confirma no mesmo dia fica com o que falta
+(`Billing.unlockable`). Para quem não tem conta, o convite para criar a conta fica no lugar da oferta "Quer sem o
+selo?": vai junto da última grátis, com o link de um toque (`origem=conta_gratis`, que termina na Carteira), ou no
+pedido seguinte. Esse link conta na mesma vez de 24 horas do aviso de limite: a pessoa não recebe dois links no dia.
+
 - Só cobra o que chegou com som. Se o WhatsApp recusar o som ou o vídeo não tiver áudio, a figurinha sai de graça.
 - Confere a cota e o saldo antes de converter. Sem os dois, responde com o link para comprar. Quem ainda não tem
   conta com este WhatsApp confirmado recebe o **link de um toque** (`Wallet.createLink`): cadastro com o número
