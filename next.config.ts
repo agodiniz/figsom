@@ -1,4 +1,5 @@
 import type { NextConfig } from "next"
+import { withPostHogConfig } from "@posthog/nextjs-config"
 import { rootEntryRedirects } from "./lib/session-entry"
 
 // Muda a cada deploy. Fica no ambiente para os processos do build usarem todos o mesmo valor.
@@ -107,4 +108,23 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default nextConfig
+// Source maps no PostHog: o Error tracking mostra o arquivo e a linha do nosso código em vez do JS compactado.
+// Só no build que tem POSTHOG_PERSONAL_API_KEY (escopo error_tracking:write) e POSTHOG_PROJECT_ID, na Vercel; sem
+// eles (build local, por exemplo), o build segue igual a antes. Os .map são apagados depois do envio, então o código
+// original não fica público, e uma falha no envio não derruba o deploy.
+const posthogSourceMaps = Boolean(process.env.POSTHOG_PERSONAL_API_KEY?.trim() && process.env.POSTHOG_PROJECT_ID?.trim())
+
+export default posthogSourceMaps
+  ? withPostHogConfig(nextConfig, {
+      personalApiKey: process.env.POSTHOG_PERSONAL_API_KEY,
+      projectId: process.env.POSTHOG_PROJECT_ID,
+      host: `https://${posthogRegion}.i.posthog.com`,
+      sourcemaps: {
+        enabled: true,
+        releaseName: "figsom",
+        releaseVersion: process.env.NEXT_PUBLIC_FIGSOM_BUILD,
+        deleteAfterUpload: true,
+        failOnError: false,
+      },
+    })
+  : nextConfig

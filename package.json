@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@posthog/nextjs-config": "^1.14.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",
