@@ -40,6 +40,24 @@ function forgetPosthogStorage(key: string) {
   }
 }
 
+type CapturedEvent = { event: string; properties: Record<string, unknown> }
+type ExceptionEntry = { value?: string; stacktrace?: { frames?: { filename?: string }[] } }
+
+/**
+ * Erro que não é do site: extensões e navegadores embutidos (Instagram, carteiras de cripto, tradutores) injetam
+ * scripts que quebram por conta própria ("Can't find variable: CONFIG", "window.ethereum..."), e scripts de outro
+ * domínio chegam como "Script error." sem nada. Fica no Error tracking só o que passa pelos nossos /_next/.
+ */
+function foreignException(event: CapturedEvent) {
+  const list = event.properties.$exception_list as ExceptionEntry[] | undefined
+  if (!Array.isArray(list) || !list.length) return false
+  if (list.every((entry) => /^Script error\.?$/.test(entry.value ?? ""))) return true
+  const frames = list.flatMap((entry) => entry.stacktrace?.frames ?? [])
+  // Sem pilha (uma promessa rejeitada com texto, por exemplo) não dá para saber de onde veio: fica.
+  if (!frames.length) return false
+  return !frames.some((frame) => frame.filename?.startsWith(`${window.location.origin}/_next/`))
+}
+
 function applyConsent(key: string, accepted: boolean) {
   try {
     posthog.set_config({ persistence: accepted ? "localStorage+cookie" : "memory" })
@@ -62,7 +80,10 @@ if (posthogKey) {
       defaults: "2025-05-24",
       persistence: accepted ? "localStorage+cookie" : "memory",
       disable_session_recording: isLocal || !accepted,
-      capture_exceptions: true,
+      // Na própria máquina os erros são do desenvolvimento (módulo faltando no meio de uma edição, por exemplo) e
+      // misturariam com os de quem usa o site.
+      capture_exceptions: !isLocal,
+      before_send: (event) => (event && event.event === "$exception" && foreignException(event) ? null : event),
       debug: process.env.NODE_ENV === "development",
     })
     if (!accepted) forgetPosthogStorage(posthogKey)

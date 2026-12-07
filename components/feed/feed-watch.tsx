@@ -518,7 +518,8 @@ function WatchSlide({
               {/* Nome, categoria, duração, envios, reações e a prévia dos comentários: embaixo do vídeo. */}
               <div className="absolute inset-x-0 top-full px-4 pt-4 pr-24 sm:px-1 sm:pr-0">
                 <h2 className="line-clamp-2 text-lg leading-snug font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">{title}</h2>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-white/80">
+                {/* div, não p: os ícones animados das reações são <div>, e <div> dentro de <p> quebra a hidratação. */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-white/80">
                   {category ? <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-white">#{category}</span> : null}
                   <span className="tabular-nums">{formatClock(sticker.duration)}</span>
                   {sticker.sendCount ? (
@@ -527,7 +528,7 @@ function WatchSlide({
                     </span>
                   ) : null}
                   <ReactionSummary sticker={sticker} />
-                </p>
+                </div>
                 <CommentPreview sticker={sticker} className="mt-2" />
                 {sticker.duration > WHATSAPP_STICKER_SECONDS + 0.05 ? (
                   <p className="mt-1 text-xs text-white/60">No WhatsApp vão os 5 segundos iniciais.</p>
