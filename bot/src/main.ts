@@ -24,7 +24,7 @@ import QRCode from 'qrcode';
 import { convertSticker, MAX_SECONDS, type ConvertedSticker } from './convert.ts';
 import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
-  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, noCreditsText, NOT_FOUND_TEXT,
+  BUSY_TEXT, ERROR_TEXT, FALLBACK_TEXT, JobQueue, LIMIT_TEXT, LruCache, NO_FREE_SHORT_TEXT, noCreditsText, NOT_FOUND_TEXT,
   PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText, packShortText, packStartText, parseLinkRequest, parsePackCode,
   parsePhoneCode, parseStickerCode, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText,
   oneTapQuery, sealOfferText, SenderLimiter, SENT_TEXT, SILENT_TEXT, usageText, type BotOrigem, type LinkRequest,
@@ -35,7 +35,7 @@ import { botNumberFromId, createHeartbeat, parsePriority } from './heartbeat.ts'
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { SendHealth } from './send-health.ts';
-import { createHitStore, personKey, SharedDailyQuota, SharedLimiter } from './shared-limits.ts';
+import { createHitStore, OnceNotice, personKey, SharedDailyQuota, SharedLimiter } from './shared-limits.ts';
 import { createPackLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
 import { createTraceLog, newTraceId, type Origin } from './trace.ts';
 import { addStickerMetadata } from './webp.ts';
@@ -97,6 +97,12 @@ const botHourLimiter = new SenderLimiter(Number(process.env.MAX_SENDS_PER_HOUR |
 const ALL = 'bot';
 /** Aviso de limite: no máximo um por número a cada hora. */
 const limitNotice = new SenderLimiter(1, 60 * 60_000);
+/**
+ * Links de compra: o mesmo link repetido em muitas conversas parece disparo em massa. "Quer sem o selo?" vai uma vez
+ * por pessoa, para sempre; o link de "acabaram as grátis", uma vez a cada 24 horas (depois, só o texto curto).
+ */
+const sealNotice = new OnceNotice('aviso-selo', hits, (message) => logError(message));
+const noCreditsNotice = shared('aviso-sem-credito', 1, DAY_MS);
 /** proto.WebMessageInfo.Status.DELIVERY_ACK: chegou ao celular (dois tiques). Leitura e reprodução vêm depois. */
 const DELIVERY_ACK = 3;
 /** proto.WebMessageInfo.Status.ERROR: o servidor recusou a mensagem. */
@@ -188,6 +194,20 @@ async function oneTapLink(phone: string | undefined, origem: BotOrigem): Promise
     logError('Não consegui criar o link de um toque:', errorText(error));
     return undefined;
   }
+}
+
+/**
+ * Sem cota nem crédito: o aviso com o link da compra no primeiro pedido em 24 horas, depois só o texto curto.
+ * Devolve se o link foi.
+ */
+async function sayNoCredits(jid: string, phone: string | undefined, hasAccount: boolean): Promise<boolean> {
+  if (!(await noCreditsNotice.take(personKey(jid, phone)))) {
+    await say(jid, NO_FREE_SHORT_TEXT);
+    return false;
+  }
+  const oneTap = hasAccount ? undefined : await oneTapLink(phone, 'limite_gratis');
+  await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, hasAccount, FREE_RULES.accountExtra, oneTap));
+  return true;
 }
 
 /** Tem conta com o WhatsApp confirmado: a oferta do selo leva direto à compra, sem cadastro. */
@@ -335,10 +355,9 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
     const available = await billing.available(personKey(jid, phone), phone);
     if (available.total === 0) {
       const blocked = await billing.payer(personKey(jid, phone), phone);
-      const oneTap = available.hasAccount ? undefined : await oneTapLink(phone, 'limite_gratis');
-      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, available.hasAccount, FREE_RULES.accountExtra, oneTap));
+      const withLink = await sayNoCredits(jid, phone, available.hasAccount);
       await analytics.capture('limite_gratis_mostrado', { ...who, userId: accountId(blocked) }, {
-        tinha_conta: available.hasAccount, pedido: 'pacote', momento: 'bloqueado',
+        tinha_conta: available.hasAccount, pedido: 'pacote', momento: 'bloqueado', com_link: withLink,
       });
       return;
     }
@@ -382,12 +401,17 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
       }
       if (index < pack.stickers.length - 1) await pause(PACK_GAP_MS);
     }
-    const done = short ? packShortText(sent, pack.stickers.length, SITE_URL) : packDoneText(sent, pack.stickers.length);
-    // Saiu alguma com selo: a oferta de tirar o selo vai uma vez, no fim do pacote.
-    const sealedOneTap = sealed && !hasAccount(sealed) ? await oneTapLink(phone, 'aviso_sem_selo') : undefined;
-    await say(jid, sealed ? `${done}\n\n${sealOfferText(SITE_URL, hasAccount(sealed), sealedOneTap)}` : done);
-    if (sealed) {
-      await analytics.capture('aviso_sem_selo_enviado', { ...who, userId: accountId(sealed) }, { pedido: 'pacote' });
+    const shortWithLink = short && (await noCreditsNotice.take(personKey(jid, phone)));
+    const done = short
+      ? packShortText(sent, pack.stickers.length, shortWithLink ? SITE_URL : undefined)
+      : packDoneText(sent, pack.stickers.length);
+    // Saiu alguma com selo: a oferta de tirar o selo vai no fim do pacote, se a pessoa ainda não a recebeu. Não vai
+    // junto do link de limite, que já leva à compra.
+    const offer = sealed && !shortWithLink && (await sealNotice.take(personKey(jid, phone))) ? sealed : undefined;
+    const sealedOneTap = offer && !hasAccount(offer) ? await oneTapLink(phone, 'aviso_sem_selo') : undefined;
+    await say(jid, offer ? `${done}\n\n${sealOfferText(SITE_URL, hasAccount(offer), sealedOneTap)}` : done);
+    if (offer) {
+      await analytics.capture('aviso_sem_selo_enviado', { ...who, userId: accountId(offer) }, { pedido: 'pacote' });
     }
     if (short) {
       const blocked = await billing.payer(personKey(jid, phone), phone);
@@ -395,6 +419,7 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
         tinha_conta: blocked.kind === 'none' ? blocked.hasAccount : available.hasAccount,
         pedido: 'pacote',
         momento: 'bloqueado',
+        com_link: shortWithLink,
       });
     }
     log(`pacote com ${sent}/${pack.stickers.length} figurinhas em ${((performance.now() - started) / 1000).toFixed(1)} s`);
@@ -416,10 +441,9 @@ async function deliver(
     const payer = await billing.payer(personKey(jid, phone), phone);
     const who = { person: personKey(jid, phone), userId: accountId(payer) };
     if (payer.kind === 'none') {
-      const oneTap = payer.hasAccount ? undefined : await oneTapLink(phone, 'limite_gratis');
-      await say(jid, noCreditsText(SITE_URL, FREE_PER_DAY, payer.hasAccount, FREE_RULES.accountExtra, oneTap));
+      const withLink = await sayNoCredits(jid, phone, payer.hasAccount);
       await analytics.capture('limite_gratis_mostrado', who, {
-        tinha_conta: payer.hasAccount, pedido: origin, momento: 'bloqueado',
+        tinha_conta: payer.hasAccount, pedido: origin, momento: 'bloqueado', com_link: withLink,
       });
       return;
     }
@@ -437,16 +461,17 @@ async function deliver(
     const charged = withSound ? await billing.charge(personKey(jid, phone), payer, detail) : undefined;
     const usage = charged ? usageText(charged) : undefined;
     const reply = notice ?? (usage ? `${SENT_TEXT}\n\n${usage}` : SENT_TEXT);
-    // Com selo: a oferta de tirar o selo vai junto, na mesma mensagem.
-    const oneTap = watermarked && !hasAccount(payer) ? await oneTapLink(phone, 'aviso_sem_selo') : undefined;
-    await say(jid, watermarked ? `${reply}\n\n${sealOfferText(SITE_URL, hasAccount(payer), oneTap)}` : reply);
+    // Com selo: a oferta de tirar o selo vai junto, na mesma mensagem, só na primeira vez desta pessoa.
+    const offer = watermarked && (await sealNotice.take(personKey(jid, phone)));
+    const oneTap = offer && !hasAccount(payer) ? await oneTapLink(phone, 'aviso_sem_selo') : undefined;
+    await say(jid, offer ? `${reply}\n\n${sealOfferText(SITE_URL, hasAccount(payer), oneTap)}` : reply);
     await analytics.capture('figurinha_enviada_bot', who, {
       com_selo: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound), origem: origin,
     });
-    if (watermarked) await analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
+    if (offer) await analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
     if (charged?.freeLeft === 0) {
       await analytics.capture('limite_gratis_mostrado', who, {
-        tinha_conta: hasAccount(payer), pedido: origin, momento: 'ultima',
+        tinha_conta: hasAccount(payer), pedido: origin, momento: 'ultima', com_link: false,
       });
     }
     await afterDelivery(payer, phone, who, withSound);

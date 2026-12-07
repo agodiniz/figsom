@@ -161,8 +161,13 @@ plano e nunca segura a resposta.
   bot inteiro por hora (padrão 400).
 - Links: só vídeos públicos que a pessoa tenha direito de usar. O vídeo baixado passa por uma pasta temporária e é apagado depois da conversão.
 - Mensagem sem código nem link recebe uma explicação curta, no máximo uma vez por hora por chat.
+- Links de compra não se repetem: "Quer sem o selo?" vai só na primeira figurinha com selo de cada pessoa, para
+  sempre (`bot_notices`, `sql/032_bot_notices.sql`); o aviso de que as grátis acabaram leva o link uma vez a cada 24
+  horas, e depois só "Amanhã tem mais.". O mesmo link em muitas conversas parece disparo em massa. Se o banco falhar,
+  o aviso do selo não vai.
 - Não grava conversas nem o número em texto aberto (só o hash do rastreio, acima). Os limites por pessoa e a cota
-  grátis guardam o hash do número em `bot_hits`, apagado depois de 2 dias. Os logs mostram só resultado e tempo.
+  grátis guardam o hash do número em `bot_hits`, apagado depois de 2 dias. O aviso do selo de uma vez guarda o mesmo
+  hash em `bot_notices`, sem prazo. Os logs mostram só resultado e tempo.
 - As 40 últimas figurinhas convertidas ficam em memória, para não converter de novo.
 
 ## Créditos

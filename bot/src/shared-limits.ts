@@ -25,6 +25,8 @@ export interface HitStore {
   add(bucket: string, keyHash: string): Promise<void>;
   /** Apaga o que tem mais de 2 dias. */
   prune(): Promise<void>;
+  /** Marca um aviso de uma vez só (bot_notices, sql/032_bot_notices.sql). true só na primeira vez desta pessoa. */
+  once(bucket: string, keyHash: string): Promise<boolean>;
 }
 
 export function createHitStore(databaseUrl: string): HitStore {
@@ -56,6 +58,14 @@ export function createHitStore(databaseUrl: string): HitStore {
     async prune() {
       await sql`DELETE FROM bot_hits WHERE at < NOW() - INTERVAL '2 days'`;
     },
+    async once(bucket, keyHash) {
+      const rows = await sql`
+        INSERT INTO bot_notices (bucket, "keyHash") VALUES (${bucket}, ${keyHash})
+        ON CONFLICT DO NOTHING
+        RETURNING 1
+      `;
+      return rows.length > 0;
+    },
   };
 }
 
@@ -82,6 +92,27 @@ export class SharedLimiter {
     } catch (error) {
       this.onError(`Limite compartilhado (${this.bucket}) falhou, usando o da memória: ${errorText(error)}`);
       return this.local.take(key);
+    }
+  }
+}
+
+/**
+ * Aviso que vai uma vez por pessoa, para sempre, contando os dois números. Se o banco falhar, não manda: na dúvida o
+ * bot fica quieto, que é o lado seguro contra o bloqueio.
+ */
+export class OnceNotice {
+  constructor(
+    private readonly bucket: string,
+    private readonly store: HitStore,
+    private readonly onError: OnError,
+  ) {}
+
+  async take(key: string): Promise<boolean> {
+    try {
+      return await this.store.once(this.bucket, hitKeyHash(key));
+    } catch (error) {
+      this.onError(`Aviso de uma vez (${this.bucket}) falhou, não vou mandar: ${errorText(error)}`);
+      return false;
     }
   }
 }

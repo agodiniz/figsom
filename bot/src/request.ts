@@ -230,7 +230,13 @@ export function noCreditsText(
 }
 
 /**
- * Oferta de tirar o selo, depois de cada figurinha que saiu com ele. Quem tem conta vai direto à compra; quem não
+ * Sem cota nem crédito, de novo no mesmo dia: o link já foi no primeiro aviso (noCreditsText), então vai só isto.
+ * Repetir o link a cada pedido parece disparo em massa e ajuda o WhatsApp a bloquear o número do bot.
+ */
+export const NO_FREE_SHORT_TEXT = 'Suas figurinhas grátis com som de hoje acabaram. Amanhã tem mais.';
+
+/**
+ * Oferta de tirar o selo. Vai uma vez por pessoa, para sempre (bot_notices), na primeira figurinha que sai com ele. Quem tem conta vai direto à compra; quem não
  * tem, ao cadastro que volta para a compra.
  */
 export function sealOfferText(site: string, hasAccount: boolean, oneTap?: string): string {
@@ -249,6 +255,12 @@ export function usageText(usage: { freeLeft?: number; balance?: number }): strin
   return undefined;
 }
 
-export function packShortText(sent: number, total: number, site: string): string {
-  return `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Compre mais em ${creditsLink(site, 'pacote_incompleto')} e peça o pacote de novo.`;
+/**
+ * Pacote que parou no meio. O link da compra só vai no primeiro aviso de limite do dia (`site`); nos outros, só o
+ * texto, como em NO_FREE_SHORT_TEXT.
+ */
+export function packShortText(sent: number, total: number, site?: string): string {
+  return site
+    ? `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Compre mais em ${creditsLink(site, 'pacote_incompleto')} e peça o pacote de novo.`
+    : `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Amanhã tem mais.`;
 }

@@ -33,8 +33,8 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas 
 | `mp4_baixado` | Toque em baixar, criar no WhatsApp ou enviar como vídeo | `botao` (`baixar`, `criar_figurinha`, `enviar_video`), `com_selo` | Navegador |
 | `bot_pedido_aberto` | Toque em "Receber no WhatsApp" / "Receber com som" (abre o WhatsApp) | `lugar` (`criar`, `galeria`), `com_selo` | Navegador |
 | `figurinha_enviada_bot` | O bot entregou a figurinha | `com_selo`, `com_som`, `pagamento` (`credito`, `gratis`, `nada`, `nada_sem_som`), `origem`, `tem_conta` | Bot |
-| `aviso_sem_selo_enviado` | O bot mandou o texto de tirar o selo | `pedido` (origem do pedido), `tem_conta` | Bot |
-| `limite_gratis_mostrado` | A grátis do dia acabou | `momento` (`ultima` na figurinha que zerou a cota, `bloqueado` quando o pedido seguinte foi recusado), `tinha_conta`, `pedido`, `tem_conta` | Bot |
+| `aviso_sem_selo_enviado` | O bot mandou o texto de tirar o selo (uma vez por pessoa, para sempre) | `pedido` (origem do pedido), `tem_conta` | Bot |
+| `limite_gratis_mostrado` | A grátis do dia acabou | `momento` (`ultima` na figurinha que zerou a cota, `bloqueado` quando o pedido seguinte foi recusado), `tinha_conta`, `pedido`, `com_link` (a mensagem levou o link da compra: só no primeiro `bloqueado` em 24 horas), `tem_conta` | Bot |
 | `creditos_visitado` | `/creditos` abriu | `origem` (abaixo), `logado`, `pacote` (id, ou null) | Navegador |
 | `link_creditos_do_bot_aberto` | Essa visita veio do bot (`de=bot` ou `utm_medium=bot`) | `origem`, `logado` | Navegador |
 | `pacote_escolhido` | Toque num pacote. Não dispara quando o pacote abre sozinho pela URL (`?pacote=`) nem ao gerar outro Pix do mesmo pedido | `pacote`, `valor` (reais), `logado` | Navegador |

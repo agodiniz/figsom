@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hitKeyHash, personKey, SharedDailyQuota, SharedLimiter, type HitStore } from '../src/shared-limits.ts';
+import { hitKeyHash, OnceNotice, personKey, SharedDailyQuota, SharedLimiter, type HitStore } from '../src/shared-limits.ts';
 
 /** Banco de mentira: os dois números usam a mesma instância. */
 function memoryStore(): HitStore & { rows: { bucket: string; keyHash: string }[]; broken: boolean } {
@@ -22,6 +22,12 @@ function memoryStore(): HitStore & { rows: { bucket: string; keyHash: string }[]
       store.rows.push({ bucket, keyHash });
     },
     async prune() {},
+    async once(bucket: string, keyHash: string) {
+      if (store.broken) throw new Error('banco fora');
+      if (store.rows.some((r) => r.bucket === bucket && r.keyHash === keyHash)) return false;
+      store.rows.push({ bucket, keyHash });
+      return true;
+    },
   };
   return store;
 }
@@ -56,6 +62,26 @@ test('cota grátis compartilhada: grátis usada num número some no outro', asyn
   await reserva.use('5511912345678');
   assert.equal(await principal.left('5511912345678'), 0);
   assert.equal(await principal.left('outra'), 2);
+});
+
+test('aviso de uma vez: só a primeira figurinha da pessoa leva o link, nos dois números', async () => {
+  const store = memoryStore();
+  const principal = new OnceNotice('aviso-selo', store, () => undefined);
+  const reserva = new OnceNotice('aviso-selo', store, () => undefined);
+  assert.equal(await principal.take('5511912345678'), true);
+  assert.equal(await principal.take('5511912345678'), false);
+  assert.equal(await reserva.take('5511912345678'), false);
+  assert.equal(await reserva.take('5511900000000'), true);
+  assert.ok(store.rows.every((r) => !r.keyHash.includes('5511')), 'o número só entra como hash');
+});
+
+test('aviso de uma vez: banco fora não manda o aviso e avisa no log', async () => {
+  const store = memoryStore();
+  store.broken = true;
+  const errors: string[] = [];
+  const notice = new OnceNotice('aviso-selo', store, (message) => errors.push(message));
+  assert.equal(await notice.take('a'), false);
+  assert.equal(errors.length, 1);
 });
 
 test('pessoa: o celular quando aparece, senão o chat', () => {
