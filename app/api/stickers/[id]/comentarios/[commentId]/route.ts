@@ -1,3 +1,4 @@
+import { trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { commentCount, deleteComment } from "@/lib/comments-db"
 import { getSql } from "@/lib/db"
 import { crossSite, json, requireUser } from "@/lib/pack-api"
@@ -24,7 +25,15 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/st
     if (!(await deleteComment(sql, { stickerId: id, commentId, userId: user.id }))) {
       return json({ error: "Esse comentário não existe mais ou não é seu." }, 404)
     }
-    return json({ ok: true, commentCount: await commentCount(sql, id) })
+    const total = await commentCount(sql, id)
+    await trackFeedFromRequest(sql, "feed_conteudo_removido", {
+      request,
+      stickerId: id,
+      userId: user.id,
+      context: null,
+      properties: { alvo: "comentario", comentario_id: commentId, removido_por: "autor", motivo: null, horas_ate_remocao: null },
+    })
+    return json({ ok: true, commentCount: total })
   } catch (error) {
     console.error("delete comment failed", safeErrorMessage(error))
     return json({ error: "Não deu para apagar agora. Tenta de novo." }, 500)

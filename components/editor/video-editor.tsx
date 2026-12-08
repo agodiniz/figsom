@@ -311,6 +311,8 @@ function Editor() {
         origem: videoOrigin(originLink),
         duracao: Math.round(duration * 10) / 10,
         logado,
+        // A escolhida na hora de exportar: pública vai para o feed (feed_figurinha_publicada sai do servidor).
+        visibilidade: visibility,
       })
       if (full.size > MAX_PUBLISH_VIDEO_BYTES || !whatsapp) {
         setPublish({

@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
+import { FeedOpened } from "@/components/feed/feed-opened"
 import { GallerySection, type GallerySearchParams } from "@/components/gallery/gallery-section"
 import { GallerySkeleton } from "@/components/gallery/gallery-state"
 
@@ -14,6 +15,7 @@ export default function FeedPage({ searchParams }: { searchParams: GallerySearch
       <h1 id="feed" className="sr-only">
         Feed
       </h1>
+      <FeedOpened surface="mosaico" />
       <Suspense fallback={<GallerySkeleton dense />}>
         <GallerySection searchParams={searchParams} />
       </Suspense>

@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,13 +15,17 @@ import {
 import { Logo } from "@/components/brand/logo"
 import { ReactionBadge, ReactionSummary, useReactToSticker } from "@/components/feed/reactions"
 import { CommentPreview } from "@/components/feed/comments"
+import { FeedSpotProvider } from "@/components/feed/feed-spot"
+import { useWatchTelemetry } from "@/components/feed/use-watch-telemetry"
 import { StickerActions } from "@/components/feed/sticker-actions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
 import { PlayIcon } from "@/components/icons/play"
 import { pooledVideo, unlockPooledVideos } from "@/components/feed/video-pool"
 import { XIcon } from "@/components/icons/x"
+import { trackFeed, trackFeedDepth, trackFeedView } from "@/lib/analytics"
 import { categoryLabel } from "@/lib/categories"
+import { FEED_VIEW_AFTER_MS, sharedFrom, type FeedSpot, type FeedSurface } from "@/lib/feed-analytics"
 import { formatClock, formatCount } from "@/lib/format"
 import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
@@ -52,6 +57,7 @@ export function FeedWatch({
   onNeedMore,
   onActiveChange,
   onClose,
+  surface = "assistir",
 }: {
   stickers: Sticker[]
   startIndex: number
@@ -61,6 +67,8 @@ export function FeedWatch({
   onNeedMore: () => void
   onActiveChange?: (sticker: Sticker, index: number) => void
   onClose: () => void
+  /** Onde o modo Assistir abriu, para os eventos do PostHog: da grade do feed, do link /feed/<id> ou de uma lista. */
+  surface?: FeedSurface
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -75,6 +83,20 @@ export function FeedWatch({
   useLayoutEffect(() => {
     const scroller = scrollerRef.current
     if (scroller) scroller.scrollTop = startIndex * scroller.clientHeight
+    // Só na abertura.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // feed_figurinha_aberta: a figurinha em que o modo Assistir abriu, e de onde a pessoa veio.
+  useEffect(() => {
+    const first = stickers[startIndex]
+    if (!first) return
+    const shared = sharedFrom(window.location.search)
+    const origem = shared ? "compartilhamento" : surface === "pagina_figurinha" ? "link" : surface === "assistir" ? "feed" : surface
+    trackFeed("feed_figurinha_aberta", first, { superficie: surface, posicao: startIndex + 1 }, {
+      origem,
+      ...(shared ? { canal: shared.canal } : {}),
+    })
     // Só na abertura.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -110,6 +132,19 @@ export function FeedWatch({
     const timer = window.setTimeout(() => markSeen(currentId), SEEN_AFTER_MS)
     return () => window.clearTimeout(timer)
   }, [currentId])
+
+  // feed_figurinha_vista depois de 1 s na tela (uma vez por sessão) e feed_rolado a cada 10 posições.
+  useEffect(() => {
+    if (!current) return
+    trackFeedDepth(surface, active + 1)
+    const timer = window.setTimeout(
+      () => trackFeedView(current, { superficie: surface, posicao: active + 1 }),
+      FEED_VIEW_AFTER_MS,
+    )
+    return () => window.clearTimeout(timer)
+    // A figurinha muda com o id; o objeto pode ser outro só porque a lista cresceu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId, active, surface])
 
   useEffect(() => {
     if (hasMore && !loadingMore && !loadFailed && active >= stickers.length - PREFETCH_AHEAD) onNeedMore()
@@ -188,6 +223,7 @@ export function FeedWatch({
             soundOn={soundOn}
             autoplay={autoplay}
             onReactBurst={onReactBurst}
+            surface={surface}
           />
         ))}
         <EndSlide hasMore={hasMore} failed={loadFailed} onRetry={onNeedMore} onClose={onClose} />
@@ -257,6 +293,7 @@ function WatchSlide({
   soundOn,
   autoplay,
   onReactBurst,
+  surface,
 }: {
   index: number
   sticker: Sticker
@@ -269,6 +306,7 @@ function WatchSlide({
   soundOn: boolean
   autoplay: boolean
   onReactBurst: (reaction: Reaction, x: number, y: number) => void
+  surface: FeedSurface
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const videoHostRef = useRef<HTMLDivElement>(null)
@@ -289,7 +327,8 @@ function WatchSlide({
   const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : mediaSrc(sticker.thumbnailUrl)
   const category = categoryLabel(sticker.category)
   const waiting = !autoplay && !started
-  const { state: reaction, react } = useReactToSticker(sticker)
+  const spot: FeedSpot = useMemo(() => ({ superficie: surface, posicao: index + 1 }), [surface, index])
+  const { state: reaction, react } = useReactToSticker(sticker, spot)
 
   // Põe na tela o <video> reaproveitado desta vaga (ver video-pool): é ele que já foi liberado para tocar com som.
   const attached = near && !broken
@@ -348,6 +387,8 @@ function WatchSlide({
     })
   }, [active, paused, soundOn, waiting, attached, source])
 
+  const { onLoop, onSoundTap } = useWatchTelemetry({ sticker, spot, active, attached, source, videoRef })
+
   // Saindo da tela, esquece o "toque para ouvir" e o "começou"; o <video> que sai do DOM volta invisível.
   const [seen, setSeen] = useState({ active, near })
   if (seen.active !== active || seen.near !== near) {
@@ -366,15 +407,18 @@ function WatchSlide({
     let last = 0
     let done = false
     const onTime = () => {
-      if (!done && video.duration && last > video.duration * 0.8 && video.currentTime < last) {
-        done = true
-        markSeen(sticker.id, true)
+      if (video.duration && last > video.duration * 0.8 && video.currentTime < last) {
+        onLoop(!video.muted)
+        if (!done) {
+          done = true
+          markSeen(sticker.id, true)
+        }
       }
       last = video.currentTime
     }
     video.addEventListener("timeupdate", onTime)
     return () => video.removeEventListener("timeupdate", onTime)
-  }, [active, attached, source, sticker.id])
+  }, [active, attached, source, sticker.id, onLoop])
 
   // Barra de progresso do loop, sem re-render: só o transform muda.
   useEffect(() => {
@@ -405,13 +449,14 @@ function WatchSlide({
       }
       // Como no Instagram, toque duplo só reage: quem já reagiu continua com a reação (e vê ela subir de novo).
       const shown = reaction.mine ?? DEFAULT_REACTION
-      if (reaction.mine || react(DEFAULT_REACTION)) onReactBurst(shown, event.clientX, event.clientY)
+      if (reaction.mine || react(DEFAULT_REACTION, "duplo_toque")) onReactBurst(shown, event.clientX, event.clientY)
       return
     }
 
     let action: "sound" | "pause" | "play"
     if (!soundOn || needsTap || waiting) {
       action = "sound"
+      onSoundTap()
       setSessionSound(true)
       setNeedsTap(false)
       setStarted(true)
@@ -444,107 +489,109 @@ function WatchSlide({
         : null
 
   return (
-    <section
-      aria-label={title}
-      inert={!active}
-      className="relative h-dvh w-full snap-start snap-always overflow-hidden"
-    >
-      {mounted ? (
-        <>
-          {/* Fundo: a própria capa, ampliada e desfocada, no lugar de faixas pretas. */}
-          {posterBroken ? null : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={poster}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 size-full scale-125 object-cover opacity-55 blur-2xl"
-            />
-          )}
-          <div className="absolute inset-0 bg-black/35" />
+    <FeedSpotProvider value={spot}>
+      <section
+        aria-label={title}
+        inert={!active}
+        className="relative h-dvh w-full snap-start snap-always overflow-hidden"
+      >
+        {mounted ? (
+          <>
+            {/* Fundo: a própria capa, ampliada e desfocada, no lugar de faixas pretas. */}
+            {posterBroken ? null : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={poster}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 size-full scale-125 object-cover opacity-55 blur-2xl"
+              />
+            )}
+            <div className="absolute inset-0 bg-black/35" />
 
-          <div className="relative z-10 flex h-full items-center justify-center sm:gap-5 sm:px-6">
-            <div className="relative w-full sm:w-auto">
-              <div className="relative mx-auto aspect-square w-full max-w-[min(100vw,calc(100dvh-18rem))] overflow-hidden bg-[#111B21] sm:w-[min(72dvh,600px)] sm:max-w-none sm:rounded-[2rem] sm:shadow-2xl">
-                {posterBroken ? (
-                  <CoverFallback className="absolute inset-0" logoClassName="size-24" />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={poster}
-                    alt=""
-                    decoding="async"
-                    className="absolute inset-0 size-full object-cover"
-                    onError={() =>
-                      posterViaProxy
-                        ? setPosterBroken(true)
-                        : window.setTimeout(() => setPosterViaProxy(true), MEDIA_RETRY_MS)
-                    }
+            <div className="relative z-10 flex h-full items-center justify-center sm:gap-5 sm:px-6">
+              <div className="relative w-full sm:w-auto">
+                <div className="relative mx-auto aspect-square w-full max-w-[min(100vw,calc(100dvh-18rem))] overflow-hidden bg-[#111B21] sm:w-[min(72dvh,600px)] sm:max-w-none sm:rounded-[2rem] sm:shadow-2xl">
+                  {posterBroken ? (
+                    <CoverFallback className="absolute inset-0" logoClassName="size-24" />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={poster}
+                      alt=""
+                      decoding="async"
+                      className="absolute inset-0 size-full object-cover"
+                      onError={() =>
+                        posterViaProxy
+                          ? setPosterBroken(true)
+                          : window.setTimeout(() => setPosterViaProxy(true), MEDIA_RETRY_MS)
+                      }
+                    />
+                  )}
+                  <div
+                    ref={videoHostRef}
+                    aria-hidden="true"
+                    className={`absolute inset-0 transition-opacity duration-150 ${attached && loadedSrc === source ? "opacity-100" : "opacity-0"}`}
                   />
-                )}
-                <div
-                  ref={videoHostRef}
-                  aria-hidden="true"
-                  className={`absolute inset-0 transition-opacity duration-150 ${attached && loadedSrc === source ? "opacity-100" : "opacity-0"}`}
-                />
 
-                <button
-                  type="button"
-                  onClick={onTap}
-                  tabIndex={active ? 0 : -1}
-                  aria-label={
-                    waiting || needsTap || !soundOn ? `Ouvir ${title}` : paused ? `Continuar ${title}` : `Pausar ${title}`
-                  }
-                  className="absolute inset-0 grid touch-manipulation place-items-center outline-none select-none focus-visible:ring-4 focus-visible:ring-[#25D366] focus-visible:ring-inset sm:rounded-[2rem]"
-                >
-                  {active && paused && !hint ? (
-                    <span className="grid size-20 place-items-center rounded-full bg-black/45 backdrop-blur-sm">
-                      <AnimatedIcon icon={PlayIcon} size={36} autoplay />
-                    </span>
-                  ) : null}
-                  {hint ? (
-                    <span className="absolute bottom-5 inline-flex items-center gap-2 rounded-full bg-black/65 px-4 py-2.5 text-sm font-semibold backdrop-blur-md">
-                      <AnimatedIcon icon={VolumeOffIcon} size={18} autoplay />
-                      {hint}
-                    </span>
-                  ) : null}
-                </button>
+                  <button
+                    type="button"
+                    onClick={onTap}
+                    tabIndex={active ? 0 : -1}
+                    aria-label={
+                      waiting || needsTap || !soundOn ? `Ouvir ${title}` : paused ? `Continuar ${title}` : `Pausar ${title}`
+                    }
+                    className="absolute inset-0 grid touch-manipulation place-items-center outline-none select-none focus-visible:ring-4 focus-visible:ring-[#25D366] focus-visible:ring-inset sm:rounded-[2rem]"
+                  >
+                    {active && paused && !hint ? (
+                      <span className="grid size-20 place-items-center rounded-full bg-black/45 backdrop-blur-sm">
+                        <AnimatedIcon icon={PlayIcon} size={36} autoplay />
+                      </span>
+                    ) : null}
+                    {hint ? (
+                      <span className="absolute bottom-5 inline-flex items-center gap-2 rounded-full bg-black/65 px-4 py-2.5 text-sm font-semibold backdrop-blur-md">
+                        <AnimatedIcon icon={VolumeOffIcon} size={18} autoplay />
+                        {hint}
+                      </span>
+                    ) : null}
+                  </button>
 
-                <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20" aria-hidden="true">
-                  <span ref={progressRef} className="block h-full w-full origin-left scale-x-0 bg-[#25D366]" />
-                </span>
+                  <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20" aria-hidden="true">
+                    <span ref={progressRef} className="block h-full w-full origin-left scale-x-0 bg-[#25D366]" />
+                  </span>
+                </div>
+
+                {/* Nome, categoria, duração, envios, reações e a prévia dos comentários: embaixo do vídeo. */}
+                <div className="absolute inset-x-0 top-full px-4 pt-4 pr-24 sm:px-1 sm:pr-0">
+                  <h2 className="line-clamp-2 text-lg leading-snug font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">{title}</h2>
+                  {/* div, não p: os ícones animados das reações são <div>, e <div> dentro de <p> quebra a hidratação. */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-white/80">
+                    {category ? <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-white">#{category}</span> : null}
+                    <span className="tabular-nums">{formatClock(sticker.duration)}</span>
+                    {sticker.sendCount ? (
+                      <span className="tabular-nums">
+                        ↗ {formatCount(sticker.sendCount)} {sticker.sendCount === 1 ? "envio" : "envios"}
+                      </span>
+                    ) : null}
+                    <ReactionSummary sticker={sticker} />
+                  </div>
+                  <CommentPreview sticker={sticker} className="mt-2" />
+                  {sticker.duration > WHATSAPP_STICKER_SECONDS + 0.05 ? (
+                    <p className="mt-1 text-xs text-white/60">No WhatsApp vão os 5 segundos iniciais.</p>
+                  ) : null}
+                </div>
               </div>
 
-              {/* Nome, categoria, duração, envios, reações e a prévia dos comentários: embaixo do vídeo. */}
-              <div className="absolute inset-x-0 top-full px-4 pt-4 pr-24 sm:px-1 sm:pr-0">
-                <h2 className="line-clamp-2 text-lg leading-snug font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">{title}</h2>
-                {/* div, não p: os ícones animados das reações são <div>, e <div> dentro de <p> quebra a hidratação. */}
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-white/80">
-                  {category ? <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-white">#{category}</span> : null}
-                  <span className="tabular-nums">{formatClock(sticker.duration)}</span>
-                  {sticker.sendCount ? (
-                    <span className="tabular-nums">
-                      ↗ {formatCount(sticker.sendCount)} {sticker.sendCount === 1 ? "envio" : "envios"}
-                    </span>
-                  ) : null}
-                  <ReactionSummary sticker={sticker} />
-                </div>
-                <CommentPreview sticker={sticker} className="mt-2" />
-                {sticker.duration > WHATSAPP_STICKER_SECONDS + 0.05 ? (
-                  <p className="mt-1 text-xs text-white/60">No WhatsApp vão os 5 segundos iniciais.</p>
+              <div className="absolute right-3 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:static sm:self-center">
+                {near ? (
+                  <StickerActions sticker={sticker} poster={poster} layout="rail" />
                 ) : null}
               </div>
             </div>
-
-            <div className="absolute right-3 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:static sm:self-center">
-              {near ? (
-                <StickerActions sticker={sticker} poster={poster} layout="rail" />
-              ) : null}
-            </div>
-          </div>
-        </>
-      ) : null}
-    </section>
+          </>
+        ) : null}
+      </section>
+    </FeedSpotProvider>
   )
 }
 

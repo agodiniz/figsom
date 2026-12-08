@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth"
+import { trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { blockBots } from "@/lib/bot-check"
 import { COMMENT_PROBLEM_MESSAGES, commentProblem, normalizeCommentBody } from "@/lib/comments"
 import { commentableSticker, commentCount, createComment, listComments } from "@/lib/comments-db"
@@ -68,7 +69,21 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
     if (!comment) {
       return json({ error: parentId ? "Esse comentário não existe mais." : "Figurinha não encontrada." }, 404)
     }
-    return json({ comment, commentCount: await commentCount(sql, id) }, 201)
+    const total = await commentCount(sql, id)
+    // Só o id e o tamanho: o texto do comentário não vai para o PostHog.
+    await trackFeedFromRequest(sql, "feed_comentario_enviado", {
+      request,
+      stickerId: id,
+      userId: user.id,
+      context: input.contexto,
+      properties: {
+        comentario_id: comment.id,
+        tamanho: Array.from(body).length,
+        eh_resposta: Boolean(comment.parentId),
+        resposta_a: comment.parentId ?? null,
+      },
+    })
+    return json({ comment, commentCount: total }, 201)
   } catch (error) {
     console.error("create comment failed", safeErrorMessage(error))
     return json({ error: "Não deu para comentar agora. Tenta de novo." }, 500)

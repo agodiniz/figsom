@@ -30,6 +30,7 @@ export function FeedWatchPage({ stickers: initial, nextCursor }: { stickers: Sti
         onNeedMore={() => void loadMore()}
         onActiveChange={onActiveChange}
         onClose={() => router.replace("/feed")}
+        surface="pagina_figurinha"
       />
     </>
   )

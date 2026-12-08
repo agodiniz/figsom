@@ -1,6 +1,16 @@
 "use client"
 
 import posthog from "posthog-js"
+import {
+  depthMilestone,
+  feedStickerProps,
+  firstView,
+  type FeedRequestContext,
+  type FeedSpot,
+  type FeedStickerLike,
+  type FeedSurface,
+  type ReactionVia,
+} from "@/lib/feed-analytics"
 
 export { ageRange, analyticsPath, videoOrigin } from "@/lib/analytics-shared"
 
@@ -29,6 +39,25 @@ export type ClientEvent =
   | "oferta_creditos_mostrada"
   | "oferta_creditos_clicada"
   | "oferta_creditos_ignorada"
+  | FeedClientEvent
+
+/** Eventos do feed que saem do navegador (os que gravam no banco saem do servidor). docs/eventos-posthog.md, Feed. */
+export type FeedClientEvent =
+  | "feed_aberto"
+  | "feed_figurinha_vista"
+  | "feed_figurinha_tempo"
+  | "feed_audio_tocado"
+  | "feed_figurinha_aberta"
+  | "feed_rolado"
+  | "feed_comentario_aberto"
+  | "feed_compartilhamento_aberto"
+  | "feed_figurinha_compartilhada"
+  | "feed_figurinha_salva"
+  | "feed_figurinha_dessalva"
+  | "feed_figurinha_baixada"
+  | "feed_figurinha_usada"
+  | "feed_busca_feita"
+  | "feed_denuncia_aberta"
 
 type Properties = Record<string, string | number | boolean | null>
 
@@ -84,4 +113,71 @@ export function track(event: ClientEvent, properties?: Properties) {
   whenPosthogReady(() => {
     posthog.capture(event, properties, { transport: "sendBeacon", send_instantly: true })
   })
+}
+
+let currentPath: string | null = null
+let previousPath: string | null = null
+
+/** Guarda a página atual do site (AnalyticsIdentify chama a cada troca de página). */
+export function noteAppPath(path: string) {
+  if (path === currentPath) return
+  previousPath = currentPath
+  currentPath = path
+}
+
+/**
+ * A página do site de onde a pessoa chegou em `here`, numa navegação sem recarregar; null quando a página carregou
+ * agora (aí vale o document.referrer). Funciona antes ou depois de noteAppPath(here).
+ */
+export function appPathBefore(here: string): string | null {
+  return currentPath !== null && currentPath !== here ? currentPath : previousPath
+}
+
+/** Evento de uma figurinha do feed, com as propriedades comuns (figurinha_id, autor_id, categoria, superficie...). */
+export function trackFeed(event: FeedClientEvent, sticker: FeedStickerLike, spot: FeedSpot | null, extras?: Properties) {
+  track(event, { ...feedStickerProps(sticker, spot), ...extras })
+}
+
+const viewedInMemory = new Set<string>()
+
+function sessionStore() {
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+/** feed_figurinha_vista, uma vez por figurinha e superfície nesta sessão do navegador. */
+export function trackFeedView(sticker: FeedStickerLike, spot: FeedSpot) {
+  if (firstView(sessionStore(), sticker.id, spot.superficie, viewedInMemory)) trackFeed("feed_figurinha_vista", sticker, spot)
+}
+
+const deepest = new Map<FeedSurface, number>()
+
+/** feed_rolado a cada 10 posições novas na superfície (a maior posição alcançada nesta página). */
+export function trackFeedDepth(surface: FeedSurface, position: number) {
+  const reached = depthMilestone(deepest.get(surface) ?? 0, position)
+  if (reached === null) return
+  deepest.set(surface, reached)
+  track("feed_rolado", { superficie: surface, profundidade: reached })
+}
+
+/** Zera a profundidade da superfície (o feed abriu de novo). */
+export function resetFeedDepth(surface: FeedSurface) {
+  deepest.delete(surface)
+}
+
+/**
+ * Contexto que vai no corpo do pedido de reagir, comentar ou denunciar, para o evento do servidor sair igual ao
+ * do navegador. `ph`: o id anônimo do PostHog deste navegador, que o servidor usa quando a pessoa não tem conta.
+ */
+export function feedRequestContext(spot: FeedSpot | null, via?: ReactionVia): FeedRequestContext {
+  let ph: string | undefined
+  try {
+    if (posthog.__loaded) ph = posthog.get_distinct_id() || undefined
+  } catch {
+    ph = undefined
+  }
+  return { superficie: spot?.superficie ?? "outra", posicao: spot?.posicao ?? null, ...(via ? { via } : {}), ...(ph ? { ph } : {}) }
 }

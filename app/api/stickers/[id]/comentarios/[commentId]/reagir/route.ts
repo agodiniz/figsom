@@ -1,3 +1,4 @@
+import { trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { commentReactionSummary } from "@/lib/comments-db"
 import { getSql } from "@/lib/db"
 import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
@@ -36,8 +37,8 @@ async function handle(request: Request, { params }: Context, action: "set" | "re
   const { id, commentId } = await params
   if (!isUuid(id) || !isUuid(commentId)) return json({ error: "Esse comentário não existe mais." }, 404)
   let reaction: string | null = null
+  const body = await readJson(request)
   if (action === "set") {
-    const body = await readJson(request)
     if (!isReaction(body.reaction)) return json({ error: "Essa reação não existe." }, 400)
     reaction = body.reaction
   }
@@ -57,6 +58,13 @@ async function handle(request: Request, { params }: Context, action: "set" | "re
         RETURNING reaction
       `
       if (!saved[0]) return json({ error: "Esse comentário não existe mais." }, 404)
+      await trackFeedFromRequest(sql, "feed_comentario_reagido", {
+        request,
+        stickerId: id,
+        userId: user.id,
+        context: body.contexto,
+        properties: { comentario_id: commentId, reacao: reaction },
+      })
     } else {
       await sql`DELETE FROM comment_reactions WHERE "userId" = ${user.id} AND "commentId" = ${commentId}`
     }

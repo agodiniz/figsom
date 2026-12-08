@@ -3,6 +3,7 @@
 import { motion } from "motion/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { CommentPreview } from "@/components/feed/comments"
+import { FeedSpotProvider } from "@/components/feed/feed-spot"
 import { StickerActions } from "@/components/feed/sticker-actions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
@@ -22,8 +23,11 @@ export function FeedPeek({
   onClose,
   onWatch,
   extra,
+  position = null,
 }: {
   sticker: Sticker
+  /** Posição da figurinha na lista de onde a prévia abriu (1 = a primeira), para os eventos do PostHog. */
+  position?: number | null
   onClose: () => void
   onWatch: () => void
   /** Ação a mais, embaixo de "Assistir em tela cheia" (na página do pacote, "Tirar do pacote"). */
@@ -134,7 +138,9 @@ export function FeedPeek({
             <p className="truncate text-base font-bold">{title}</p>
             <CommentPreview sticker={sticker} tone="light" />
           </div>
-          <StickerActions sticker={sticker} poster={poster} layout="row" />
+          <FeedSpotProvider value={{ superficie: "previa", posicao: position }}>
+            <StickerActions sticker={sticker} poster={poster} layout="row" />
+          </FeedSpotProvider>
           <button
             type="button"
             onClick={onWatch}

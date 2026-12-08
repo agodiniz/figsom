@@ -11,7 +11,8 @@
     "lint": "eslint",
     "test": "tsx --test tests/*.test.ts",
     "splash": "tsx scripts/splash.mjs",
-    "migrate": "node scripts/migrate.mjs"
+    "migrate": "node scripts/migrate.mjs",
+    "moderar": "node scripts/moderar.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",

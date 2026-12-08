@@ -9,7 +9,10 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { HeartIcon } from "@/components/icons/heart"
 import { REACTION_ICONS } from "@/components/icons/reactions"
 import { sheetToast } from "@/components/ui/responsive-sheet"
+import { useFeedSpot } from "@/components/feed/feed-spot"
+import { feedRequestContext } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
+import type { FeedSpot, ReactionVia } from "@/lib/feed-analytics"
 import { formatCount } from "@/lib/format"
 import { DEFAULT_REACTION, REACTIONS, reactionInfo, type Reaction } from "@/lib/reactions"
 import { setStickerReaction, useStickerReaction, type ReactionState } from "@/lib/reaction-store"
@@ -61,14 +64,17 @@ export function useAskLogin(stickerId: string) {
 
 /**
  * Reagir a uma figurinha, com a sessão e o aviso de entrar na conta. `react(null)` tira a reação.
- * Devolve false quando não reagiu (sem conta).
+ * Devolve false quando não reagiu (sem conta). `spot`: onde ela está, quando quem chama fica fora do
+ * FeedSpotProvider (a tela do modo Assistir, que é quem cria o dela).
  */
-export function useReactToSticker(sticker: Sticker) {
+export function useReactToSticker(sticker: Sticker, spot?: FeedSpot) {
   const state = useStickerReaction(sticker)
   const { signedIn, askLogin } = useAskLogin(sticker.id)
+  const around = useFeedSpot()
+  const where = spot ?? around
 
   const react = useCallback(
-    (next: Reaction | null) => {
+    (next: Reaction | null, via: ReactionVia = "botao") => {
       // Privada ou fora do ar não recebe reação (o toque duplo no modo Assistir, por exemplo, não faz nada).
       if (!isSocialSticker(sticker)) return false
       if (!signedIn) {
@@ -76,13 +82,13 @@ export function useReactToSticker(sticker: Sticker) {
         return false
       }
       navigator.vibrate?.(10)
-      void setStickerReaction(sticker, state, next).then(({ result, message }) => {
+      void setStickerReaction(sticker, state, next, feedRequestContext(where, via)).then(({ result, message }) => {
         if (result === "login") askLogin(LOGIN_TO_REACT)
         else if (result === "error") toast.error(message || "Não deu para reagir agora. Tenta de novo.")
       })
       return true
     },
-    [askLogin, signedIn, state, sticker],
+    [askLogin, signedIn, state, sticker, where],
   )
 
   return { state, react }
@@ -133,7 +139,8 @@ export function ReactionPicker({
   testId,
 }: {
   state: ReactionState
-  react: (next: Reaction | null) => boolean
+  /** `via`: toque no botão ou segurar e escolher (para o evento do PostHog). */
+  react: (next: Reaction | null, via: ReactionVia) => boolean
   title: string
   layout: "rail" | "row" | "inline"
   className: string
@@ -207,7 +214,7 @@ export function ReactionPicker({
 
   function choose(reaction: Reaction) {
     close()
-    react(state.mine === reaction ? null : reaction)
+    react(state.mine === reaction ? null : reaction, "segurar")
   }
 
   function onClick() {
@@ -216,7 +223,7 @@ export function ReactionPicker({
       return
     }
     close()
-    react(state.mine ? null : DEFAULT_REACTION)
+    react(state.mine ? null : DEFAULT_REACTION, "botao")
   }
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {

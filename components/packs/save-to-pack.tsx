@@ -43,12 +43,15 @@ export function SaveToPack({
   trigger,
   open: controlledOpen,
   onOpenChange: controlledChange,
+  onSaved,
 }: {
   stickerId: string
   title: string
   trigger: ReactNode
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Entrou (true) ou saiu (false) de um pacote: para o evento do feed. */
+  onSaved?: (saved: boolean) => void
 }) {
   const { data: session } = authClient.useSession()
   const pathname = usePathname()
@@ -110,6 +113,7 @@ export function SaveToPack({
         list?.map((item) => (item.id === pack.id ? { ...item, count: item.count + (has ? -1 : 1) } : item)) ?? null,
       )
       toast.success(has ? `Saiu de ${pack.name}.` : `Salva em ${pack.name}.`, sheetToast())
+      onSaved?.(!has)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não deu certo agora.", sheetToast())
     } finally {
@@ -133,6 +137,7 @@ export function SaveToPack({
       setInside((set) => new Set(set).add(pack.id))
       form.reset()
       toast.success(`Pacote ${pack.name} criado com a figurinha.`, sheetToast())
+      onSaved?.(true)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não deu para criar o pacote.", sheetToast())
     } finally {

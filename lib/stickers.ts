@@ -3,6 +3,7 @@ import { io } from "next/cache"
 import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { isCategory, likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
+import { authorKey } from "@/lib/analytics-server"
 import { displayName } from "@/lib/comments"
 import { isReaction, parseReactionList, TASTE_REACTIONS, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
@@ -19,6 +20,7 @@ type StickerRow = {
   category?: string | null
   isPrivate?: boolean | null
   hiddenAt?: string | Date | null
+  userId?: string | null
   sortKey?: string
   sendCount?: number | string | null
   reactionCount?: number | string | null
@@ -140,7 +142,7 @@ export async function listStickers(
         ${stickerStatsColumns(sql, sql`page.id`, viewer)}
       FROM (
         SELECT * FROM (
-          SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category,
+          SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "userId",
             (CASE
               WHEN NOT ${ranked}::boolean THEN '2'
               WHEN lower(left(id, 8)) = ANY(${seen}::text[]) THEN '3'
@@ -201,7 +203,7 @@ export async function getPublicSticker(id: string, viewer: string | null = null)
   if (!sql) return null
   try {
     const rows = (await sql`
-      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category,
+      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "userId",
         ${stickerStatsColumns(sql, sql`stickers.id`, viewer)}
       FROM stickers
       WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
@@ -298,6 +300,7 @@ export function mapSticker(row: StickerRow): Sticker {
     category: row.category ?? null,
     isPrivate: row.isPrivate === true,
     ...(row.hiddenAt ? { isHidden: true } : {}),
+    ...(row.userId !== undefined ? { author: authorKey(row.userId) } : {}),
     ...(row.sendCount != null ? { sendCount: Number(row.sendCount) || 0 } : {}),
     ...(row.reactionCount != null ? { reactionCount: Number(row.reactionCount) || 0 } : {}),
     ...(row.topReactions !== undefined ? { topReactions: parseReactionList(row.topReactions) } : {}),

@@ -86,6 +86,7 @@ export function MyStickerGrid({ stickers }: { stickers: Sticker[] }) {
         <div className="mt-4">
           {/* key: trocar o filtro troca a lista do modo Assistir; recomeça a grade em vez de apontar para outra. */}
           <StickerWall
+            surface="minhas"
             key={filter}
             stickers={visible}
             testId="my-stickers-grid"

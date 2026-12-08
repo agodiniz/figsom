@@ -14,6 +14,8 @@ export type Sticker = {
   isPrivate: boolean
   /** Saiu do ar por denúncia. Só o dono vê (em "Minhas figurinhas"). */
   isHidden?: boolean
+  /** Chave anônima do criador (hash do id da conta, lib/analytics-server.ts authorKey), para o `autor_id` dos eventos. Null sem dono. */
+  author?: string | null
   /** Feita pela conta de quem vê (em "Minhas figurinhas"): sem "Denunciar". */
   isMine?: boolean
   /** Quantas vezes foi mandada pelo nosso WhatsApp (o bot guarda 6 meses). Só no feed público. */

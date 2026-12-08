@@ -36,9 +36,12 @@ export function WhatsappSendButton({
   sealed = null,
   stickerId = null,
   downloadName = WHATSAPP_SHARE_FILENAME,
+  onUse,
 }: {
   remoteUrl?: string | null
   downloadHref: string
+  /** A pessoa usou a figurinha por uma das opções (no feed, vira feed_figurinha_usada ou feed_figurinha_baixada). */
+  onUse?: (option: "bot" | "baixar" | "criar_figurinha" | "enviar_video") => void
   /** Cópia com selo (lib/mp4-seal.ts): vai no lugar do arquivo limpo para quem está sem crédito. */
   sealed?: { remoteUrl: string; downloadHref: string } | null
   stickerId?: string | null
@@ -99,6 +102,7 @@ export function WhatsappSendButton({
 
   function onCreate() {
     track("mp4_baixado", { botao: "criar_figurinha", com_selo: withSeal })
+    onUse?.("criar_figurinha")
     const ready = readyFile()
     if (isIOSDevice() && ready) {
       const opened = shareWhatsappFile(ready, {
@@ -118,6 +122,7 @@ export function WhatsappSendButton({
 
   function onSendVideo() {
     track("mp4_baixado", { botao: "enviar_video", com_selo: withSeal })
+    onUse?.("enviar_video")
     const ready = readyFile()
     if (ready && shareWhatsappFile(ready, { onFail: fallbackVideo })) {
       setHint(null)
@@ -133,7 +138,10 @@ export function WhatsappSendButton({
     stickerId: stickerId ?? null,
     number: botNumber,
     lugar: "galeria",
-    onOpen: () => track("bot_pedido_aberto", { lugar: "galeria", com_selo: withSeal }),
+    onOpen: () => {
+      track("bot_pedido_aberto", { lugar: "galeria", com_selo: withSeal })
+      onUse?.("bot")
+    },
   })
 
   return (
@@ -184,7 +192,10 @@ export function WhatsappSendButton({
       <a
         href={downloadHref}
         download={downloadName}
-        onClick={() => track("mp4_baixado", { botao: "baixar", com_selo: withSeal })}
+        onClick={() => {
+          track("mp4_baixado", { botao: "baixar", com_selo: withSeal })
+          onUse?.("baixar")
+        }}
         className={optionClass(false)}
       >
         <OptionContent icon={DownloadIcon} title="Baixar o arquivo" description="MP4 quadrado com som, até 5 segundos." />

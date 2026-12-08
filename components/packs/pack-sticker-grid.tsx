@@ -40,6 +40,7 @@ export function PackStickerGrid({ packId, stickers }: { packId: string; stickers
   return (
     <div className="mt-8">
       <StickerWall
+        surface="pacote"
         stickers={stickers}
         testId="pack-grid"
         tileExtra={(sticker) => (

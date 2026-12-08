@@ -1,5 +1,7 @@
 import { after } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
+import { hoursSince, trackFeedFromRequest } from "@/lib/analytics-feed-server"
+import { getSql } from "@/lib/db"
 import { blockBots } from "@/lib/bot-check"
 import { sendModerationAlert } from "@/lib/email"
 import { crossSite, json, packFailure, readJson } from "@/lib/pack-api"
@@ -23,7 +25,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
   if (blocked) return blocked
   const { id, commentId } = await params
   if (!isUuid(id) || !isUuid(commentId)) return json({ error: "Esse comentário não existe mais." }, 404)
-  const { reason } = await readJson(request)
+  const { reason, contexto } = await readJson(request)
   if (!isReportReason(reason)) return json({ error: "Escolha o motivo da denúncia." }, 400)
 
   const user = await getCurrentUser(request.headers)
@@ -31,6 +33,28 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
   try {
     const result = await reportComment(id, commentId, reporter, reason, user?.id ?? null)
     if (!result) return json({ error: "Esse comentário não existe mais." }, 404)
+    const sql = getSql()
+    if (sql) {
+      const event = { request, stickerId: id, userId: user?.id ?? null, context: contexto }
+      // O texto do comentário vai só no e-mail da moderação, nunca para o PostHog.
+      await trackFeedFromRequest(sql, "feed_figurinha_denunciada", {
+        ...event,
+        properties: { motivo: reason, alvo: "comentario", comentario_id: commentId },
+      })
+      if (result.hidden) {
+        await trackFeedFromRequest(sql, "feed_conteudo_removido", {
+          ...event,
+          system: true,
+          properties: {
+            alvo: "comentario",
+            comentario_id: commentId,
+            removido_por: "automatico",
+            motivo: reason,
+            horas_ate_remocao: hoursSince(result.firstReportAt),
+          },
+        })
+      }
+    }
     if (result.hidden || isSevere(reason)) {
       after(() =>
         sendModerationAlert(result.hidden ? "Comentário saiu do ar" : "Denúncia grave de comentário", [

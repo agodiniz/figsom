@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
+import { authorKey, trackFeedServer } from "@/lib/analytics-server"
 import { setStickerPrivate } from "@/lib/my-stickers"
 import { json, packFailure, readJson, requireUser, writeLimited } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
@@ -18,10 +19,20 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/sti
     return json({ error: "Escolha se a figurinha é pública ou privada." }, 400)
   }
   try {
-    const changed = await setStickerPrivate(user.id, id, visibility === "privada")
+    const isPrivate = visibility === "privada"
+    const changed = await setStickerPrivate(user.id, id, isPrivate)
     if (!changed) return json({ error: "Figurinha não encontrada." }, 404)
     revalidatePath("/")
     revalidatePath("/feed")
+    // Só quando mudou de verdade: tocar de novo em "pública" não publica outra vez.
+    if (changed.wasPrivate !== isPrivate) {
+      await trackFeedServer(isPrivate ? "feed_figurinha_privada" : "feed_figurinha_publicada", { userId: user.id }, {
+        figurinha_id: id,
+        autor_id: authorKey(user.id),
+        categoria: changed.category,
+        ...(isPrivate ? {} : { duracao_audio: changed.duration, origem: "tornada_publica" }),
+      })
+    }
     return json({ id, visibility })
   } catch (error) {
     return packFailure(error, "change sticker visibility")

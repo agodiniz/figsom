@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react"
 import { toast } from "sonner"
+import { useFeedSpot } from "@/components/feed/feed-spot"
 import { ReactionBadge, ReactionPicker, useAskLogin } from "@/components/feed/reactions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ArrowUpIcon } from "@/components/icons/arrow-up"
@@ -20,6 +21,7 @@ import {
   type StickerComment,
 } from "@/lib/comments"
 import { onOpenStickerComments, openStickerComments, setStickerCommentCount, useStickerCommentCount } from "@/lib/comment-store"
+import { feedRequestContext, trackFeed } from "@/lib/analytics"
 import { formatCount } from "@/lib/format"
 import { predictReaction, type ReactionState } from "@/lib/reaction-store"
 import { reactionInfo, type Reaction } from "@/lib/reactions"
@@ -53,21 +55,29 @@ export function CommentsButton({
   listen?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const spot = useFeedSpot()
+  const count = useStickerCommentCount(sticker)
+  const changeOpen = useCallback(
+    (next: boolean) => {
+      if (next) trackFeed("feed_comentario_aberto", sticker, spot, { qtd_comentarios: count })
+      setOpen(next)
+    },
+    [count, spot, sticker],
+  )
   useEffect(() => {
     if (!listen) return
     return onOpenStickerComments((id) => {
-      if (id === sticker.id) setOpen(true)
+      if (id === sticker.id) changeOpen(true)
     })
-  }, [listen, sticker.id])
+  }, [listen, sticker.id, changeOpen])
   const [opened, setOpened] = useState(false)
   if (open && !opened) setOpened(true)
-  const count = useStickerCommentCount(sticker)
   const title = sticker.title || "Figurinha"
 
   return (
     <ResponsiveSheet
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={changeOpen}
       title={count > 0 ? `${formatCount(count)} ${count === 1 ? "comentário" : "comentários"}` : "Comentários"}
       description={title}
       media={
@@ -337,6 +347,7 @@ function CommentComposer({
   const [text, setText] = useState("")
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const spot = useFeedSpot()
   const length = Array.from(text).length
   const errorId = `comment-error-${stickerId}`
 
@@ -378,7 +389,7 @@ function CommentComposer({
       const response = await fetch(`/api/stickers/${encodeURIComponent(stickerId)}/comentarios`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body, parentId: replyTo?.id ?? null }),
+        body: JSON.stringify({ body, parentId: replyTo?.id ?? null, contexto: feedRequestContext(spot) }),
         cache: "no-store",
       })
       const result = (await response.json().catch(() => ({}))) as { comment?: StickerComment; commentCount?: number; error?: string }
@@ -492,6 +503,7 @@ function CommentItem({
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [reporting, setReporting] = useState(false)
+  const spot = useFeedSpot()
   const reply = Boolean(comment.parentId)
   const url = `/api/stickers/${encodeURIComponent(stickerId)}/comentarios/${encodeURIComponent(comment.id)}`
 
@@ -558,7 +570,15 @@ function CommentItem({
           ) : (
             <button
               type="button"
-              onClick={() => setReporting((value) => !value)}
+              onClick={() => {
+                if (!reporting) {
+                  trackFeed("feed_denuncia_aberta", { id: stickerId, category: null }, spot, {
+                    alvo: "comentario",
+                    comentario_id: comment.id,
+                  })
+                }
+                setReporting(!reporting)
+              }}
               aria-expanded={reporting}
               className={textButton}
             >
@@ -606,6 +626,7 @@ function CommentReaction({
   onChanged: (comment: StickerComment) => void
 }) {
   const { signedIn, askLogin } = useAskLogin(stickerId)
+  const spot = useFeedSpot()
   const latest = useRef(0)
   const state: ReactionState = useMemo(
     () => ({ mine: comment.myReaction, count: comment.reactionCount, top: comment.topReactions }),
@@ -628,7 +649,7 @@ function CommentReaction({
           const response = await fetch(`${url}/reagir`, {
             method: next ? "PUT" : "DELETE",
             headers: { "Content-Type": "application/json" },
-            body: next ? JSON.stringify({ reaction: next }) : undefined,
+            body: next ? JSON.stringify({ reaction: next, contexto: feedRequestContext(spot) }) : undefined,
             cache: "no-store",
           })
           const body = (await response.json().catch(() => ({}))) as {
@@ -658,7 +679,7 @@ function CommentReaction({
       })()
       return true
     },
-    [askLogin, comment, onChanged, signedIn, state, url],
+    [askLogin, comment, onChanged, signedIn, spot, state, url],
   )
 
   return (
@@ -693,6 +714,7 @@ function CommentReactionSummary({ comment }: { comment: StickerComment }) {
 
 /** Motivos da denúncia ali mesmo, embaixo do comentário (uma folha dentro da outra atrapalharia no celular). */
 function ReportComment({ url, onClose, onHidden }: { url: string; onClose: () => void; onHidden: () => void }) {
+  const spot = useFeedSpot()
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [sending, setSending] = useState(false)
 
@@ -703,7 +725,7 @@ function ReportComment({ url, onClose, onHidden }: { url: string; onClose: () =>
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason, contexto: feedRequestContext(spot) }),
       })
       const body = (await response.json().catch(() => ({}))) as { error?: string; hidden?: boolean }
       if (!response.ok) {

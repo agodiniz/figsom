@@ -2,7 +2,8 @@ import { after, NextResponse } from "next/server"
 import { io, revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { getSql } from "@/lib/db"
-import { captureServer } from "@/lib/analytics-server"
+import { authorKey, captureServer, posthogVisitor, trackFeedServer } from "@/lib/analytics-server"
+import { videoOrigin } from "@/lib/analytics-shared"
 import { convertInvite } from "@/lib/invites"
 import { deleteFile, putFile, storageConfigured } from "@/lib/storage"
 import { blockBots } from "@/lib/bot-check"
@@ -240,6 +241,17 @@ export async function POST(request: Request) {
       } catch (error) {
         console.error("revalidate failed", safeErrorMessage(error))
       }
+      await trackFeedServer(
+        "feed_figurinha_publicada",
+        { userId: user?.id ?? null, anonId: posthogVisitor(request) },
+        {
+          figurinha_id: id,
+          autor_id: authorKey(user?.id),
+          categoria: category,
+          duracao_audio: Math.round(validated.duration * 10) / 10,
+          origem: videoOrigin(originLink),
+        },
+      )
     }
     return NextResponse.json({
       id,

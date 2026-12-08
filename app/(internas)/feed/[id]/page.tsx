@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
+import { FeedOpened } from "@/components/feed/feed-opened"
 import { FeedWatchPage } from "@/components/feed/feed-watch-page"
 import { getPublicSticker, listStickers } from "@/lib/stickers"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
@@ -33,9 +34,12 @@ export async function generateMetadata({ params }: PageProps<"/feed/[id]">): Pro
  */
 export default function FeedStickerPage({ params }: PageProps<"/feed/[id]">) {
   return (
-    <Suspense fallback={<div className="fixed inset-0 z-[70] bg-black" aria-busy="true" />}>
-      <StickerWatch params={params} />
-    </Suspense>
+    <>
+      <FeedOpened surface="pagina_figurinha" />
+      <Suspense fallback={<div className="fixed inset-0 z-[70] bg-black" aria-busy="true" />}>
+        <StickerWatch params={params} />
+      </Suspense>
+    </>
   )
 }
 

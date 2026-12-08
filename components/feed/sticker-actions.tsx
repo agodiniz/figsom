@@ -5,12 +5,14 @@ import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { SendDialog } from "@/components/gallery/sticker-card"
 import { FlagIcon, ReportButton } from "@/components/gallery/report-sticker"
 import { CommentsButton } from "@/components/feed/comments"
+import { useFeedSpot } from "@/components/feed/feed-spot"
 import { ReactionButton } from "@/components/feed/reactions"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
 import { SendIcon } from "@/components/icons/send"
 import { SaveToPack } from "@/components/packs/save-to-pack"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
+import { trackFeed } from "@/lib/analytics"
 import { shareSticker } from "@/lib/share-sticker"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { useBotRequest } from "@/components/credits/create-quota"
@@ -27,12 +29,19 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
   const title = sticker.title || "Figurinha"
   const botDown = useBotDown()
   const botNumber = useBotNumber()
+  const spot = useFeedSpot()
   const botHref = botDown ? null : soundStickerChatHref(sticker.id, botNumber)
   const request = useBotRequest({
     stickerId: sticker.id,
     number: botNumber,
     lugar: layout === "rail" ? "assistir" : "previa",
+    onOpen: () => trackFeed("feed_figurinha_usada", sticker, spot, { via: "bot" }),
   })
+  // Sem o bot, a folha de opções: baixar o MP4, ou mandar o arquivo (criar figurinha, enviar vídeo), ou o bot.
+  const onUse = (option: "bot" | "baixar" | "criar_figurinha" | "enviar_video") => {
+    if (option === "baixar") trackFeed("feed_figurinha_baixada", sticker, spot)
+    else trackFeed("feed_figurinha_usada", sticker, spot, { via: option === "bot" ? "bot" : "download", opcao: option })
+  }
   const rail = layout === "rail"
   // Privada ou fora do ar (só quem fez vê): sem reações, comentários nem link, que o servidor recusa ou dá 404.
   const social = isSocialSticker(sticker)
@@ -85,7 +94,7 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
           {whatsappContent}
         </a>
       ) : (
-        <SendDialog sticker={sticker} title={title} poster={poster} className={item}>
+        <SendDialog sticker={sticker} title={title} poster={poster} className={item} onUse={onUse}>
           {whatsappContent}
         </SendDialog>
       )}
@@ -94,6 +103,7 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
       <SaveToPack
         stickerId={sticker.id}
         title={title}
+        onSaved={(saved) => trackFeed(saved ? "feed_figurinha_salva" : "feed_figurinha_dessalva", sticker, spot)}
         trigger={
           <button type="button" aria-label={`Salvar ${title} num pacote`} className={item}>
             <span className={bubble}>
@@ -107,7 +117,12 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
       {social ? (
         <button
           type="button"
-          onClick={() => void shareSticker(sticker.id, title)}
+          onClick={() => {
+            trackFeed("feed_compartilhamento_aberto", sticker, spot)
+            void shareSticker(sticker.id, title, (canal) =>
+              trackFeed("feed_figurinha_compartilhada", sticker, spot, { canal }),
+            )
+          }}
           aria-label={`Compartilhar o link de ${title}`}
           className={item}
         >
@@ -119,7 +134,7 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
       ) : null}
 
       {reportable ? (
-        <ReportButton stickerId={sticker.id} title={title} poster={poster} className={item}>
+        <ReportButton stickerId={sticker.id} sticker={sticker} title={title} poster={poster} className={item}>
           <span className={bubble}>
             <FlagIcon className={rail ? "size-5" : "size-[18px]"} />
           </span>

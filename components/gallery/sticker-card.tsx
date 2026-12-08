@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
@@ -245,6 +245,7 @@ export function SendDialog({
   className = actionClass,
   description = "Como você quer mandar no WhatsApp?",
   children,
+  onUse,
 }: {
   sticker: Sticker
   title: string
@@ -253,6 +254,7 @@ export function SendDialog({
   /** Texto embaixo do título da folha. */
   description?: string
   children?: ReactNode
+  onUse?: ComponentProps<typeof WhatsappSendButton>["onUse"]
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -287,6 +289,7 @@ export function SendDialog({
             : null
         }
         stickerId={sticker.id}
+        onUse={onUse}
       />
       {sticker.duration > 5 ? (
         <p className="-mt-2 text-center text-xs text-[#111B21]/55">

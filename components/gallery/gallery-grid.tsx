@@ -36,6 +36,7 @@ export function GalleryGrid({
   return (
     <>
       <StickerWall
+        surface="home"
         stickers={stickers}
         testId="home-grid"
         tileOverlay={(sticker) => <TileStats sticker={sticker} />}

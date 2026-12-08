@@ -1,6 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
+import type { FeedRequestContext } from "@/lib/feed-analytics"
 import { TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { Sticker } from "@/lib/types"
 
@@ -51,11 +52,15 @@ export function predictReaction(state: ReactionState, next: Reaction | null): Re
 
 export type ReactResult = "ok" | "login" | "error"
 
-/** Reage (ou tira a reação, com null). Mostra na hora e acerta com a resposta; se falhar, volta ao que era. */
+/**
+ * Reage (ou tira a reação, com null). Mostra na hora e acerta com a resposta; se falhar, volta ao que era.
+ * `context` (superfície, posição, via) vai junto só para o evento do PostHog que o servidor manda.
+ */
 export async function setStickerReaction(
   sticker: Sticker,
   current: ReactionState,
   next: Reaction | null,
+  context?: FeedRequestContext,
 ): Promise<{ result: ReactResult; message?: string }> {
   const id = sticker.id
   const request = ++sequence
@@ -65,7 +70,7 @@ export async function setStickerReaction(
     const response = await fetch(`/api/stickers/${encodeURIComponent(id)}/reagir`, {
       method: next ? "PUT" : "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: next ? JSON.stringify({ reaction: next }) : undefined,
+      body: JSON.stringify(next ? { reaction: next, contexto: context } : { contexto: context }),
       cache: "no-store",
     })
     const body = (await response.json().catch(() => ({}))) as {

@@ -385,6 +385,10 @@ registrada (e a grave manda o aviso, com o texto), mas três IPs não calam o co
 um comentário denunciado não leva as denúncias junto: ele sai do ar com `deletedAt` e espera a revisão
 (`sql/027_comment_soft_delete.sql`). Sem denúncia, apagar apaga de vez.
 
+Para decidir, use `npm run moderar -- <figurinha|comentario> <id> <manter|remover>` ([scripts/moderar.mjs](scripts/moderar.mjs)).
+Ele roda o SQL abaixo numa transação e avisa o PostHog (`feed_denuncia_resolvida` e `feed_conteudo_removido`, em
+[docs/eventos-posthog.md](docs/eventos-posthog.md)). Os arquivos no R2 continuam a ser apagados à mão.
+
 Revisar no Neon:
 
 ```sql

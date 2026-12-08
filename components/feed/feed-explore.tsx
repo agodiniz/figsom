@@ -9,15 +9,18 @@ import { canAutoplayPreviews } from "@/components/gallery/sticker-card"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { useAccountViews } from "@/hooks/use-account-views"
 import { useStickerPages } from "@/hooks/use-sticker-pages"
+import { track, trackFeedDepth, trackFeedView } from "@/lib/analytics"
+import { FEED_VIEW_AFTER_MS } from "@/lib/feed-analytics"
 import { formatCount } from "@/lib/format"
+import { parseSearch } from "@/lib/search-link"
 import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { markSeen } from "@/lib/seen-stickers"
 import type { Sticker } from "@/lib/types"
 
 const LONG_PRESS_MS = 450
-/** Tempo com a capa na tela para contar como vista. */
-const TILE_SEEN_AFTER_MS = 1000
+/** Tempo com a capa na tela para contar como vista (o mesmo do feed_figurinha_vista). */
+const TILE_SEEN_AFTER_MS = FEED_VIEW_AFTER_MS
 
 /**
  * Mosaico: no celular 3 colunas, com um destaque 2×2 a cada 6 capas, alternando esquerda e direita; no computador
@@ -75,9 +78,11 @@ export function FeedExplore({
     if (hash.startsWith("#figurinha-")) router.replace(`/feed/${encodeURIComponent(hash.slice("#figurinha-".length))}`)
   }, [router])
 
-  // Capa que ficou na tela por um tempo conta como vista: na próxima visita ela vai para o fim do feed.
+  // Capa que ficou na tela por um tempo conta como vista: na próxima visita ela vai para o fim do feed. Também é o
+  // feed_figurinha_vista do mosaico (uma vez por sessão) e a profundidade do feed_rolado.
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return
+    const positions = new Map(stickers.map((sticker, index) => [sticker.id, index]))
     const timers = new Map<Element, number>()
     const observer = new IntersectionObserver(
       (entries) => {
@@ -91,6 +96,12 @@ export function FeedExplore({
                 window.setTimeout(() => {
                   markSeen(id)
                   observer.unobserve(entry.target)
+                  const index = positions.get(id)
+                  const sticker = index === undefined ? null : stickers[index]
+                  if (sticker && index !== undefined) {
+                    trackFeedView(sticker, { superficie: "mosaico", posicao: index + 1 })
+                    trackFeedDepth("mosaico", index + 1)
+                  }
                 }, TILE_SEEN_AFTER_MS),
               )
             }
@@ -108,6 +119,19 @@ export function FeedExplore({
       for (const timer of timers.values()) window.clearTimeout(timer)
     }
   }, [stickers])
+
+  // feed_busca_feita: só o tamanho do termo e quantas vieram, nunca o texto (pode ter dado pessoal).
+  useEffect(() => {
+    if (!query) return
+    track("feed_busca_feita", {
+      termo_tamanho: Array.from(query).length,
+      tipo: parseSearch(query, window.location.hostname).kind === "name" ? "nome" : "link",
+      qtd_resultados: initial.length,
+      tem_mais: Boolean(nextCursor),
+    })
+    // Uma vez por busca: a lista monta de novo a cada termo (key em gallery-section.tsx).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query])
 
   // Rolagem infinita: perto do fim da grade, a próxima página já vem.
   useEffect(() => {
@@ -208,7 +232,12 @@ export function FeedExplore({
       </div>
 
       {peekAt !== null && stickers[peekAt] ? (
-        <FeedPeek sticker={stickers[peekAt]} onClose={() => setPeekAt(null)} onWatch={() => openWatch(peekAt)} />
+        <FeedPeek
+          sticker={stickers[peekAt]}
+          position={peekAt + 1}
+          onClose={() => setPeekAt(null)}
+          onWatch={() => openWatch(peekAt)}
+        />
       ) : null}
 
       {watchAt !== null ? (

@@ -42,9 +42,9 @@ export async function reportSticker(stickerId: string, reporter: string, reason:
       OR (SELECT count(*) FROM sticker_reports WHERE "stickerId" = ${stickerId} AND reason = ANY(${SEVERE})) >= ${HIDE_AFTER_SEVERE_REPORTS}
       OR (SELECT count(*) FROM sticker_reports WHERE "stickerId" = ${stickerId}) >= ${HIDE_AFTER_REPORTS}
     )
-    RETURNING id
+    RETURNING id, (SELECT min("createdAt") FROM sticker_reports WHERE "stickerId" = ${stickerId}) AS "firstReportAt"
   `
-  return { hidden: hidden.length > 0 }
+  return { hidden: hidden.length > 0, firstReportAt: (hidden[0]?.firstReportAt ?? null) as string | Date | null }
 }
 
 /**
@@ -86,7 +86,11 @@ export async function reportComment(
       OR (SELECT count(*) FROM comment_reports
         WHERE "commentId" = ${commentId} AND reporter LIKE 'user:%') >= ${HIDE_AFTER_REPORTS}
     )
-    RETURNING id
+    RETURNING id, (SELECT min("createdAt") FROM comment_reports WHERE "commentId" = ${commentId}) AS "firstReportAt"
   `
-  return { hidden: hidden.length > 0, body: target[0].body }
+  return {
+    hidden: hidden.length > 0,
+    body: target[0].body,
+    firstReportAt: (hidden[0]?.firstReportAt ?? null) as string | Date | null,
+  }
 }

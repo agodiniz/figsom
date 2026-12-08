@@ -105,7 +105,7 @@ async function SharedPack({ id, userId }: { id: string; userId: string | null })
     <>
       <PublicPackHeader id={pack.id} name={pack.name} ownerName={pack.ownerName} count={pack.stickers.length} />
       <div className="mt-8">
-        <StickerWall stickers={pack.stickers} testId="public-pack-grid" />
+        <StickerWall stickers={pack.stickers} testId="public-pack-grid" surface="pacote" />
       </div>
     </>
   )

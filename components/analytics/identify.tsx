@@ -1,8 +1,9 @@
 "use client"
 
 import posthog from "posthog-js"
+import { usePathname } from "next/navigation"
 import { useEffect, useRef } from "react"
-import { whenPosthogReady } from "@/lib/analytics"
+import { noteAppPath, whenPosthogReady } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import { MP4_SEAL } from "@/lib/mp4-seal"
 
@@ -17,6 +18,12 @@ export function AnalyticsIdentify({ freePerDay, guestFreePerDay }: { freePerDay:
   const { data: session, isPending } = authClient.useSession()
   const userId = session?.user.id ?? null
   const last = useRef<string | null>(null)
+  const pathname = usePathname()
+
+  // A página anterior, para a origem do feed_aberto (veio da home, de outra página ou de fora).
+  useEffect(() => {
+    noteAppPath(pathname)
+  }, [pathname])
 
   useEffect(() => {
     // Sessão ainda carregando: não dá para saber se saiu da conta, e um reset aqui apagaria o identify.
@@ -30,8 +37,8 @@ export function AnalyticsIdentify({ freePerDay, guestFreePerDay }: { freePerDay:
           posthog.reset()
           last.current = null
         }
-        // Depois do reset, que apaga as propriedades fixas.
-        posthog.register({ cota_base: freePerDay, cota_sem_conta: guestFreePerDay, mp4_com_selo: MP4_SEAL })
+        // Depois do reset, que apaga as propriedades fixas. `logado` vai em todo evento (os do feed contam com ela).
+        posthog.register({ cota_base: freePerDay, cota_sem_conta: guestFreePerDay, mp4_com_selo: MP4_SEAL, logado: Boolean(userId) })
       } catch {
         // Analytics nunca pode quebrar o site.
       }
@@ -45,7 +52,7 @@ export function AnalyticsIdentify({ freePerDay, guestFreePerDay }: { freePerDay:
       whenPosthogReady(() => {
         try {
           posthog.identify(userId)
-          posthog.register({ cota_base: freePerDay, cota_sem_conta: guestFreePerDay, mp4_com_selo: MP4_SEAL })
+          posthog.register({ cota_base: freePerDay, cota_sem_conta: guestFreePerDay, mp4_com_selo: MP4_SEAL, logado: true })
           last.current = userId
         } catch {
           // Analytics nunca pode quebrar o site.

@@ -2,9 +2,12 @@
 
 import { useState, type ReactNode } from "react"
 import { toast } from "sonner"
+import { useFeedSpot } from "@/components/feed/feed-spot"
 import { Spinner } from "@/components/icons/spinner"
 import { Button } from "@/components/ui/button"
 import { ResponsiveSheet, sheetToast } from "@/components/ui/responsive-sheet"
+import { feedRequestContext, trackFeed } from "@/lib/analytics"
+import type { FeedStickerLike } from "@/lib/feed-analytics"
 import { REPORT_REASONS, type ReportReason } from "@/lib/report-reasons"
 
 const cornerClass =
@@ -16,18 +19,26 @@ const cornerClass =
  */
 export function ReportButton({
   stickerId,
+  sticker,
   title,
   poster,
   className = cornerClass,
   children,
 }: {
   stickerId: string
+  /** A figurinha inteira, para as propriedades do evento de abrir a denúncia (categoria, criador). */
+  sticker?: FeedStickerLike
   title: string
   poster: string
   className?: string
   children?: ReactNode
 }) {
-  const [open, setOpen] = useState(false)
+  const spot = useFeedSpot()
+  const [open, setOpenState] = useState(false)
+  const setOpen = (next: boolean) => {
+    if (next && !open) trackFeed("feed_denuncia_aberta", sticker ?? { id: stickerId, category: null }, spot, { alvo: "figurinha" })
+    setOpenState(next)
+  }
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [sending, setSending] = useState(false)
 
@@ -38,7 +49,7 @@ export function ReportButton({
       const response = await fetch(`/api/stickers/${stickerId}/denunciar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason, contexto: feedRequestContext(spot) }),
       })
       const body = (await response.json().catch(() => ({}))) as { error?: string }
       if (!response.ok) {

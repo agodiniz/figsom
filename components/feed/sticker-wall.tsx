@@ -6,6 +6,7 @@ import { FeedTile } from "@/components/feed/feed-explore"
 import { FeedPeek } from "@/components/feed/feed-peek"
 import { FeedWatch } from "@/components/feed/feed-watch"
 import { useStickerCommentCount } from "@/lib/comment-store"
+import type { FeedSurface } from "@/lib/feed-analytics"
 import { formatCount } from "@/lib/format"
 import { useStickerReaction } from "@/lib/reaction-store"
 import type { Sticker } from "@/lib/types"
@@ -28,8 +29,11 @@ export function StickerWall({
   loadingMore = false,
   loadFailed = false,
   onNeedMore = noop,
+  surface,
 }: {
   stickers: Sticker[]
+  /** Que lista é, para os eventos do PostHog do modo Assistir e da prévia: `home`, `pacote` ou `minhas`. */
+  surface: FeedSurface
   testId?: string
   /** Selos sobre a capa (dentro do botão da capa: sem nada clicável). */
   tileOverlay?: (sticker: Sticker) => ReactNode
@@ -118,6 +122,7 @@ export function StickerWall({
       {peeked && peekAt !== null ? (
         <FeedPeek
           sticker={peeked}
+          position={peekAt + 1}
           onClose={closePeek}
           onWatch={() => openWatch(peekAt)}
           extra={peekExtra?.(peeked, closePeek)}
@@ -134,6 +139,7 @@ export function StickerWall({
           onNeedMore={onNeedMore}
           onActiveChange={onActiveChange}
           onClose={closeWatch}
+          surface={surface}
         />
       ) : null}
     </>

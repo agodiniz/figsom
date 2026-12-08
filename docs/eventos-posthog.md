@@ -18,7 +18,7 @@ Nenhum evento leva e-mail, telefone, senha, código Pix ou token de `/whatsapp/<
 
 Sem o cookie (a pessoa não aceitou a medição), só o `identify` do navegador junta a visita anônima à conta. O `$identify` do servidor ainda marca a pessoa, então o Pix e o cadastro não ficam num id solto.
 
-Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas grátis por dia) e `mp4_com_selo`. O servidor e o bot também mandam `cota_base`.
+Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas grátis por dia), `mp4_com_selo` e `logado`. O servidor e o bot também mandam `cota_base`.
 
 ## Funil
 
@@ -28,7 +28,7 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas 
 | `criar_aberto` | `/criar` abriu e a sessão já foi lida | `logado` | Navegador |
 | `link_enviado` | A pessoa mandou um link de vídeo que a plataforma aceita e a busca começou | `plataforma` (`tiktok`, `instagram`, `youtube`), `logado` | Navegador |
 | `link_falhou` | O link não entrou: inválido, plataforma pausada, sem rede, resposta ruim ou conexão caiu | `plataforma`, `erro` (`invalido`, `pausado`, `offline`, `resposta`, `conexao`), `logado` | Navegador |
-| `figurinha_criada` | O MP4 da figurinha ficou pronto neste aparelho | `origem` (`tiktok`, `instagram`, `youtube`, `link`, `arquivo`), `duracao`, `logado` | Navegador |
+| `figurinha_criada` | O MP4 da figurinha ficou pronto neste aparelho | `origem` (`tiktok`, `instagram`, `youtube`, `link`, `arquivo`), `duracao`, `logado`, `visibilidade` (`publica`, `privada`) | Navegador |
 | `figurinha_falhou` | Não deu para chegar nesse MP4 | `erro` (`arquivo`, `curto`, `leitura`, `exportacao`), `origem`, `logado` | Navegador |
 | `mp4_baixado` | Toque em baixar, criar no WhatsApp ou enviar como vídeo | `botao` (`baixar`, `criar_figurinha`, `enviar_video`), `com_selo` | Navegador |
 | `bot_pedido_aberto` | Toque em "Receber no WhatsApp" / "Receber com som" (abre o WhatsApp) | `lugar` (`criar`, `galeria`), `com_selo` | Navegador |
@@ -74,3 +74,70 @@ O `$pageview` dessa URL leva o UTM, então o clique do aviso sem selo aparece me
 | `convite_convertido` | A primeira figurinha de uma conta convidada fez o convite valer | `quem_convidou`, `origem` (`site` no site; o bot manda `tem_conta`) | Servidor e bot |
 | `extra_gratis_usado` | A figurinha usou grátis além da cota base | `motivo` | Bot |
 | `pacote_compartilhado` | Compartilhou um pacote | — | Navegador |
+
+## Feed
+
+Todo evento do feed começa com `feed_`. As regras ficam em [lib/feed-analytics.ts](../lib/feed-analytics.ts). O navegador manda pelo `trackFeed` de [lib/analytics.ts](../lib/analytics.ts). O servidor manda pelo `trackFeedFromRequest` de [lib/analytics-feed-server.ts](../lib/analytics-feed-server.ts), sempre depois de gravar no banco, então a contagem bate com ele.
+
+Propriedades comuns de todo evento de uma figurinha:
+
+| Propriedade | O que é |
+| --- | --- |
+| `figurinha_id` | Id da figurinha |
+| `autor_id` | Chave do criador: `a_` + hash do id da conta (`authorKey`), que não volta para a conta. Null nas figurinhas sem dono (feitas sem conta ou pelo coletor) |
+| `categoria` | Slug da categoria, como no /criar |
+| `eh_autor` | Quem vê é o criador. No navegador, só se sabe em "Minhas figurinhas"; no servidor, sempre |
+| `superficie` | `mosaico` (grade do /feed), `assistir` (modo Assistir aberto da grade), `previa` (toque longo), `pagina_figurinha` (/feed/\<id>, o link compartilhado), `home`, `pacote`, `minhas` (listas que abrem o mesmo modo Assistir), `outra` |
+| `posicao` | Posição na lista (1 = a primeira) |
+| `logado` | Propriedade fixa do navegador; o servidor manda `true` ou `false` |
+
+Reagir, comentar e denunciar mandam um `contexto` no corpo do pedido (`superficie`, `posicao`, `via` e `ph`, o id anônimo do PostHog do navegador). O servidor confere tudo em `parseFeedContext`. Sem conta, o evento do servidor vai com esse `ph` (ou o do cookie), e fica na mesma pessoa que os eventos do navegador.
+
+Nenhum evento leva o texto de um comentário, de uma denúncia ou de uma busca. Vão só o id, o tamanho e a categoria.
+
+### Consumo
+
+| Evento | Quando | Propriedades além das comuns | Lado |
+| --- | --- | --- | --- |
+| `feed_aberto` | O /feed ou o /feed/\<id> abriu. Uma vez por visita: buscar não conta outra | `superficie` (`mosaico`, `pagina_figurinha`), `origem` (`compartilhamento`, `bot`, `home`, `site`, `externo`, `direto`), `com_busca`. Não tem as comuns | Navegador |
+| `feed_figurinha_vista` | 1 s na tela: capa ao menos 60% visível no mosaico, ou a tela atual no modo Assistir. Uma vez por figurinha e superfície na sessão do navegador (`sessionStorage`): ver a capa e depois assistir são duas vistas | — | Navegador |
+| `feed_figurinha_tempo` | A figurinha saiu da tela no modo Assistir, a aba ficou escondida ou a página fechou (sendBeacon). Menos de 1 s na tela não manda | `segundos_visivel`, `segundos_audio`, `audio_completo` (deu a volta com som), `repeticoes` (voltas do loop), `duracao_audio` | Navegador |
+| `feed_audio_tocado` | O primeiro play com som de cada vez que a figurinha fica na tela do modo Assistir | `iniciado_por` (`toque`, `autoplay`: o som da sessão já estava ligado), `duracao_audio` | Navegador |
+| `feed_figurinha_aberta` | O modo Assistir abriu numa figurinha | `origem` (`feed`, `link`, `compartilhamento`, `home`, `pacote`, `minhas`), `canal` quando veio de compartilhamento | Navegador |
+| `feed_rolado` | A cada 10 posições novas, no mosaico e no modo Assistir | `superficie`, `profundidade` (10, 20...). Não tem as comuns | Navegador |
+
+Só o modo Assistir toca com som, então tempo e áudio saem só dele. No mosaico os destaques tocam mudos.
+
+### Interação
+
+| Evento | Quando | Propriedades além das comuns | Lado |
+| --- | --- | --- | --- |
+| `feed_reacao_adicionada` | Reagiu ou trocou de reação. Trocar gera um só evento, com a anterior | `reacao` (`amei`, `kkkk`, `brabo`, `uau`, `triste`, `raiva`), `reacao_anterior` (null quando é a primeira), `via` (`botao`, `segurar`, `duplo_toque`) | Servidor |
+| `feed_reacao_removida` | Tirou a reação | `reacao`, `via` | Servidor |
+| `feed_comentario_aberto` | Abriu a folha de comentários | `qtd_comentarios` | Navegador |
+| `feed_comentario_enviado` | O comentário foi gravado | `comentario_id`, `tamanho` (caracteres), `eh_resposta`, `resposta_a` | Servidor |
+| `feed_comentario_reagido` | Reagiu a um comentário | `comentario_id`, `reacao` | Servidor |
+| `feed_compartilhamento_aberto` | Tocou em "Enviar link" | — | Navegador |
+| `feed_figurinha_compartilhada` | O link saiu pela folha do aparelho ou foi copiado | `canal` (`nativo`, `copiar_link`). A folha do aparelho não diz qual app a pessoa escolheu | Navegador |
+| `feed_figurinha_salva` / `feed_figurinha_dessalva` | Entrou ou saiu de um pacote ("Salvar") | — | Navegador |
+| `feed_figurinha_baixada` | Baixou o MP4 pela folha de opções (só aparece com o bot fora do ar) | — | Navegador |
+| `feed_figurinha_usada` | Pediu no WhatsApp: abriu o bot, ou mandou o arquivo pela folha de opções | `via` (`bot`, `download`), `opcao` na folha (`bot`, `criar_figurinha`, `enviar_video`) | Navegador |
+| `feed_busca_feita` | Buscou no feed | `termo_tamanho`, `tipo` (`nome`, `link`), `qtd_resultados` (da primeira página, até 24), `tem_mais`. Sem as comuns e sem o termo | Navegador |
+
+O "Enviar link" compartilha `/feed/<id>?ref=<id>&canal=<canal>`. Quem abre esse link gera `feed_aberto` e `feed_figurinha_aberta` com `origem = compartilhamento`.
+
+### Moderação e criador
+
+| Evento | Quando | Propriedades além das comuns | Lado |
+| --- | --- | --- | --- |
+| `feed_denuncia_aberta` | Abriu a denúncia de uma figurinha ou de um comentário | `alvo` (`figurinha`, `comentario`), `comentario_id` | Navegador |
+| `feed_figurinha_denunciada` | A denúncia foi gravada | `motivo` (`ilegal`, `sexual`, `odio`, `direitos`, `spam`, `outro`), `alvo`, `comentario_id` | Servidor |
+| `feed_conteudo_removido` | A figurinha ou o comentário saiu do ar | `alvo`, `comentario_id`, `removido_por` (`automatico`: a regra das denúncias; `autor`: apagou o próprio comentário; `moderador`: o script), `motivo`, `horas_ate_remocao` (desde a primeira denúncia) | Servidor e script |
+| `feed_denuncia_resolvida` | A moderação decidiu (`npm run moderar`) | `alvo`, `comentario_id`, `motivo` (o mais dado), `decisao` (`removido`, `mantido`), `horas_ate_decisao`, `qtd_denuncias` | Script |
+| `feed_figurinha_publicada` | Uma figurinha pública entrou no feed: publicada assim ou trocada de privada para pública | `duracao_audio`, `origem` (`tiktok`, `instagram`, `youtube`, `link`, `arquivo`, ou `tornada_publica`) | Servidor |
+| `feed_figurinha_privada` | O criador trocou de pública para privada | — | Servidor |
+
+A remoção automática e as decisões da moderação vão com `distinct_id = figsom-moderacao`, sem perfil de pessoa: não são ações de quem fez a última denúncia.
+
+Ainda não existem no site, e por isso não têm evento: seguir criador, perfil de criador, "não quero ver", bloquear criador, avisos (notificações), abas de ordenação do feed e a lista de quem reagiu.
+

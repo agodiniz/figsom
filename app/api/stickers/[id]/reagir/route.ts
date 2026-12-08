@@ -1,3 +1,4 @@
+import { trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { getSql } from "@/lib/db"
 import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
@@ -10,7 +11,8 @@ import { reactionSummary } from "@/lib/stickers"
 const REACTIONS_PER_MINUTE = 60
 
 /**
- * PUT { reaction }: reage à figurinha (ou troca a reação). DELETE: tira a reação. Pede conta.
+ * PUT { reaction, contexto? }: reage à figurinha (ou troca a reação). DELETE { contexto? }: tira a reação. Pede conta.
+ * `contexto` (superfície, posição, via) só vai para o evento do PostHog (lib/feed-analytics.ts, parseFeedContext).
  * Responde a reação da conta, o total e as mais usadas, para a tela acertar o que mostrou antes da resposta.
  */
 export async function PUT(request: Request, context: RouteContext<"/api/stickers/[id]/reagir">) {
@@ -34,8 +36,8 @@ async function handle(request: Request, { params }: RouteContext<"/api/stickers/
   const { id } = await params
   if (!isUuid(id)) return json({ error: "Figurinha não encontrada." }, 404)
   let reaction: string | null = null
+  const body = await readJson(request)
   if (action === "set") {
-    const body = await readJson(request)
     if (!isReaction(body.reaction)) return json({ error: "Essa reação não existe." }, 400)
     reaction = body.reaction
   }
@@ -45,17 +47,42 @@ async function handle(request: Request, { params }: RouteContext<"/api/stickers/
   try {
     if (reaction) {
       // Só figurinha pública e no ar: id inventado ou privada não ganha reação.
-      const saved = await sql`
+      // `previous`: a reação de antes, lida na mesma foto do banco que o INSERT (para o evento de troca).
+      const saved = (await sql`
+        WITH previous AS (
+          SELECT reaction FROM sticker_reactions WHERE "userId" = ${user.id} AND "stickerId" = ${id}
+        )
         INSERT INTO sticker_reactions ("userId", "stickerId", reaction)
         SELECT ${user.id}, s.id, ${reaction} FROM stickers s
         WHERE s.id = ${id} AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
         ON CONFLICT ("userId", "stickerId") DO UPDATE
           SET reaction = excluded.reaction, "createdAt" = now()
-        RETURNING reaction
-      `
+        RETURNING reaction, (SELECT reaction FROM previous) AS previous
+      `) as { reaction: string; previous: string | null }[]
       if (!saved[0]) return json({ error: "Figurinha não encontrada." }, 404)
+      // Trocar gera um só evento, com a anterior: a contagem de quem reagiu não dobra. A mesma de novo não conta.
+      if (saved[0].previous !== reaction) {
+        await trackFeedFromRequest(sql, "feed_reacao_adicionada", {
+          request,
+          stickerId: id,
+          userId: user.id,
+          context: body.contexto,
+          properties: { reacao: reaction, reacao_anterior: saved[0].previous ?? null },
+        })
+      }
     } else {
-      await sql`DELETE FROM sticker_reactions WHERE "userId" = ${user.id} AND "stickerId" = ${id}`
+      const removed = (await sql`
+        DELETE FROM sticker_reactions WHERE "userId" = ${user.id} AND "stickerId" = ${id} RETURNING reaction
+      `) as { reaction: string }[]
+      if (removed[0]) {
+        await trackFeedFromRequest(sql, "feed_reacao_removida", {
+          request,
+          stickerId: id,
+          userId: user.id,
+          context: body.contexto,
+          properties: { reacao: removed[0].reaction },
+        })
+      }
     }
     return json({ myReaction: reaction, ...(await reactionSummary(sql, id)) })
   } catch (error) {

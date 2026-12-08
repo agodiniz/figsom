@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
 
 /**
@@ -18,6 +19,18 @@ export type ServerEvent =
   | "convite_aberto"
   | "convite_convertido"
   | "whatsapp_confirmado"
+  | FeedServerEvent
+
+/** Eventos do feed que só valem depois de gravar no banco: saem daqui, para a contagem bater com ele. */
+export type FeedServerEvent =
+  | "feed_reacao_adicionada"
+  | "feed_reacao_removida"
+  | "feed_comentario_enviado"
+  | "feed_comentario_reagido"
+  | "feed_figurinha_denunciada"
+  | "feed_conteudo_removido"
+  | "feed_figurinha_publicada"
+  | "feed_figurinha_privada"
 
 const region = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
 
@@ -82,4 +95,35 @@ export function posthogDistinctId(cookieHeader: string | null | undefined): stri
 /** Id anônimo do PostHog deste navegador, quando ele já passou pelo site: liga a abertura ao resto do funil. */
 export function posthogVisitor(request: Request): string | null {
   return posthogDistinctId(request.headers.get("cookie"))
+}
+
+/** distinct_id dos eventos que não são de uma pessoa: remoção automática e decisões da moderação. */
+export const FEED_SYSTEM_ID = "figsom-moderacao"
+
+/**
+ * Chave do criador da figurinha para o PostHog (`autor_id`): um hash do id da conta, que não volta para ela. Vai no
+ * feed público e nos eventos, então o id da conta não aparece para ninguém. Figurinha sem dono: null.
+ */
+export function authorKey(userId: string | null | undefined): string | null {
+  if (!userId) return null
+  return `a_${createHash("sha256").update(`figsom-autor:${userId}`).digest("hex").slice(0, 16)}`
+}
+
+/**
+ * Evento do feed do lado do servidor. Com conta, vai com o id da conta. Sem conta, com o id anônimo do PostHog que
+ * o navegador mandou (`ph`) ou o do cookie; sem nenhum, com um id solto que não cria perfil de pessoa.
+ * `system`: ação do próprio site ou da moderação (a remoção automática), no id FEED_SYSTEM_ID, sem perfil.
+ */
+export function trackFeedServer(
+  event: FeedServerEvent,
+  who: { userId?: string | null; anonId?: string | null; system?: boolean },
+  properties: Properties,
+): Promise<void> {
+  if (who.system) return captureServer(event, FEED_SYSTEM_ID, { ...properties, $process_person_profile: false })
+  if (who.userId) return captureServer(event, who.userId, { ...properties, logado: true })
+  return captureServer(event, who.anonId || `anon_${crypto.randomUUID()}`, {
+    ...properties,
+    logado: false,
+    ...(who.anonId ? {} : { $process_person_profile: false }),
+  })
 }
