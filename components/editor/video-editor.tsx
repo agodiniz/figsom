@@ -26,8 +26,7 @@ import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-
 import { authClient } from "@/lib/auth-client"
 import type { Visibility } from "@/lib/visibility"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
-import { tagBotRequest } from "@/lib/bot-ref"
-import { CreateOfferSheet, CreateQuotaBar, useCreateQuota } from "@/components/credits/create-quota"
+import { CreateQuotaBar, CreditPriceLine, useBotRequest } from "@/components/credits/create-quota"
 import { SaveToPack } from "@/components/packs/save-to-pack"
 import { InviteNudge } from "@/components/invite/invite-nudge"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
@@ -855,7 +854,13 @@ function ReceiveAction({
 }) {
   const botDown = useBotDown()
   const botNumber = useBotNumber()
-  const { quota, offer } = useCreateQuota()
+  const request = useBotRequest({
+    stickerId: publish.status === "published" ? publish.id : null,
+    number: botNumber,
+    lugar: "criar",
+    downloadHref,
+    onOpen: () => track("bot_pedido_aberto", { lugar: "criar", com_selo: comSelo }),
+  })
   const primary =
     "inline-flex h-14 w-full touch-manipulation items-center justify-center gap-2.5 rounded-full bg-[#25D366] px-5 text-base font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
   if (publish.status === "idle" || publish.status === "publishing") {
@@ -867,26 +872,7 @@ function ReceiveAction({
     )
   }
   const botHref = publish.status === "published" && !botDown ? soundStickerChatHref(publish.id, botNumber) : null
-  if (botHref && publish.status === "published" && offer && quota.kind === "empty") {
-    // Sem grátis e sem saldo, o bot só responderia "Amanhã tem mais": o botão abre os pacotes.
-    return (
-      <div className="grid gap-2">
-        <CreateOfferSheet
-          stickerId={publish.id}
-          perDay={quota.perDay}
-          pack={quota.pack}
-          downloadHref={downloadHref}
-          comSelo={comSelo}
-          className={primary}
-        />
-        <p className="text-center text-sm text-[#111B21]/65">
-          Suas grátis de hoje acabaram. Com créditos, ela chega com som e sem selo.
-        </p>
-      </div>
-    )
-  }
   if (botHref) {
-    const stickerId = publish.status === "published" ? publish.id : null
     return (
       <div className="grid gap-2">
         <a
@@ -895,17 +881,16 @@ function ReceiveAction({
           rel="noopener noreferrer"
           data-testid="receive-sound-sticker"
           className={primary}
-          onClick={(event) => {
-            if (stickerId) tagBotRequest(event.currentTarget, stickerId, botNumber)
-            track("bot_pedido_aberto", { lugar: "criar", com_selo: comSelo })
-          }}
+          onClick={request.onClick}
         >
           <WhatsappIcon className="size-6" />
           Receber no WhatsApp
         </a>
+        {request.sheet}
         <p className="text-center text-sm text-[#111B21]/65">
           Abre a conversa com a mensagem pronta. Envie e a figurinha chega com som.
         </p>
+        <CreditPriceLine lugar="criar" />
         <WhatsappConfirmHint />
       </div>
     )

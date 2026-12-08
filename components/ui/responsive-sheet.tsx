@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Toaster } from "@/components/ui/sonner"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { cn } from "@/lib/utils"
 
 const SHEET_TOASTER = "sheet"
 
@@ -28,14 +29,21 @@ export function ResponsiveSheet({
   title,
   description,
   media,
+  aboveWatch = false,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  trigger: ReactNode
+  /** Sem gatilho, quem chama abre a folha pelo `open`. */
+  trigger?: ReactNode
   title: string
   description: string
   media?: ReactNode
+  /**
+   * Em tela larga, o diálogo abre por cima do modo Assistir (components/feed/feed-watch.tsx, z-[70]). Sem isso, ele
+   * abre por baixo e some. No celular, a folha já vai para a camada superior do navegador.
+   */
+  aboveWatch?: boolean
   children: ReactNode
 }) {
   const wide = useMediaQuery("(min-width: 640px)")
@@ -50,8 +58,11 @@ export function ResponsiveSheet({
   return (
     <>
       <Dialog open={open && wide} onOpenChange={onOpenChange}>
-        <DialogTrigger asChild>{trigger}</DialogTrigger>
-        <DialogContent className="max-h-[85dvh] gap-5 rounded-[2rem] [--dialog-pad:--spacing(6)] sm:max-w-md">
+        {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
+        <DialogContent
+          className={cn("max-h-[85dvh] gap-5 rounded-[2rem] [--dialog-pad:--spacing(6)] sm:max-w-md", aboveWatch && "z-[80]")}
+          overlayClassName={aboveWatch ? "z-[80]" : undefined}
+        >
           <DialogHeader className="flex-row items-center gap-3 pr-8 text-left">
             {media}
             <div className="grid min-w-0 gap-1">

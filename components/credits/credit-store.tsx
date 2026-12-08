@@ -17,6 +17,8 @@ import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { tagBotRequest } from "@/lib/bot-ref"
 import { clearPendingSticker, readPendingSticker } from "@/lib/pending-sticker"
+import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
+import { openConfirmPrompt } from "@/lib/phone-status"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { track } from "@/lib/analytics"
 import { readOrigem } from "@/lib/bot-attribution"
@@ -451,7 +453,24 @@ function PendingStickerAction({ onDone }: { onDone: () => void }) {
   const botDown = useBotDown()
   const botNumber = useBotNumber()
   const [stickerId] = useState(readPendingSticker)
+  const needsConfirm = useNeedsPhoneConfirm()
   const href = stickerId && !botDown ? soundStickerChatHref(stickerId, botNumber) : null
+  if (needsConfirm) {
+    // Conta nova (veio da oferta sem conta): o bot só usa os créditos de um WhatsApp confirmado na conta.
+    return (
+      <>
+        <p className="text-sm text-[#111B21]/65">
+          Falta um passo: ative seu WhatsApp na conta para os créditos valerem no nosso número.
+        </p>
+        <Button type="button" data-testid="paid-confirm-whatsapp" className="mt-1 h-12 w-full" onClick={openConfirmPrompt}>
+          Ativar meu WhatsApp
+        </Button>
+        <Button type="button" variant="ghost" className="h-11 w-full" onClick={onDone}>
+          Depois
+        </Button>
+      </>
+    )
+  }
   if (!stickerId || !href) {
     return (
       <>

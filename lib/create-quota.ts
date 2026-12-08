@@ -33,17 +33,44 @@ export function createQuota(
   return { kind: "empty", perDay: free.perDay, pack: offerPackage(status) }
 }
 
-/** Pacote do botão principal: o da última compra (a recarga), ou o mais escolhido. */
+/** Pacote em destaque: o da última compra (a recarga), ou o menor, para a primeira compra pesar menos. */
 export function offerPackage(status: CreditStatus | null): CreditPackage {
-  return (
-    findCreditPackage(status?.recharge?.packageId) ??
-    CREDIT_PACKAGES.find((pack) => pack.featured) ??
-    CREDIT_PACKAGES[0]
-  )
+  return findCreditPackage(status?.recharge?.packageId) ?? cheapestPackage()
 }
 
-/** Origem dos links para a compra que saem do editor (creditos_visitado.origem). */
+export function cheapestPackage(): CreditPackage {
+  return CREDIT_PACKAGES.reduce((low, pack) => (pack.amountCents < low.amountCents ? pack : low))
+}
+
+/**
+ * Por que oferecer créditos antes de abrir o bot, ou null para seguir direto:
+ * - sem_cota_conta: conta com o WhatsApp confirmado, sem grátis e sem saldo (o servidor sabe).
+ * - segundo_pedido: sem conta, ou com conta sem o WhatsApp confirmado (o bot trata como sem conta), e este aparelho
+ *   já pediu hoje as `guestPerDay` grátis de quem não tem conta.
+ * Quem ainda tem grátis ou saldo na conta segue direto, e também quem ainda não dá para saber (sessão ou saldo
+ * carregando): oferecer a quem tem grátis seria pior que perder uma oferta.
+ */
+export type OfferReason = "sem_cota_conta" | "segundo_pedido"
+
+export function offerReason(quota: CreateQuota, requestsToday: number, guestPerDay: number): OfferReason | null {
+  if (quota.kind === "empty") return "sem_cota_conta"
+  if (quota.kind !== "guest" && quota.kind !== "confirm") return null
+  return requestsToday >= guestPerDay ? "segundo_pedido" : null
+}
+
+/** Propriedades de conta que vão em todo evento da oferta. */
+export function quotaProps(quota: CreateQuota) {
+  if (quota.kind === "unknown") return { tem_conta: null, whatsapp_confirmado: null }
+  if (quota.kind === "guest") return { tem_conta: false, whatsapp_confirmado: false }
+  if (quota.kind === "confirm") return { tem_conta: true, whatsapp_confirmado: false }
+  return { tem_conta: true, whatsapp_confirmado: true }
+}
+
+/** Origem dos links para a compra que saem da oferta (creditos_visitado.origem). */
 export const CREATE_OFFER_ORIGIN = "criar_sem_cota"
 
-/** Kill switch no PostHog: desligada, o editor volta a não oferecer créditos. */
+/** Origem do link da linha de preço que fica embaixo do botão do WhatsApp. */
+export const PRICE_LINE_ORIGIN = "oferta_preco"
+
+/** Kill switch no PostHog: desligada, nenhum botão do bot oferece créditos. */
 export const CREATE_OFFER_FLAG = "oferta-creditos-criar"

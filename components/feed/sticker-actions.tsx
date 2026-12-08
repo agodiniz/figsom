@@ -13,7 +13,7 @@ import { SaveToPack } from "@/components/packs/save-to-pack"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { shareSticker } from "@/lib/share-sticker"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
-import { tagBotRequest } from "@/lib/bot-ref"
+import { useBotRequest } from "@/components/credits/create-quota"
 import { isSocialSticker, type Sticker } from "@/lib/types"
 
 type Layout = "rail" | "row"
@@ -28,6 +28,11 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
   const botDown = useBotDown()
   const botNumber = useBotNumber()
   const botHref = botDown ? null : soundStickerChatHref(sticker.id, botNumber)
+  const request = useBotRequest({
+    stickerId: sticker.id,
+    number: botNumber,
+    lugar: layout === "rail" ? "assistir" : "previa",
+  })
   const rail = layout === "rail"
   // Privada ou fora do ar (só quem fez vê): sem reações, comentários nem link, que o servidor recusa ou dá 404.
   const social = isSocialSticker(sticker)
@@ -75,7 +80,7 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
           data-testid="send-sticker"
           aria-label={`Receber ${title} com som no WhatsApp`}
           className={`group/send ${item}`}
-          onClick={(event) => tagBotRequest(event.currentTarget, sticker.id, botNumber)}
+          onClick={request.onClick}
         >
           {whatsappContent}
         </a>
@@ -84,6 +89,7 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
           {whatsappContent}
         </SendDialog>
       )}
+      {botHref ? request.sheet : null}
 
       <SaveToPack
         stickerId={sticker.id}

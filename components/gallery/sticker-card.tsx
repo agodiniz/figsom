@@ -14,7 +14,7 @@ import { formatClock } from "@/lib/format"
 import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
-import { tagBotRequest } from "@/lib/bot-ref"
+import { useBotRequest } from "@/components/credits/create-quota"
 import { shareSticker } from "@/lib/share-sticker"
 import type { Sticker } from "@/lib/types"
 
@@ -55,6 +55,11 @@ export function StickerCard({
   const botDown = useBotDown()
   const botNumber = useBotNumber()
   const botHref = botDown ? null : soundStickerChatHref(sticker.id, botNumber)
+  const request = useBotRequest({
+    stickerId: sticker.id,
+    number: botNumber,
+    lugar: "feed_card",
+  })
   const showVideo = near && !broken
 
   // Perto da tela, o <video> existe (sem baixar nada: preload="none"); longe, sai do DOM.
@@ -209,7 +214,7 @@ export function StickerCard({
             aria-label={`Receber ${title} com som no WhatsApp`}
             title="Receber no WhatsApp"
             className={`group/send ${actionClass}`}
-            onClick={(event) => tagBotRequest(event.currentTarget, sticker.id, botNumber)}
+            onClick={request.onClick}
           >
             <WhatsappIcon className={sendIconClass} />
           </a>
@@ -224,6 +229,7 @@ export function StickerCard({
         {packAction ? packAction(actionClass) : <SaveToPackIcon stickerId={sticker.id} title={title} className={actionClass} />}
       </div>
       {footer}
+      {botHref ? request.sheet : null}
     </article>
   )
 }

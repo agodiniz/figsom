@@ -25,7 +25,7 @@ import {
   whatsappFile,
 } from "@/lib/whatsapp-share"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
-import { tagBotRequest } from "@/lib/bot-ref"
+import { CreditPriceLine, useBotRequest } from "@/components/credits/create-quota"
 
 const VIDEO_HINT = "Baixamos o vídeo. No WhatsApp, toque no clipe e anexe o arquivo."
 
@@ -129,6 +129,12 @@ export function WhatsappSendButton({
   const botDown = useBotDown()
   const botNumber = useBotNumber()
   const botHref = stickerId && !botDown ? soundStickerChatHref(stickerId, botNumber) : null
+  const request = useBotRequest({
+    stickerId: stickerId ?? null,
+    number: botNumber,
+    lugar: "galeria",
+    onOpen: () => track("bot_pedido_aberto", { lugar: "galeria", com_selo: withSeal }),
+  })
 
   return (
     <div className="grid gap-2">
@@ -144,10 +150,7 @@ export function WhatsappSendButton({
           rel="noopener noreferrer"
           data-testid="receive-sound-sticker"
           className={optionClass(true)}
-          onClick={(event) => {
-            if (stickerId) tagBotRequest(event.currentTarget, stickerId, botNumber)
-            track("bot_pedido_aberto", { lugar: "galeria", com_selo: withSeal })
-          }}
+          onClick={request.onClick}
         >
           <OptionContent
             icon={MessageCircleIcon}
@@ -158,6 +161,8 @@ export function WhatsappSendButton({
           />
         </a>
       ) : null}
+      {botHref ? request.sheet : null}
+      {botHref ? <CreditPriceLine lugar="galeria" /> : null}
       {botHref ? <WhatsappConfirmHint /> : null}
       <button
         ref={buttonRef}

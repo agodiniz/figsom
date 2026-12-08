@@ -3,7 +3,8 @@ import { Figtree } from "next/font/google"
 import { OldFeedLinks } from "@/components/home/old-feed-links"
 import { InviteLinks } from "@/components/invite/invite-links"
 import { AnalyticsIdentify } from "@/components/analytics/identify"
-import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
+import { ACCOUNT_FREE_PER_DAY, FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
+import { QuotaConfig } from "@/components/credits/quota-config"
 import { WhatsappConfirmBanner } from "@/components/account/whatsapp-confirm-banner"
 import { WhatsappConfirmPrompt } from "@/components/account/whatsapp-confirm-prompt"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
@@ -62,6 +63,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
+        {/* Antes de tudo: os botões do bot e o editor leem a cota sem conta no próprio render. */}
+        <QuotaConfig guestPerDay={GUEST_FREE_PER_DAY} accountPerDay={ACCOUNT_FREE_PER_DAY} />
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />

@@ -28,6 +28,7 @@ export type ClientEvent =
   | "pacote_compartilhado"
   | "oferta_creditos_mostrada"
   | "oferta_creditos_clicada"
+  | "oferta_creditos_ignorada"
 
 type Properties = Record<string, string | number | boolean | null>
 

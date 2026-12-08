@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createQuota, offerPackage } from "../lib/create-quota.ts"
+import { createQuota, offerPackage, offerReason, quotaProps } from "../lib/create-quota.ts"
+import { brazilDay, countFor } from "../lib/daily-requests.ts"
 import type { CreditStatus } from "../lib/credit-status.ts"
 import { isBotRef, soundStickerChatHref, stickerRequestText } from "../lib/whatsapp-bot.ts"
 
@@ -42,10 +43,42 @@ test("free first, then credits, and the offer only with neither", () => {
   assert.equal(empty.kind === "empty" && empty.perDay, 5)
 })
 
-test("the offer suggests the last package bought, or the featured one", () => {
+test("the offer suggests the last package bought, or the cheapest for a first purchase", () => {
   assert.equal(offerPackage(status(0, {}, "p200")).id, "p200")
-  assert.equal(offerPackage(status(0, {}, "gone")).id, "p70")
-  assert.equal(offerPackage(null).id, "p70")
+  assert.equal(offerPackage(status(0, {}, "gone")).id, "p30")
+  assert.equal(offerPackage(null).id, "p30")
+})
+
+test("the offer shows up on the second request of the day without an account, and never for who has free or credits", () => {
+  const guest = createQuota({ pending: false, userId: null }, null)
+  assert.equal(offerReason(guest, 0, 1), null)
+  assert.equal(offerReason(guest, 1, 1), "segundo_pedido")
+  assert.equal(offerReason(guest, 3, 2), "segundo_pedido")
+  const unconfirmed = createQuota(signedIn, status(0, { verified: false, unlock: 4 }))
+  assert.equal(offerReason(unconfirmed, 0, 1), null)
+  assert.equal(offerReason(unconfirmed, 1, 1), "segundo_pedido")
+  assert.equal(offerReason(createQuota(signedIn, status(0, { left: 0 })), 0, 1), "sem_cota_conta")
+  assert.equal(offerReason(createQuota(signedIn, status(0, { left: 2 })), 9, 1), null)
+  assert.equal(offerReason(createQuota(signedIn, status(4, { left: 0 })), 9, 1), null)
+  assert.equal(offerReason(createQuota({ pending: true, userId: null }, null), 9, 1), null)
+  assert.equal(offerReason(createQuota(signedIn, null), 9, 1), null)
+})
+
+test("offer events say whether there is an account and a confirmed WhatsApp", () => {
+  assert.deepEqual(quotaProps({ kind: "guest" }), { tem_conta: false, whatsapp_confirmado: false })
+  assert.deepEqual(quotaProps({ kind: "confirm", unlock: 4, balance: 0 }), { tem_conta: true, whatsapp_confirmado: false })
+  assert.deepEqual(quotaProps({ kind: "credit", balance: 1 }), { tem_conta: true, whatsapp_confirmado: true })
+  assert.deepEqual(quotaProps({ kind: "unknown" }), { tem_conta: null, whatsapp_confirmado: null })
+})
+
+test("the device count belongs to the Brasília day and resets the next day", () => {
+  const today = brazilDay(new Date("2026-12-08T02:30:00Z"))
+  assert.equal(today, "2026-12-07")
+  assert.equal(brazilDay(new Date("2026-12-08T03:30:00Z")), "2026-12-08")
+  assert.equal(countFor(JSON.stringify({ day: today, count: 2 }), today), 2)
+  assert.equal(countFor(JSON.stringify({ day: "2026-12-06", count: 2 }), today), 0)
+  assert.equal(countFor("lixo", today), 0)
+  assert.equal(countFor(null, today), 0)
 })
 
 test("the bot request carries the site ref only when it is valid", () => {
