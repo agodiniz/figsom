@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
 import { OldFeedLinks } from "@/components/home/old-feed-links"
 import { InviteLinks } from "@/components/invite/invite-links"
+import { AdsenseLoader } from "@/components/ads/adsense-loader"
 import { AnalyticsIdentify } from "@/components/analytics/identify"
 import { ACCOUNT_FREE_PER_DAY, FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
 import { QuotaConfig } from "@/components/credits/quota-config"
@@ -21,6 +22,7 @@ import { PendingPixWatcher } from "@/components/pwa/pending-pix"
 import { PublishQueue } from "@/components/pwa/publish-queue"
 import { ServiceWorker } from "@/components/pwa/service-worker"
 import { Toaster } from "@/components/ui/sonner"
+import { ADS_ENABLED, ADSENSE_CLIENT } from "@/lib/ads"
 import { BRAND_NAME } from "@/lib/brand"
 import { INSTALL_CAPTURE_SCRIPT } from "@/lib/install"
 import { STARTUP_IMAGES } from "@/lib/splash"
@@ -45,6 +47,8 @@ export const metadata: Metadata = {
   applicationName: BRAND_NAME,
   appleWebApp: { capable: true, title: "Figurinhas", statusBarStyle: "default", startupImage: STARTUP_IMAGES },
   openGraph: { siteName: BRAND_NAME, locale: "pt_BR", type: "website" },
+  // Verificação do site no AdSense. Só a meta tag, sem cookie: o script entra com o aceite, ver AdsenseLoader.
+  other: { "google-adsense-account": ADSENSE_CLIENT },
 }
 
 export const viewport: Viewport = {
@@ -80,6 +84,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <FloatingActions />
         <BottomNav />
         <CookieConsentLoader />
+        {ADS_ENABLED ? <AdsenseLoader client={ADSENSE_CLIENT} /> : null}
         <InstallPrompt />
         <WhatsappConfirmPrompt />
         <ServiceWorker />

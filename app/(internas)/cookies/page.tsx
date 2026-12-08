@@ -41,6 +41,12 @@ const COOKIES = [
     use: "Do PostHog, nossa ferramenta de medição. Reconhece a mesma visita entre páginas e dias, para sabermos quais telas são usadas e onde as pessoas desistem. Só é gravado se você aceitar a medição.",
     time: "1 ano",
   },
+  {
+    name: "__gads, __gpi, __eoi e os do domínio do Google",
+    kind: "Anúncios (opcional)",
+    use: "Do Google AdSense, que mostra os anúncios do site. Limitam quantas vezes o mesmo anúncio aparece, evitam fraude e podem escolher anúncios pelo que você vê na internet. Só são gravados se você aceitar.",
+    time: "Até 13 meses",
+  },
 ]
 
 export default function CookiesPage() {
@@ -50,12 +56,15 @@ export default function CookiesPage() {
       intro={
         <p>
           Cookies são pequenos arquivos que o site guarda no seu navegador. O Figurinhas com áudio usa o mínimo:
-          só o necessário para funcionar e, se você aceitar, os de medição.
+          só o necessário para funcionar e, se você aceitar, os de medição e os de anúncios.
         </p>
       }
     >
       <LegalSection title="Sua escolha">
-        <p>Os essenciais ficam sempre ligados. A medição é opcional e você pode mudar quando quiser.</p>
+        <p>
+          Os essenciais ficam sempre ligados. A medição e os anúncios são opcionais, vão juntos no mesmo aceite e você
+          pode mudar quando quiser.
+        </p>
         <p>
           Medimos o uso do site com o PostHog, para saber quais telas são usadas, onde as pessoas desistem e quais
           erros aparecem. <strong>Sem aceitar</strong>, ele só conta as páginas e os toques de forma anônima, enquanto a
@@ -63,6 +72,20 @@ export default function CookiesPage() {
           ele guarda um cookie para reconhecer a sua visita entre páginas e dias e pode gravar a sessão (o que aparece
           na tela, com o que você digita escondido), para acharmos problemas. Se você tem conta e está conectado, a
           medição fica ligada à sua conta. Recusar depois apaga o cookie e para a gravação.
+        </p>
+        <p>
+          Os anúncios são do Google AdSense. <strong>Sem aceitar</strong>, o site não carrega nada do Google e não
+          mostra anúncios. <strong>Aceitando</strong>, o Google mostra anúncios e grava os cookies dele, que podem ser
+          usados para escolher anúncios do seu interesse. Você pode desligar os anúncios personalizados em{" "}
+          <a
+            href="https://adssettings.google.com"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-[#008069] underline-offset-4 hover:underline"
+          >
+            Minha Central de Anúncios do Google
+          </a>
+          .
         </p>
         <div>
           <CookiePreferencesButton
@@ -103,7 +126,7 @@ export default function CookiesPage() {
           convite (figsom_convite:&lt;conta&gt;) até você fechar o navegador. Com a medição aceita, o PostHog também guarda a visita no armazenamento
           local (ph_&lt;chave&gt;_posthog). Para abrir sem internet, o navegador guarda cópias das páginas, das
           figurinhas vistas e, se você estiver conectado, da sua conta; as da conta são apagadas quando você sai. A
-          figurinha criada sem internet fica no aparelho até ser publicada. Não usamos cookies de publicidade. O único de terceiros é o do PostHog, e só com a medição aceita.
+          figurinha criada sem internet fica no aparelho até ser publicada. Os únicos cookies de terceiros são os do PostHog e os do Google AdSense, e só com o aceite.
         </p>
       </LegalSection>
 
@@ -111,7 +134,8 @@ export default function CookiesPage() {
         <p>
           Você pode apagar os cookies nas configurações do navegador a qualquer momento. Se apagar o da sessão, você
           sai da conta; se apagar o figsom_consent, o aviso de cookies aparece de novo. Mudar a escolha para &ldquo;só o
-          essencial&rdquo; também apaga o cookie do PostHog.
+          essencial&rdquo; também apaga o cookie do PostHog e os do Google gravados no domínio do site; os gravados no
+          domínio do próprio Google se apagam nas configurações do navegador.
         </p>
       </LegalSection>
 

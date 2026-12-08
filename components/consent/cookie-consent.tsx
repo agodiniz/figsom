@@ -102,8 +102,8 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
               <p className="text-sm font-semibold">Cookies neste aparelho</p>
               <p className="mt-1 text-sm leading-relaxed text-[#111B21]/75">
                 Os essenciais ficam sempre ligados. Sem aceitar, medimos o uso só de forma anônima, sem cookie e
-                sem gravar a tela. Aceitando, o PostHog guarda um cookie e pode gravar a sessão para acharmos
-                problemas.{" "}
+                sem gravar a tela e sem anúncios. Aceitando, o PostHog guarda um cookie e pode gravar a sessão para
+                acharmos problemas, e o Google pode mostrar anúncios, com os cookies dele.{" "}
                 <Link href="/cookies" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
                   Saiba mais
                 </Link>
@@ -148,9 +148,10 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
             </label>
             <label className="flex items-start justify-between gap-3 rounded-2xl border border-black/10 px-3 py-3">
               <span>
-                <span className="block text-sm font-semibold">Medição</span>
+                <span className="block text-sm font-semibold">Medição e anúncios</span>
                 <span className="mt-1 block text-sm text-[#111B21]/70">
                   PostHog: cookie para reconhecer a visita e gravação da sessão, com o que você digita escondido.
+                  Google AdSense: anúncios no site, com os cookies do Google.
                 </span>
               </span>
               <input

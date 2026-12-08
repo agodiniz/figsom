@@ -147,6 +147,10 @@ export default function PrivacidadePage() {
             PostHog, que mede o uso do site e do bot (páginas, toques, erros e as etapas do cadastro e do Pix). Do bot,
             recebe só o resultado de cada pedido, ligado à conta ou a um resumo (hash) do número, nunca o número;
           </li>
+          <li>
+            Google AdSense, que mostra anúncios no site, só se você aceitar os cookies. O Google recebe o endereço da
+            página, o IP e os dados do navegador, e grava os cookies dele;
+          </li>
           <li>o servidor que mantém o nosso número de WhatsApp ligado, e o próprio WhatsApp, por onde a figurinha é entregue.</li>
         </LegalList>
         <p>
@@ -170,8 +174,9 @@ export default function PrivacidadePage() {
       <LegalSection title="9. Cookies">
         <p>
           Cookies essenciais mantêm você conectado e registram a sua escolha sobre cookies. Os de medição
-          (figsom_measure e o do PostHog) e a gravação da sessão só entram se você aceitar; sem isso, a medição é
-          anônima e não grava nada no seu navegador. Os detalhes e o lugar para mudar a escolha estão em{" "}
+          (figsom_measure e o do PostHog), a gravação da sessão e os anúncios do Google AdSense, com os cookies
+          dele, só entram se você aceitar; sem isso, a medição é anônima, não há anúncios e nada é gravado no seu
+          navegador. Os detalhes e o lugar para mudar a escolha estão em{" "}
           <Link href="/cookies" className={link}>
             Preferências de cookies
           </Link>

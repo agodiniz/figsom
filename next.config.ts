@@ -11,17 +11,29 @@ const scriptSrc =
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:"
     : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:"
 
+// Google AdSense: o script, os anúncios (em iframe) e as imagens e medições deles vêm destes domínios.
+const adsense = [
+  "https://pagead2.googlesyndication.com",
+  "https://*.googlesyndication.com",
+  "https://*.doubleclick.net",
+  "https://*.googleadservices.com",
+  "https://*.google.com",
+  "https://*.gstatic.com",
+  "https://adservice.google.com",
+  "https://fundingchoicesmessages.google.com",
+].join(" ")
+
 const contentSecurityPolicy = [
   "default-src 'self'",
-  scriptSrc,
+  `${scriptSrc} ${adsense}`,
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com https://*.r2.dev",
+  `img-src 'self' data: blob: https://*.public.blob.vercel-storage.com https://*.r2.dev ${adsense}`,
   "media-src 'self' blob: https://*.public.blob.vercel-storage.com https://*.r2.dev",
-  "connect-src 'self' blob: https://*.public.blob.vercel-storage.com https://*.r2.dev",
+  `connect-src 'self' blob: https://*.public.blob.vercel-storage.com https://*.r2.dev ${adsense}`,
   "font-src 'self' data:",
   "object-src 'none'",
-  "frame-src 'none'",
+  `frame-src ${adsense}`,
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
