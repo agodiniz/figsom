@@ -159,21 +159,25 @@ function createAuth(url: string) {
         update: {
           before: async (user) => {
             const data = { ...user }
+            // O /update-user sempre repassa name e image, mesmo quando vêm undefined (só o celular mudou): conferir
+            // pelo valor, não pela chave, senão salvar o celular dava "Escreva seu nome e sobrenome".
+            if (user.name === undefined) delete data.name
+            if (user.image === undefined) delete data.image
             // Foto não muda pelo /update-user (ver o create acima).
-            if ("image" in user) data.image = null
-            if ("name" in user) {
+            if (user.image !== undefined) data.image = null
+            if (user.name !== undefined) {
               const name = normalizeFullName(user.name)
               if (!name) throw invalid("name")
               data.name = name
             }
-            if ("phone" in user) {
+            if (user.phone !== undefined) {
               const phone = normalizePhone(user.phone)
               if (!phone) throw invalid("phone")
               data.phone = phone
               // Número novo precisa ser confirmado de novo pelo WhatsApp.
               data.phoneVerified = false
             }
-            if ("age" in user) {
+            if (user.age !== undefined) {
               const age = normalizeAge(user.age)
               if (age === null) throw invalid("age")
               data.age = age
