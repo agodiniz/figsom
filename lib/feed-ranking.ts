@@ -88,13 +88,75 @@ export function personalScore(candidate: Candidate, seed: string): number {
   return score * luck
 }
 
-/** Os ids na ordem do feed. `limit`: quantos guardar. */
-export function rankFeed(candidates: Candidate[], seed: string, limit: number): string[] {
+/**
+ * Lote de teste, como o do TikTok: figurinha nova (até `maxAgeDays`) que ainda apareceu pouco (menos de
+ * `maxExposure` aparições) ganha uma posição a cada `every`, para juntar dados e mostrar se merece subir. Sem isso,
+ * a nota de quem já é popular empurraria as novas para o fim para sempre.
+ */
+export const EXPLORE = { every: 5, first: 2, maxExposure: 30, maxAgeDays: 30 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export function isExplorable(candidate: Candidate, now: number, maxAgeDays = EXPLORE.maxAgeDays) {
+  return (
+    candidate.exposure < EXPLORE.maxExposure &&
+    !candidate.seen &&
+    !candidate.mine &&
+    !candidate.sent &&
+    now - candidate.createdAt < maxAgeDays * DAY_MS
+  )
+}
+
+/**
+ * Ordem do lote de teste: o gosto de quem vê e a sorte decidem (a nota ainda não diz nada), e quem apareceu menos
+ * vem antes.
+ */
+export function exploreScore(candidate: Candidate, seed: string) {
+  const untested = 1.5 - Math.min(candidate.exposure, EXPLORE.maxExposure) / EXPLORE.maxExposure
+  return personalScore({ ...candidate, quality: 1 }, `${seed}:teste`) * untested
+}
+
+export type RankOptions = {
+  /** Agora (ms), para a idade das figurinhas. */
+  now?: number
+  /** Uma posição de teste a cada quantas (0 desliga). */
+  exploreEvery?: number
+}
+
+/** Os ids na ordem do feed: a nota pessoal, com uma posição do lote de teste a cada EXPLORE.every. */
+export function rankFeed(candidates: Candidate[], seed: string, limit: number, options: RankOptions = {}): string[] {
+  const now = options.now ?? Date.now()
+  const every = options.exploreEvery ?? EXPLORE.every
+  const byScore = sortByScore(candidates, (candidate) => personalScore(candidate, seed))
+  const tests = every > 0 ? sortByScore(candidates.filter((candidate) => isExplorable(candidate, now)), (c) => exploreScore(c, seed)) : []
+  const used = new Set<string>()
+  const ids: string[] = []
+  let main = 0
+  let test = 0
+  const next = (list: Candidate[], index: number) => {
+    while (index < list.length && used.has(list[index].id)) index += 1
+    return index
+  }
+  while (ids.length < limit) {
+    main = next(byScore, main)
+    test = next(tests, test)
+    const testSlot = every > 0 && ids.length % every === EXPLORE.first % every
+    let pick: Candidate | undefined
+    if (testSlot && test < tests.length) pick = tests[test++]
+    else if (main < byScore.length) pick = byScore[main++]
+    else if (test < tests.length) pick = tests[test++]
+    if (!pick) break
+    used.add(pick.id)
+    ids.push(pick.id)
+  }
+  return ids
+}
+
+function sortByScore(candidates: Candidate[], score: (candidate: Candidate) => number) {
   return candidates
-    .map((candidate) => ({ id: candidate.id, score: personalScore(candidate, seed) }))
-    .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1))
-    .slice(0, limit)
-    .map((item) => item.id)
+    .map((candidate) => ({ candidate, score: score(candidate) }))
+    .sort((a, b) => b.score - a.score || (a.candidate.id < b.candidate.id ? -1 : 1))
+    .map((item) => item.candidate)
 }
 
 /** O gosto de quem vê, montado das figurinhas que ela enviou, salvou, reagiu, comentou ou ouviu até o fim. */

@@ -3,6 +3,7 @@ import test from "node:test"
 import {
   decodeRankedCursor,
   encodeRankedCursor,
+  isExplorable,
   newSessionId,
   parseSignals,
   personalScore,
@@ -43,7 +44,7 @@ test("seededRandom é estável e fica entre 0 e 1", () => {
 
 test("a nota manda: a figurinha muito melhor vem antes, qualquer que seja a sorte", () => {
   const list = [candidate(1, { quality: 0.05 }), candidate(2, { quality: 0.5 })]
-  for (const seed of ["a", "b", "c", "d"]) assert.equal(rankFeed(list, seed, 10)[0], ID(2))
+  for (const seed of ["a", "b", "c", "d"]) assert.equal(rankFeed(list, seed, 10, { exploreEvery: 0 })[0], ID(2))
 })
 
 test("já vista vai para o fim; de quem segue e da categoria preferida sobem", () => {
@@ -128,4 +129,29 @@ test("o que a pessoa já mandou, pulou ou fez desce", () => {
   for (const flag of ["sent", "skipped", "mine"] as const) {
     assert.ok(personalScore({ ...base, [flag]: true }, "s") < personalScore(base, "s"))
   }
+})
+
+test("lote de teste: nova e pouco vista entra a cada 5 posições, sem repetir", () => {
+  const now = Date.UTC(2026, 11, 9)
+  const old = Array.from({ length: 20 }, (_, n) => candidate(n, { quality: 0.5, exposure: 500, createdAt: now - 90 * 86_400_000 }))
+  const fresh = Array.from({ length: 5 }, (_, n) => candidate(100 + n, { quality: 0.05, exposure: 0, createdAt: now - 86_400_000 }))
+  const ids = rankFeed([...old, ...fresh], "s", 25, { now })
+  assert.equal(new Set(ids).size, 25)
+  const freshIds = new Set(fresh.map((item) => item.id))
+  assert.ok(freshIds.has(ids[2]))
+  assert.ok(freshIds.has(ids[7]))
+  assert.ok(!freshIds.has(ids[0]) && !freshIds.has(ids[1]))
+  // Sem o teste, as novas (nota baixa) ficam no fim.
+  const plain = rankFeed([...old, ...fresh], "s", 25, { now, exploreEvery: 0 })
+  assert.ok(plain.slice(0, 20).every((id) => !freshIds.has(id)))
+})
+
+test("já vista, já enviada ou velha não entra no lote de teste", () => {
+  const now = Date.UTC(2026, 11, 9)
+  const recent = now - 86_400_000
+  assert.ok(isExplorable(candidate(1, { createdAt: recent }), now))
+  assert.ok(!isExplorable(candidate(1, { createdAt: recent, seen: true }), now))
+  assert.ok(!isExplorable(candidate(1, { createdAt: recent, sent: true }), now))
+  assert.ok(!isExplorable(candidate(1, { createdAt: recent, exposure: 40 }), now))
+  assert.ok(!isExplorable(candidate(1, { createdAt: now - 60 * 86_400_000 }), now))
 })
