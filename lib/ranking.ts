@@ -1,7 +1,8 @@
 import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { TASTE_REACTIONS } from "@/lib/reactions"
-import { rankFeed, type Candidate } from "@/lib/feed-ranking"
+import { SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
+import { EMPTY_TASTE, rankFeed, tasteFor, type Candidate, type Taste } from "@/lib/feed-ranking"
 
 type Sql = NonNullable<ReturnType<typeof getSql>>
 
@@ -126,9 +127,71 @@ type CandidateRow = {
   trend: number | string
   followed: boolean
   seen: boolean
+  tags: string[] | null
+  sent: boolean
+  skipped: boolean
 }
 
-export type Viewer = { userId: string | null; seen: string[]; favorites: string[] }
+export type Viewer = { userId: string | null; seen: string[] }
+
+/**
+ * O gosto da conta nos últimos 90 dias: cada figurinha que ela enviou (3), salvou num pacote (2), reagiu com amei,
+ * kkkk, brabo ou uau (2), comentou (1) ou ouviu até o fim (1) soma esses pontos à categoria, a quem fez e às #tags
+ * dela. E a vizinhança: as figurinhas que quem mandou as mesmas que ela também mandou ("quem mandou X também mandou
+ * Y"), contando as pessoas. Sem conta, nada.
+ */
+export async function loadTaste(sql: Sql, userId: string | null): Promise<Taste> {
+  if (!userId) return EMPTY_TASTE
+  const [profile, neighbors] = await Promise.all([
+    sql`
+      WITH mine AS (
+        SELECT "stickerId", 3.0::float8 AS w FROM sticker_sends WHERE "userId" = ${userId} AND "createdAt" > now() - interval '90 days'
+        UNION ALL
+        SELECT ps."stickerId", 2.0 FROM pack_stickers ps JOIN packs p ON p.id = ps."packId"
+        WHERE p."userId" = ${userId} AND ps."addedAt" > now() - interval '90 days'
+        UNION ALL
+        SELECT "stickerId", 2.0 FROM sticker_reactions
+        WHERE "userId" = ${userId} AND reaction = ANY(${TASTE_REACTIONS}::text[]) AND "createdAt" > now() - interval '90 days'
+        UNION ALL
+        SELECT "stickerId", 1.0 FROM sticker_comments WHERE "userId" = ${userId} AND "createdAt" > now() - interval '90 days'
+        UNION ALL
+        SELECT "stickerId", 1.0 FROM sticker_views WHERE "userId" = ${userId} AND completed AND "seenAt" > now() - interval '90 days'
+      ),
+      liked AS (
+        SELECT s.id, s.category, s."userId", s.title, sum(mine.w) AS w
+        FROM mine JOIN stickers s ON s.id = mine."stickerId"
+        GROUP BY s.id
+      )
+      SELECT 'categoria' AS kind, category AS key, sum(w) AS w FROM liked
+      WHERE category IS NOT NULL AND category <> 'outros' GROUP BY category
+      UNION ALL
+      SELECT 'criador', "userId", sum(w) FROM liked WHERE "userId" IS NOT NULL AND "userId" <> ${userId} GROUP BY "userId"
+      UNION ALL
+      SELECT 'tag', m[1], sum(liked.w)
+      FROM liked, regexp_matches(translate(lower(coalesce(liked.title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}), '#([a-z0-9_]{2,40})', 'g') AS m
+      WHERE liked.title LIKE '%#%'
+      GROUP BY m[1]
+    `,
+    sql`
+      SELECT other."stickerId" AS key, count(DISTINCT other."userId") AS w
+      FROM sticker_sends mine
+      JOIN sticker_sends peer ON peer."stickerId" = mine."stickerId" AND peer."userId" IS NOT NULL AND peer."userId" <> ${userId}
+      JOIN sticker_sends other ON other."userId" = peer."userId" AND other."stickerId" <> mine."stickerId"
+      WHERE mine."userId" = ${userId} AND mine."createdAt" > now() - interval '90 days'
+        AND other."createdAt" > now() - interval '90 days'
+      GROUP BY other."stickerId"
+      ORDER BY w DESC
+      LIMIT 300
+    `,
+  ])
+  const taste: Taste = { categories: new Map(), creators: new Map(), tags: new Map(), neighbors: new Map() }
+  for (const row of profile as { kind: string; key: string; w: number | string }[]) {
+    const map = row.kind === "categoria" ? taste.categories : row.kind === "criador" ? taste.creators : taste.tags
+    map.set(row.key, Number(row.w) || 0)
+  }
+  for (const row of neighbors as { key: string; w: number | string }[]) taste.neighbors.set(row.key, Number(row.w) || 0)
+  return taste
+}
 
 /** As figurinhas públicas que podem entrar no feed, com a nota e o que quem vê já fez com elas. */
 export async function loadCandidates(sql: Sql, viewer: Viewer, exclude: string[]): Promise<Candidate[]> {
@@ -142,11 +205,17 @@ export async function loadCandidates(sql: Sql, viewer: Viewer, exclude: string[]
       (${viewer.userId}::text IS NOT NULL AND s."userId" IS NOT NULL AND EXISTS (
         SELECT 1 FROM follows f WHERE f."followerId" = ${viewer.userId} AND f."followedId" = s."userId"
       )) AS followed,
-      (lower(left(s.id, 8)) = ANY(${viewer.seen}::text[]) OR (${viewer.userId}::text IS NOT NULL AND EXISTS (
-        SELECT 1 FROM sticker_views v WHERE v."userId" = ${viewer.userId} AND v."stickerId" = s.id
-      ))) AS seen
+      (lower(left(s.id, 8)) = ANY(${viewer.seen}::text[]) OR v."stickerId" IS NOT NULL) AS seen,
+      coalesce(v.skipped, false) AS skipped,
+      (${viewer.userId}::text IS NOT NULL AND EXISTS (
+        SELECT 1 FROM sticker_sends ss WHERE ss."userId" = ${viewer.userId} AND ss."stickerId" = s.id
+      )) AS sent,
+      CASE WHEN s.title LIKE '%#%' THEN ARRAY(
+        SELECT DISTINCT m[1] FROM regexp_matches(translate(lower(s.title), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}), '#([a-z0-9_]{2,40})', 'g') AS m
+      ) END AS tags
     FROM stickers s
     LEFT JOIN sticker_scores sc ON sc."stickerId" = s.id
+    LEFT JOIN sticker_views v ON v."userId" = ${viewer.userId}::text AND v."stickerId" = s.id
     CROSS JOIN ranking_state st
     WHERE st.id = 1 AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
       AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
@@ -165,13 +234,18 @@ export async function loadCandidates(sql: Sql, viewer: Viewer, exclude: string[]
     trend: Number(row.trend) || 0,
     followed: row.followed === true,
     seen: row.seen === true,
-    categoryTaste: row.category && viewer.favorites.includes(row.category) ? 1 - viewer.favorites.indexOf(row.category) * 0.25 : 0,
+    mine: viewer.userId !== null && row.userId === viewer.userId,
+    sent: row.sent === true,
+    skipped: row.skipped === true,
+    tags: row.tags ?? [],
+    categoryTaste: 0,
   }))
 }
 
 /** Monta e guarda a ordem de uma visita. Devolve os ids (pode ser vazio). */
 export async function buildSession(sql: Sql, session: string, viewer: Viewer, exclude: string[]): Promise<string[]> {
-  const candidates = await loadCandidates(sql, viewer, exclude)
+  const [taste, loaded] = await Promise.all([loadTaste(sql, viewer.userId), loadCandidates(sql, viewer, exclude)])
+  const candidates = loaded.map((candidate) => ({ ...candidate, ...tasteFor(taste, candidate) }))
   const ids = rankFeed(candidates, session, SESSION_SIZE)
   await sql`INSERT INTO feed_sessions (id, ids) VALUES (${session}, ${ids}::text[]) ON CONFLICT (id) DO UPDATE SET ids = excluded.ids, "createdAt" = now()`
   return ids

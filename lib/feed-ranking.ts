@@ -27,15 +27,35 @@ export type Candidate = {
   followed: boolean
   /** Quem vê já viu (cookie do aparelho ou sticker_views da conta). */
   seen: boolean
+  /** #tags do nome, sem acento. */
+  tags?: string[]
   /** Gosto de quem vê pela categoria: 0 a 1. */
   categoryTaste: number
+  /** Gosto de quem vê por quem fez (enviou, salvou, reagiu, ouviu até o fim outras dela): 0 a 1. */
+  creatorTaste?: number
+  /** Gosto de quem vê pelas #tags do nome: 0 a 1. */
+  tagTaste?: number
+  /** Quem mandou o que quem vê mandou também mandou esta ("vizinha"): 0 a 1. */
+  neighbor?: number
+  /** É de quem vê. */
+  mine?: boolean
+  /** Quem vê já mandou para o WhatsApp (já tem). */
+  sent?: boolean
+  /** Quem vê passou direto por ela. */
+  skipped?: boolean
 }
 
 /** Pesos do gosto de quem vê, multiplicando a nota. */
 export const WEIGHTS = {
   followed: 1.6,
-  categoryTaste: 0.5,
+  categoryTaste: 1,
+  creatorTaste: 0.8,
+  tagTaste: 0.6,
+  neighbor: 1,
   seen: 0.1,
+  mine: 0.2,
+  sent: 0.15,
+  skipped: 0.3,
   /** A sorte da visita: a nota é multiplicada por um número entre 1 - noise e 1 + noise. */
   noise: 0.25,
 }
@@ -57,7 +77,13 @@ export function personalScore(candidate: Candidate, seed: string): number {
   let score = Math.max(candidate.quality, 0.0001)
   if (candidate.followed) score *= WEIGHTS.followed
   score *= 1 + WEIGHTS.categoryTaste * clamp01(candidate.categoryTaste)
+  score *= 1 + WEIGHTS.creatorTaste * clamp01(candidate.creatorTaste ?? 0)
+  score *= 1 + WEIGHTS.tagTaste * clamp01(candidate.tagTaste ?? 0)
+  score *= 1 + WEIGHTS.neighbor * clamp01(candidate.neighbor ?? 0)
   if (candidate.seen) score *= WEIGHTS.seen
+  if (candidate.mine) score *= WEIGHTS.mine
+  if (candidate.sent) score *= WEIGHTS.sent
+  if (candidate.skipped) score *= WEIGHTS.skipped
   const luck = 1 - WEIGHTS.noise + 2 * WEIGHTS.noise * seededRandom(seed, candidate.id)
   return score * luck
 }
@@ -69,6 +95,29 @@ export function rankFeed(candidates: Candidate[], seed: string, limit: number): 
     .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1))
     .slice(0, limit)
     .map((item) => item.id)
+}
+
+/** O gosto de quem vê, montado das figurinhas que ela enviou, salvou, reagiu, comentou ou ouviu até o fim. */
+export type Taste = {
+  categories: Map<string, number>
+  creators: Map<string, number>
+  tags: Map<string, number>
+  neighbors: Map<string, number>
+}
+
+export const EMPTY_TASTE: Taste = { categories: new Map(), creators: new Map(), tags: new Map(), neighbors: new Map() }
+
+/**
+ * Gosto de 0 a 1 de uma candidata, por categoria, criador, #tags e vizinhança. A categoria é relativa à preferida
+ * (a preferida vale 1); criador, tag e vizinha saturam em `full` pontos.
+ */
+export function tasteFor(taste: Taste, item: { id: string; category: string | null; creator: string | null; tags?: string[] }) {
+  const topCategory = Math.max(0, ...taste.categories.values())
+  const category = item.category && topCategory > 0 ? (taste.categories.get(item.category) ?? 0) / topCategory : 0
+  const creator = item.creator ? Math.min(1, (taste.creators.get(item.creator) ?? 0) / 6) : 0
+  const tag = Math.min(1, Math.max(0, ...(item.tags ?? []).map((name) => taste.tags.get(name) ?? 0)) / 4)
+  const neighbor = Math.min(1, (taste.neighbors.get(item.id) ?? 0) / 3)
+  return { categoryTaste: category, creatorTaste: creator, tagTaste: tag, neighbor }
 }
 
 function clamp01(value: number) {

@@ -11,7 +11,8 @@ const noStore = { "Cache-Control": "no-store" }
 
 /**
  * Soma o que aconteceu com as figurinhas no feed hoje (apareceu, tocou, ouviu até o fim, passou direto), para a nota
- * do algoritmo (lib/ranking.ts). Vale sem conta. A figurinha da própria conta não conta para ela mesma.
+ * do algoritmo (lib/ranking.ts). Vale sem conta. A figurinha da própria conta não conta para ela mesma. Com conta,
+ * ouvir até o fim e pular também ficam no gosto dela (sticker_views).
  */
 export async function POST(request: Request) {
   await io()
@@ -54,6 +55,24 @@ export async function POST(request: Request) {
         completes = sticker_signals_daily.completes + excluded.completes,
         skips = sticker_signals_daily.skips + excluded.skips
     `
+    // Com conta: o que ela ouviu até o fim ou pulou entra no gosto dela (sticker_views). Ouvir até o fim desfaz o pulo.
+    const personal = ids.filter((id) => (counts.get(id)?.completes ?? 0) > 0 || (counts.get(id)?.skips ?? 0) > 0)
+    if (user && personal.length > 0) {
+      await sql`
+        INSERT INTO sticker_views ("userId", "stickerId", completed, skipped)
+        SELECT ${user.id}, s.id, v.completed, v.skipped AND NOT v.completed
+        FROM unnest(
+          ${personal}::text[],
+          ${personal.map((id) => (counts.get(id)?.completes ?? 0) > 0)}::boolean[],
+          ${personal.map((id) => (counts.get(id)?.skips ?? 0) > 0)}::boolean[]
+        ) AS v(id, completed, skipped)
+        JOIN stickers s ON s.id = v.id AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
+        ON CONFLICT ("userId", "stickerId") DO UPDATE SET
+          "seenAt" = now(),
+          completed = sticker_views.completed OR excluded.completed,
+          skipped = (sticker_views.skipped OR excluded.skipped) AND NOT (sticker_views.completed OR excluded.completed)
+      `
+    }
     return new NextResponse(null, { status: 204, headers: noStore })
   } catch (error) {
     console.error("sticker signals failed", safeErrorMessage(error))

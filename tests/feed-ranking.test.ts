@@ -9,6 +9,7 @@ import {
   rankFeed,
   seededRandom,
   signalFromEvent,
+  tasteFor,
   type Candidate,
 } from "../lib/feed-ranking.ts"
 
@@ -99,4 +100,32 @@ test("cursor do feed ranqueado", () => {
   assert.equal(decodeRankedCursor(encodeRankedCursor(session, -1)), null)
   assert.equal(decodeRankedCursor("lixo"), null)
   assert.equal(decodeRankedCursor(null), null)
+})
+
+test("gosto: categoria relativa à preferida, criador, tag e vizinha saturam", () => {
+  const taste = {
+    categories: new Map([["memes", 10], ["animais", 5]]),
+    creators: new Map([["c1", 12]]),
+    tags: new Map([["goku", 2]]),
+    neighbors: new Map([[ID(9), 3]]),
+  }
+  assert.deepEqual(tasteFor(taste, { id: ID(9), category: "animais", creator: "c1", tags: ["goku", "x"] }), {
+    categoryTaste: 0.5,
+    creatorTaste: 1,
+    tagTaste: 0.5,
+    neighbor: 1,
+  })
+  assert.deepEqual(tasteFor(taste, { id: ID(1), category: null, creator: null }), {
+    categoryTaste: 0,
+    creatorTaste: 0,
+    tagTaste: 0,
+    neighbor: 0,
+  })
+})
+
+test("o que a pessoa já mandou, pulou ou fez desce", () => {
+  const base = candidate(1)
+  for (const flag of ["sent", "skipped", "mine"] as const) {
+    assert.ok(personalScore({ ...base, [flag]: true }, "s") < personalScore(base, "s"))
+  }
 })

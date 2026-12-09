@@ -8,7 +8,7 @@ import { authorKey } from "@/lib/analytics-server"
 import { decodeCommentCursor, displayName, encodeCommentCursor } from "@/lib/comments"
 import { parseCreator } from "@/lib/profiles"
 import { tagCategory } from "@/lib/tags"
-import { isReaction, parseReactionList, TASTE_REACTIONS, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
+import { isReaction, parseReactionList, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
 import { decodeRankedCursor, encodeRankedCursor, newSessionId } from "@/lib/feed-ranking"
 import { buildSession, maybeRefreshScores, readSession, SESSION_SIZE } from "@/lib/ranking"
@@ -78,45 +78,6 @@ export function decodeCursor(
   } catch {
     return null
   }
-}
-
-/**
- * Categorias de que a conta mais gosta nos últimos 90 dias: enviar pesa 3, pôr num pacote 2, reagir (amei, kkkk,
- * brabo, uau; ver lib/reactions.ts) 2, assistir até o fim 1.
- * Precisa de algum sinal (peso 3) para contar; sem conta, nenhuma. "Outros" não diz nada do gosto e fica de fora.
- */
-async function favoriteCategories(sql: NonNullable<ReturnType<typeof getSql>>, userId: string | null | undefined) {
-  if (!userId) return []
-  const rows = (await sql`
-    SELECT category FROM (
-      SELECT s.category, count(*) * 3 AS weight
-      FROM sticker_sends ss JOIN stickers s ON s.id = ss."stickerId"
-      WHERE ss."userId" = ${userId} AND ss."createdAt" > now() - interval '90 days' AND s.category IS NOT NULL
-      GROUP BY s.category
-      UNION ALL
-      SELECT s.category, count(*) * 2
-      FROM pack_stickers ps JOIN packs p ON p.id = ps."packId" JOIN stickers s ON s.id = ps."stickerId"
-      WHERE p."userId" = ${userId} AND ps."addedAt" > now() - interval '90 days' AND s.category IS NOT NULL
-      GROUP BY s.category
-      UNION ALL
-      SELECT s.category, count(*) * 2
-      FROM sticker_reactions r JOIN stickers s ON s.id = r."stickerId"
-      WHERE r."userId" = ${userId} AND r.reaction = ANY(${TASTE_REACTIONS}::text[])
-        AND r."createdAt" > now() - interval '90 days' AND s.category IS NOT NULL
-      GROUP BY s.category
-      UNION ALL
-      SELECT s.category, count(*)
-      FROM sticker_views v JOIN stickers s ON s.id = v."stickerId"
-      WHERE v."userId" = ${userId} AND v.completed AND v."seenAt" > now() - interval '90 days' AND s.category IS NOT NULL
-      GROUP BY s.category
-    ) AS signals
-    WHERE category <> 'outros'
-    GROUP BY category
-    HAVING sum(weight) >= 3
-    ORDER BY sum(weight) DESC, category
-    LIMIT ${FAVORITE_CATEGORIES}
-  `) as { category: string }[]
-  return rows.map((row) => row.category).filter(isCategory)
 }
 
 /** `filters` já validados: busca normalizada (normalizeSearch) e slug de categoria conhecido. */
@@ -216,7 +177,7 @@ async function rankedStickers(sql: Sql, filters: GalleryFilters, limit: number):
     const exclude = ids && offset >= ids.length ? ids : []
     offset = 0
     session = newSessionId()
-    const viewer = { userId: viewerId, seen: filters.seen ?? [], favorites: await favoriteCategories(sql, viewerId) }
+    const viewer = { userId: viewerId, seen: filters.seen ?? [] }
     ids = await buildSession(sql, session, viewer, exclude)
   }
   after(maybeRefreshScores)
