@@ -72,10 +72,29 @@ export function seededRandom(seed: string, id: string): number {
   return (hash >>> 0) / 0x1_0000_0000
 }
 
+/**
+ * Onde a ordem vai aparecer: `feed` ("Para você" e a home: o gosto de quem vê pesa mais) ou `explorar` (o mosaico do
+ * Explorar, como o do Instagram: o que está em alta pesa mais, quem você segue pesa menos e há mais lote de teste).
+ */
+export const RANK_MODES = ["feed", "explorar"] as const
+export type RankMode = (typeof RANK_MODES)[number]
+
+const MODE_WEIGHTS: Record<RankMode, { trend: number; followed: number; exploreEvery: number }> = {
+  feed: { trend: 0.5, followed: WEIGHTS.followed, exploreEvery: 5 },
+  explorar: { trend: 1.5, followed: 1.2, exploreEvery: 4 },
+}
+
+/** Tendência de 0 a 1: 2 pontos recentes já valem metade. */
+export function trendLevel(trend: number) {
+  return trend > 0 ? trend / (trend + 2) : 0
+}
+
 /** Nota final de uma candidata para quem vê. */
-export function personalScore(candidate: Candidate, seed: string): number {
+export function personalScore(candidate: Candidate, seed: string, mode: RankMode = "feed"): number {
+  const weights = MODE_WEIGHTS[mode]
   let score = Math.max(candidate.quality, 0.0001)
-  if (candidate.followed) score *= WEIGHTS.followed
+  score *= 1 + weights.trend * trendLevel(candidate.trend)
+  if (candidate.followed) score *= weights.followed
   score *= 1 + WEIGHTS.categoryTaste * clamp01(candidate.categoryTaste)
   score *= 1 + WEIGHTS.creatorTaste * clamp01(candidate.creatorTaste ?? 0)
   score *= 1 + WEIGHTS.tagTaste * clamp01(candidate.tagTaste ?? 0)
@@ -111,15 +130,17 @@ export function isExplorable(candidate: Candidate, now: number, maxAgeDays = EXP
  * Ordem do lote de teste: o gosto de quem vê e a sorte decidem (a nota ainda não diz nada), e quem apareceu menos
  * vem antes.
  */
-export function exploreScore(candidate: Candidate, seed: string) {
+export function exploreScore(candidate: Candidate, seed: string, mode: RankMode = "feed") {
   const untested = 1.5 - Math.min(candidate.exposure, EXPLORE.maxExposure) / EXPLORE.maxExposure
-  return personalScore({ ...candidate, quality: 1 }, `${seed}:teste`) * untested
+  return personalScore({ ...candidate, quality: 1 }, `${seed}:teste`, mode) * untested
 }
 
 export type RankOptions = {
   /** Agora (ms), para a idade das figurinhas. */
   now?: number
-  /** Uma posição de teste a cada quantas (0 desliga). */
+  /** Feed ou Explorar (MODE_WEIGHTS). */
+  mode?: RankMode
+  /** Uma posição de teste a cada quantas (0 desliga). Sem isso, a do modo. */
   exploreEvery?: number
   /** false: sem a regra de variedade (para os testes). */
   diversify?: boolean
@@ -128,9 +149,11 @@ export type RankOptions = {
 /** Os ids na ordem do feed: a nota pessoal, com uma posição do lote de teste a cada EXPLORE.every. */
 export function rankFeed(candidates: Candidate[], seed: string, limit: number, options: RankOptions = {}): string[] {
   const now = options.now ?? Date.now()
-  const every = options.exploreEvery ?? EXPLORE.every
-  const byScore = sortByScore(candidates, (candidate) => personalScore(candidate, seed))
-  const tests = every > 0 ? sortByScore(candidates.filter((candidate) => isExplorable(candidate, now)), (c) => exploreScore(c, seed)) : []
+  const mode = options.mode ?? "feed"
+  const every = options.exploreEvery ?? MODE_WEIGHTS[mode].exploreEvery
+  const byScore = sortByScore(candidates, (candidate) => personalScore(candidate, seed, mode))
+  const tests =
+    every > 0 ? sortByScore(candidates.filter((candidate) => isExplorable(candidate, now)), (c) => exploreScore(c, seed, mode)) : []
   const used = new Set<string>()
   const picked: Candidate[] = []
   let main = 0
@@ -280,19 +303,21 @@ export function signalFromEvent(event: string, extras: Record<string, unknown> |
 /** Cursor do feed ranqueado: a visita (feed_sessions) e onde a próxima página começa. */
 const SESSION_ID = /^[a-z0-9]{16}$/
 
-export function encodeRankedCursor(session: string, offset: number) {
-  return Buffer.from(JSON.stringify(["r", session, offset])).toString("base64url")
+export function encodeRankedCursor(session: string, offset: number, mode: RankMode = "feed") {
+  return Buffer.from(JSON.stringify([mode === "explorar" ? "e" : "r", session, offset])).toString("base64url")
 }
 
-export function decodeRankedCursor(cursor: string | null | undefined): { session: string; offset: number } | null {
+export function decodeRankedCursor(
+  cursor: string | null | undefined,
+): { session: string; offset: number; mode: RankMode } | null {
   if (!cursor || cursor.length > 120) return null
   try {
     const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"))
-    if (!Array.isArray(value) || value.length !== 3 || value[0] !== "r") return null
-    const [, session, offset] = value
+    if (!Array.isArray(value) || value.length !== 3 || (value[0] !== "r" && value[0] !== "e")) return null
+    const [kind, session, offset] = value
     if (typeof session !== "string" || !SESSION_ID.test(session)) return null
     if (typeof offset !== "number" || !Number.isInteger(offset) || offset < 0 || offset > 10_000) return null
-    return { session, offset }
+    return { session, offset, mode: kind === "e" ? "explorar" : "feed" }
   } catch {
     return null
   }

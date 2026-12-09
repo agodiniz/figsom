@@ -334,7 +334,7 @@ test("cursor do feed guarda a semente da mistura e recusa lixo", async () => {
   const seed = newFeedSeed()
   assert.match(seed, /^[a-z0-9]{12}$/)
   assert.notEqual(seed, newFeedSeed())
-  const key = "10123456789abcdef0123456789abcdef"
+  const key = "9999999990123456789abcdef0123456789abcdef"
   assert.equal(decodeCursor(encodeCursor(seed, "0123456789abcdef0123456789abcdef", "abc")), null)
   const cursor = encodeCursor(seed, key, "abc")
   assert.deepEqual(decodeCursor(cursor), { seed, key, id: "abc", favorites: [] })

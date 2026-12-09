@@ -48,6 +48,8 @@ export type GalleryFilters = {
   seen?: string[]
   /** Conta de quem pede: as vistas em qualquer aparelho também vão para o fim, e os gostos dela vêm antes. */
   userId?: string | null
+  /** Onde aparece, sem filtro: o mosaico do Explorar ordena diferente do feed (lib/feed-ranking.ts RankMode). */
+  surface?: "explorar"
 }
 
 export type GalleryResult = {

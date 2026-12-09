@@ -97,7 +97,8 @@ test("eventos do feed viram sinais", () => {
 
 test("cursor do feed ranqueado", () => {
   const session = newSessionId()
-  assert.deepEqual(decodeRankedCursor(encodeRankedCursor(session, 24)), { session, offset: 24 })
+  assert.deepEqual(decodeRankedCursor(encodeRankedCursor(session, 24)), { session, offset: 24, mode: "feed" })
+  assert.deepEqual(decodeRankedCursor(encodeRankedCursor(session, 48, "explorar")), { session, offset: 48, mode: "explorar" })
   assert.equal(decodeRankedCursor(encodeRankedCursor("curta", 24)), null)
   assert.equal(decodeRankedCursor(encodeRankedCursor(session, -1)), null)
   assert.equal(decodeRankedCursor("lixo"), null)
@@ -182,4 +183,13 @@ test("variedade: sem o mesmo criador perto, sem 3 da mesma categoria nem 4 da ca
   // Sem outra saída, a fila anda do mesmo jeito.
   const same = [candidate(1), candidate(2), candidate(3), candidate(4)]
   assert.deepEqual(diversify(same).map((item) => item.id), same.map((item) => item.id))
+})
+
+test("no Explorar, o que está em alta pesa mais que no feed", () => {
+  const hot = candidate(1, { trend: 6 })
+  const cold = candidate(1)
+  const gainFeed = personalScore(hot, "s", "feed") / personalScore(cold, "s", "feed")
+  const gainExplore = personalScore(hot, "s", "explorar") / personalScore(cold, "s", "explorar")
+  assert.ok(gainFeed > 1)
+  assert.ok(gainExplore > gainFeed)
 })

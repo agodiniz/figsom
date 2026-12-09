@@ -2,7 +2,7 @@ import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { TASTE_REACTIONS } from "@/lib/reactions"
 import { SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
-import { EMPTY_TASTE, rankFeed, tasteFor, type Candidate, type Taste } from "@/lib/feed-ranking"
+import { EMPTY_TASTE, rankFeed, tasteFor, type Candidate, type RankMode, type Taste } from "@/lib/feed-ranking"
 
 type Sql = NonNullable<ReturnType<typeof getSql>>
 
@@ -243,10 +243,16 @@ export async function loadCandidates(sql: Sql, viewer: Viewer, exclude: string[]
 }
 
 /** Monta e guarda a ordem de uma visita. Devolve os ids (pode ser vazio). */
-export async function buildSession(sql: Sql, session: string, viewer: Viewer, exclude: string[]): Promise<string[]> {
+export async function buildSession(
+  sql: Sql,
+  session: string,
+  viewer: Viewer,
+  exclude: string[],
+  mode: RankMode = "feed",
+): Promise<string[]> {
   const [taste, loaded] = await Promise.all([loadTaste(sql, viewer.userId), loadCandidates(sql, viewer, exclude)])
   const candidates = loaded.map((candidate) => ({ ...candidate, ...tasteFor(taste, candidate) }))
-  const ids = rankFeed(candidates, session, SESSION_SIZE)
+  const ids = rankFeed(candidates, session, SESSION_SIZE, { mode })
   await sql`INSERT INTO feed_sessions (id, ids) VALUES (${session}, ${ids}::text[]) ON CONFLICT (id) DO UPDATE SET ids = excluded.ids, "createdAt" = now()`
   return ids
 }
@@ -254,4 +260,34 @@ export async function buildSession(sql: Sql, session: string, viewer: Viewer, ex
 export async function readSession(sql: Sql, session: string): Promise<string[] | null> {
   const rows = (await sql`SELECT ids FROM feed_sessions WHERE id = ${session}`) as { ids: string[] }[]
   return rows[0]?.ids ?? null
+}
+
+/**
+ * Ordem dos atalhos de categoria do Explorar: primeiro as que a conta mais curte (loadTaste), depois as que mais
+ * renderam nos últimos dias no site. "Outros" fica de fora.
+ */
+export async function exploreCategories(userId: string | null): Promise<string[]> {
+  const sql = getSql()
+  if (!sql) return []
+  try {
+    return await categoryOrder(sql, userId)
+  } catch (error) {
+    console.error("explore categories failed", safeErrorMessage(error))
+    return []
+  }
+}
+
+async function categoryOrder(sql: Sql, userId: string | null): Promise<string[]> {
+  const [taste, rows] = await Promise.all([
+    loadTaste(sql, userId),
+    sql`
+      SELECT s.category, sum(sc.trend) + sum(sc.points) * 0.01 AS w
+      FROM sticker_scores sc JOIN stickers s ON s.id = sc."stickerId"
+      WHERE s.category IS NOT NULL AND s.category <> 'outros' AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
+      GROUP BY s.category
+      ORDER BY w DESC
+    `.then((result) => result as { category: string }[]),
+  ])
+  const liked = [...taste.categories].filter(([category]) => category !== "outros").sort((a, b) => b[1] - a[1]).map(([category]) => category)
+  return [...new Set([...liked, ...rows.map((row) => row.category)])]
 }

@@ -1,5 +1,6 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
+import { ExploreHighlights } from "@/components/explore/explore-highlights"
 import { ExploreTabs, ProfileResults, TagHeader, TagResults, type ExploreKind } from "@/components/explore/explore-results"
 import { FeedExplore } from "@/components/feed/feed-explore"
 import { FeedSearch } from "@/components/feed/feed-search"
@@ -9,7 +10,8 @@ import { isCategory } from "@/lib/categories"
 import { searchProfiles, searchTags, tagCount } from "@/lib/explore-db"
 import { searchFilters } from "@/lib/search-link"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
-import { listStickers } from "@/lib/stickers"
+import { listStickers, listTrendingStickers } from "@/lib/stickers"
+import { exploreCategories } from "@/lib/ranking"
 import { categoryTag, normalizeTag, tagCategory } from "@/lib/tags"
 
 export type GallerySearchParams = Promise<{ [key: string]: string | string[] | undefined }>
@@ -45,7 +47,12 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
   if (stickerId) redirect(`/feed/${stickerId}`)
   const filtering = Boolean(search || sourceLink)
 
-  const result = await listStickers({ search, sourceLink, category: null, ...(await readFeedViewer()) })
+  const viewer = await readFeedViewer()
+  const [result, trending, categories] = await Promise.all([
+    listStickers({ search, sourceLink, category: null, surface: "explorar", ...viewer }),
+    filtering ? [] : listTrendingStickers(),
+    filtering ? [] : exploreCategories(viewer.userId),
+  ])
   if (result.error) {
     return (
       <GalleryMessage
@@ -76,7 +83,7 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
   return (
     <>
       <FeedSearch query={query} kind={kind} />
-      {query ? <ExploreTabs query={query} active="figurinhas" /> : null}
+      {query ? <ExploreTabs query={query} active="figurinhas" /> : <ExploreHighlights trending={trending} categories={categories} />}
       {result.stickers.length === 0 ? (
         <GalleryMessage
           title={sourceLink ? "Nenhuma figurinha feita com esse link." : `Nenhuma figurinha com “${query.slice(0, 60)}” no nome.`}

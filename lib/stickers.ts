@@ -41,7 +41,7 @@ type StickerRow = {
 export const GALLERY_PAGE_SIZE = 24
 
 const SEED = /^[a-z0-9]{8,16}$/
-const SORT_KEY = /^[0-3][0-9a-f]{32}$/
+const SORT_KEY = /^[0-9]{9}[0-9a-f]{32}$/
 /** Categorias preferidas da conta que puxam figurinhas para a frente. */
 const FAVORITE_CATEGORIES = 3
 
@@ -51,12 +51,10 @@ export function newFeedSeed() {
 }
 
 /**
- * Cursor = semente da ordem + chave da última figurinha + id, para desempatar.
- * A chave é a faixa seguida do md5 de id + semente: dentro de cada faixa a ordem é sorteada. Faixas:
- * 0 = não vista de quem a conta segue, ou nova e não vista; 1 = não vista de uma categoria preferida da conta;
- * 2 = outra não vista (as sugestões); 3 = já vista.
- * A semente e as categorias preferidas viajam no cursor: a próxima página continua a mesma mistura, sem uma
- * figurinha mudar de faixa no meio da rolagem (e ser pulada).
+ * Cursor da busca, da tag e do link (o feed sem filtro usa o de lib/feed-ranking.ts) = semente + chave da última
+ * figurinha + id, para desempatar. A chave é a nota do algoritmo invertida (9 dígitos: a maior vem antes) seguida do
+ * md5 de id + semente: as de nota igual saem sorteadas. A semente viaja no cursor: a próxima página continua a mesma
+ * mistura. `favorites` ficou de um formato antigo e vem sempre vazio.
  */
 export function encodeCursor(seed: string, sortKey: string, id: string, favorites: string[] = []) {
   return Buffer.from(JSON.stringify([seed, sortKey, id, favorites])).toString("base64url")
@@ -110,8 +108,11 @@ export async function listStickers(
       FROM (
         SELECT * FROM (
           SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "userId",
-            ('2' || md5(id || ${seed}::text)) COLLATE "C" AS "sortKey"
+            -- A nota do algoritmo primeiro (invertida, para a maior vir antes), sorteando as empatadas.
+            (lpad((999999999 - least(floor(coalesce(sc.quality, (SELECT prior FROM ranking_state WHERE id = 1), 0) * 100000), 999999999))::bigint::text, 9, '0')
+              || md5(id || ${seed}::text)) COLLATE "C" AS "sortKey"
           FROM stickers
+          LEFT JOIN sticker_scores sc ON sc."stickerId" = stickers.id
           WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
             -- Arquivo ainda no Vercel Blob suspenso (as enviadas pelo app antes do R2): fora do feed até migrar.
             AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
@@ -169,6 +170,7 @@ export async function listStickers(
 async function rankedStickers(sql: Sql, filters: GalleryFilters, limit: number): Promise<GalleryResult> {
   const viewerId = filters.userId ?? null
   const cursor = decodeRankedCursor(filters.cursor)
+  const mode = cursor?.mode ?? (filters.surface === "explorar" ? "explorar" : "feed")
   let session = cursor?.session ?? ""
   let offset = cursor?.offset ?? 0
   let ids = cursor ? await readSession(sql, cursor.session) : null
@@ -178,7 +180,7 @@ async function rankedStickers(sql: Sql, filters: GalleryFilters, limit: number):
     offset = 0
     session = newSessionId()
     const viewer = { userId: viewerId, seen: filters.seen ?? [] }
-    ids = await buildSession(sql, session, viewer, exclude)
+    ids = await buildSession(sql, session, viewer, exclude, mode)
   }
   after(maybeRefreshScores)
   const pageIds = ids.slice(offset, offset + limit)
@@ -203,7 +205,37 @@ async function rankedStickers(sql: Sql, filters: GalleryFilters, limit: number):
     stickers: page,
     databaseConfigured: true,
     error: null,
-    nextCursor: more ? encodeRankedCursor(session, Math.min(next, ids.length)) : null,
+    nextCursor: more ? encodeRankedCursor(session, Math.min(next, ids.length), mode) : null,
+  }
+}
+
+/** Quantas a fileira "Em alta agora" do Explorar mostra. */
+export const TRENDING_LIMIT = 12
+
+/**
+ * "Em alta agora" do Explorar, como o do Instagram: as figurinhas públicas que mais renderam nos últimos 3 dias
+ * (envios, pacotes, reações, comentários, áudio até o fim; sticker_scores.trend). Sem nada em alta, vazio.
+ */
+export async function listTrendingStickers(limit = TRENDING_LIMIT): Promise<Sticker[]> {
+  await io()
+  const sql = getSql()
+  if (!sql) return []
+  try {
+    const rows = (await sql`
+      SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s."sealedUrl", s.duration, s."createdAt",
+        s.category, s."userId"
+      FROM sticker_scores sc
+      JOIN stickers s ON s.id = sc."stickerId"
+      WHERE sc.trend >= 1 AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
+        AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
+      ORDER BY sc.trend DESC, sc.quality DESC, s.id
+      LIMIT ${limit}
+    `) as StickerRow[]
+    return rows.map(mapSticker)
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error("listTrendingStickers failed", safeErrorMessage(error))
+    return []
   }
 }
 
