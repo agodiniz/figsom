@@ -23,6 +23,38 @@ import type { Sticker } from "@/lib/types"
 
 /** Avisa os outros cartões que este começou a tocar: só um toca por vez. */
 const CARD_PLAYING_EVENT = "figsom:cartao-tocando"
+/** O <video> dos cartões tocou, parou ou trocou de cartão: cada cartão confere se é o dele. */
+const CARD_VIDEO_STATE_EVENT = "figsom:cartao-video"
+
+/**
+ * Um só <video> para todos os cartões, que muda de cartão. O Safari do iPhone só deixa tocar com som o elemento que
+ * já tocou num toque da pessoa: com o mesmo elemento sempre, depois do primeiro play os próximos cartões tocam com
+ * som sozinhos ao rolar.
+ */
+let cardVideo: HTMLVideoElement | null = null
+/** O id da figurinha cujo cartão está com o <video>. */
+let cardVideoOwner: string | null = null
+/**
+ * Som ligado: a pessoa deu play num cartão. Daí em diante, o cartão que passa pelo meio da tela toca sozinho, com
+ * som, como no Instagram. Pausar desliga.
+ */
+let cardSoundOn = false
+
+function sharedCardVideo() {
+  if (cardVideo) return cardVideo
+  const video = document.createElement("video")
+  video.loop = true
+  video.playsInline = true
+  video.setAttribute("playsinline", "")
+  video.setAttribute("webkit-playsinline", "")
+  video.preload = "auto"
+  video.setAttribute("aria-hidden", "true")
+  video.className = "pointer-events-none absolute inset-0 size-full object-cover"
+  const notify = () => window.dispatchEvent(new Event(CARD_VIDEO_STATE_EVENT))
+  for (const type of ["play", "playing", "pause", "emptied", "error"]) video.addEventListener(type, notify)
+  cardVideo = video
+  return video
+}
 
 /**
  * O feed, como a home do Instagram: abas "Para você" (de quem a conta segue primeiro, depois as sugestões) e
@@ -197,57 +229,122 @@ function FeedCard({
   const [viaProxy, setViaProxy] = useState(false)
   const [broken, setBroken] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const [started, setStarted] = useState(false)
-  const [videoViaProxy, setVideoViaProxy] = useState(false)
-  const videoRef = useRef<HTMLVideoElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const counted = useRef(false)
-  const video = videoViaProxy ? mediaPath(sticker.videoUrl) : mediaSrc(sticker.videoUrl)
+  const viaProxyRef = useRef(false)
 
-  // Outro cartão começou a tocar (ou o modo Assistir abriu): este para.
+  const start = useCallback(
+    (how: "toque" | "autoplay") => {
+      const box = boxRef.current
+      if (!box) return
+      const player = sharedCardVideo()
+      if (cardVideoOwner !== sticker.id) {
+        player.pause()
+        viaProxyRef.current = false
+        cardVideoOwner = sticker.id
+        player.src = mediaSrc(sticker.videoUrl)
+        // Por baixo dos botões do cartão (o de abrir e o play), por cima da capa.
+        box.insertBefore(player, box.querySelector("[data-card-open]"))
+      }
+      window.dispatchEvent(new CustomEvent(CARD_PLAYING_EVENT, { detail: sticker.id }))
+      player.muted = false
+      void player.play().catch(() => {
+        // Sem o toque que libera o som (ou o navegador barrou): toca mudo e desliga o tocar sozinho.
+        if (how === "autoplay") cardSoundOn = false
+        player.muted = true
+        void player.play().catch(() => undefined)
+      })
+      if (!counted.current) {
+        counted.current = true
+        trackFeed("feed_audio_tocado", sticker, { superficie: surface, posicao: position }, {
+          iniciado_por: how,
+          no_cartao: true,
+          duracao_audio: sticker.duration,
+        })
+      }
+    },
+    [position, sticker, surface],
+  )
+
+  // O <video> tocou, parou ou foi para outro cartão: atualiza o botão deste.
+  useEffect(() => {
+    function sync() {
+      const player = cardVideo
+      const mine = cardVideoOwner === sticker.id && player !== null
+      setPlaying(mine && !player.paused)
+      // Não carregou pelo endereço direto: tenta uma vez pelo nosso servidor.
+      if (mine && player.error && !viaProxyRef.current) {
+        viaProxyRef.current = true
+        player.src = mediaPath(sticker.videoUrl)
+        void player.play().catch(() => undefined)
+      }
+    }
+    window.addEventListener(CARD_VIDEO_STATE_EVENT, sync)
+    window.addEventListener(CARD_PLAYING_EVENT, sync)
+    return () => {
+      window.removeEventListener(CARD_VIDEO_STATE_EVENT, sync)
+      window.removeEventListener(CARD_PLAYING_EVENT, sync)
+    }
+  }, [sticker.id, sticker.videoUrl])
+
+  // O modo Assistir abriu (CARD_PLAYING_EVENT sem id): o cartão que tocava para.
   useEffect(() => {
     function onOther(event: Event) {
-      if ((event as CustomEvent<string | null>).detail === sticker.id) return
-      videoRef.current?.pause()
+      if ((event as CustomEvent<string | null>).detail === null && cardVideoOwner === sticker.id) cardVideo?.pause()
     }
     window.addEventListener(CARD_PLAYING_EVENT, onOther)
     return () => window.removeEventListener(CARD_PLAYING_EVENT, onOther)
   }, [sticker.id])
 
-  // Saiu da tela: para.
+  // Saiu da tela: para. Com o som ligado, o cartão que passa pelo meio da tela começa a tocar sozinho.
   useEffect(() => {
     const box = boxRef.current
-    if (!box || !started || typeof IntersectionObserver === "undefined") return
-    const observer = new IntersectionObserver(([entry]) => !entry.isIntersecting && videoRef.current?.pause(), {
-      threshold: 0.25,
-    })
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [started])
+    if (!box || typeof IntersectionObserver === "undefined") return
+    const leave = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting && cardVideoOwner === sticker.id) cardVideo?.pause()
+      },
+      { threshold: 0.25 },
+    )
+    const center = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || !cardSoundOn || document.querySelector("[data-testid='feed-watch']")) return
+        if (cardVideoOwner === sticker.id && cardVideo && !cardVideo.paused) return
+        start("autoplay")
+      },
+      // Uma faixa no meio da tela: só um cartão passa por ela de cada vez.
+      { rootMargin: "-40% 0px -40% 0px" },
+    )
+    leave.observe(box)
+    center.observe(box)
+    return () => {
+      leave.disconnect()
+      center.disconnect()
+    }
+  }, [sticker.id, start])
 
-  // O play precisa acontecer dentro do toque (o Safari do iPhone barra o som depois).
+  // Saindo da página, o <video> para e solta o arquivo.
+  useEffect(
+    () => () => {
+      if (cardVideoOwner !== sticker.id || !cardVideo) return
+      cardVideo.pause()
+      cardVideo.removeAttribute("src")
+      cardVideo.load()
+      cardVideo.remove()
+      cardVideoOwner = null
+    },
+    [sticker.id],
+  )
+
+  // O play precisa acontecer dentro do toque (o Safari do iPhone barra o som depois). Liga o som do feed; pausar desliga.
   function togglePlay() {
-    const player = videoRef.current
-    if (!player) return
-    if (!player.paused) {
-      player.pause()
+    if (playing) {
+      cardSoundOn = false
+      cardVideo?.pause()
       return
     }
-    window.dispatchEvent(new CustomEvent(CARD_PLAYING_EVENT, { detail: sticker.id }))
-    setStarted(true)
-    player.muted = false
-    void player.play().catch(() => {
-      player.muted = true
-      void player.play().catch(() => undefined)
-    })
-    if (!counted.current) {
-      counted.current = true
-      trackFeed("feed_audio_tocado", sticker, { superficie: surface, posicao: position }, {
-        iniciado_por: "toque",
-        no_cartao: true,
-        duracao_audio: sticker.duration,
-      })
-    }
+    cardSoundOn = true
+    start("toque")
   }
   const title = sticker.title || "Figurinha"
   const category = categoryLabel(sticker.category)
@@ -289,18 +386,7 @@ function FeedCard({
             className="absolute inset-0 size-full object-cover"
           />
         )}
-        <video
-          ref={videoRef}
-          src={started ? video : undefined}
-          playsInline
-          loop
-          preload="none"
-          aria-hidden="true"
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onError={() => (videoViaProxy ? undefined : setVideoViaProxy(true))}
-          className={`absolute inset-0 size-full object-cover transition-opacity ${started ? "opacity-100" : "opacity-0"}`}
-        />
+        {/* O <video> compartilhado dos cartões entra aqui quando este toca (sharedCardVideo). */}
         {/* A figurinha inteira abre o modo Assistir; o play, por cima, toca aqui. */}
         <button
           type="button"

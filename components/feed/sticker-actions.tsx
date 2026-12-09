@@ -7,13 +7,12 @@ import { FlagIcon, ReportButton } from "@/components/gallery/report-sticker"
 import { CommentsButton } from "@/components/feed/comments"
 import { useFeedSpot } from "@/components/feed/feed-spot"
 import { ReactionButton } from "@/components/feed/reactions"
+import { SendToFriendsButton } from "@/components/feed/send-to-friends"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { BookmarkPlusIcon } from "@/components/icons/bookmark-plus"
-import { SendIcon } from "@/components/icons/send"
 import { SaveToPack } from "@/components/packs/save-to-pack"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { trackFeed } from "@/lib/analytics"
-import { shareSticker } from "@/lib/share-sticker"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { useBotRequest } from "@/components/credits/create-quota"
 import { formatCount } from "@/lib/format"
@@ -135,22 +134,15 @@ export function StickerActions({ sticker, poster, layout }: { sticker: Sticker; 
       />
 
       {social ? (
-        <button
-          type="button"
-          onClick={() => {
-            trackFeed("feed_compartilhamento_aberto", sticker, spot)
-            void shareSticker(sticker.id, title, (canal) =>
-              trackFeed("feed_figurinha_compartilhada", sticker, spot, { canal }),
-            )
-          }}
-          aria-label={`Compartilhar o link de ${title}`}
+        <SendToFriendsButton
+          sticker={sticker}
+          poster={poster}
           className={item}
-        >
-          <span className={bubble}>
-            <AnimatedIcon icon={SendIcon} size={iconSize} />
-          </span>
-          {bar ? null : <Caption>Enviar link</Caption>}
-        </button>
+          bubbleClassName={bubble}
+          iconSize={iconSize}
+          caption={bar ? null : <Caption>Enviar</Caption>}
+          aboveWatch={rail}
+        />
       ) : null}
 
       {reportable ? (

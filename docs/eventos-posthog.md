@@ -121,10 +121,11 @@ Nenhum evento leva o texto de um comentário, de uma denúncia ou de uma busca. 
 | `feed_aberto` | O /feed, o /explorar ou o /feed/\<id> abriu. Uma vez por visita: buscar não conta outra | `superficie` (`para_voce` no /feed, `mosaico` no /explorar, `pagina_figurinha`), `origem` (`compartilhamento`, `bot`, `home`, `site`, `externo`, `direto`), `com_busca`. Não tem as comuns | Navegador |
 | `feed_figurinha_vista` | 1 s na tela: capa ao menos 60% visível no mosaico, ou a tela atual no modo Assistir. Uma vez por figurinha e superfície na sessão do navegador (`sessionStorage`): ver a capa e depois assistir são duas vistas | — | Navegador |
 | `feed_figurinha_tempo` | A figurinha saiu da tela no modo Assistir, a aba ficou escondida ou a página fechou (sendBeacon). Menos de 1 s na tela não manda | `segundos_visivel`, `segundos_audio`, `audio_completo` (deu a volta com som), `repeticoes` (voltas do loop), `duracao_audio` | Navegador |
-| `feed_audio_tocado` | O primeiro play com som de cada vez que a figurinha fica na tela do modo Assistir, ou o primeiro toque no play de um cartão do /feed | `iniciado_por` (`toque`, `autoplay`: o som da sessão já estava ligado), `duracao_audio`, `no_cartao` (`true`: tocou no cartão do /feed, sem abrir a tela cheia) | Navegador |
+| `feed_audio_tocado` | O primeiro play com som de cada vez que a figurinha fica na tela do modo Assistir, ou o primeiro play de um cartão do /feed (o toque no play, ou `autoplay` quando o cartão chega ao meio da tela com o som do feed já ligado por um toque) | `iniciado_por` (`toque`, `autoplay`: o som da sessão já estava ligado), `duracao_audio`, `no_cartao` (`true`: tocou no cartão do /feed, sem abrir a tela cheia) | Navegador |
 | `feed_figurinha_aberta` | O modo Assistir abriu numa figurinha | `origem` (`feed` do mosaico do /explorar, `para_voce` e `seguindo` do /feed, `link`, `compartilhamento`, `home`, `pacote`, `minhas`, `perfil`), `canal` quando veio de compartilhamento, `via` no /feed (`toque`: tocou na figurinha de um cartão, fora do play) | Navegador |
 | `feed_aba_trocada` | Trocou entre "Para você" e "Seguindo" no /feed | `aba` (para onde: `para_voce`, `seguindo`), `de_aba`, `no_assistir` (trocou pelas abas do modo Assistir). Não tem as comuns | Navegador |
 | `feed_atualizado` | Puxou para baixo no topo do /feed ou do /explorar e soltou para atualizar | `superficie` (`para_voce`, `seguindo`, `mosaico`). Não tem as comuns | Navegador |
+| `feed_figurinha_enviada_amigo` | Enviou a figurinha para amigos (quem se segue mutuamente) pela folha do avião de papel; eles recebem em /recebidas | `figurinha_id`, `qtd_destinatarios`, `superficie`. Não tem as comuns | Servidor |
 | `feed_rolado` | A cada 10 posições novas, no mosaico e no modo Assistir | `superficie`, `profundidade` (10, 20...). Não tem as comuns | Navegador |
 
 Só o modo Assistir toca com som, então tempo e áudio saem só dele. No mosaico os destaques tocam mudos.
@@ -138,7 +139,7 @@ Só o modo Assistir toca com som, então tempo e áudio saem só dele. No mosaic
 | `feed_comentario_aberto` | Abriu a folha de comentários | `qtd_comentarios` | Navegador |
 | `feed_comentario_enviado` | O comentário foi gravado | `comentario_id`, `tamanho` (caracteres), `eh_resposta`, `resposta_a` | Servidor |
 | `feed_comentario_reagido` | Reagiu a um comentário | `comentario_id`, `reacao` | Servidor |
-| `feed_compartilhamento_aberto` | Tocou em "Enviar link" | — | Navegador |
+| `feed_compartilhamento_aberto` | Abriu a folha do avião de papel ("Enviar": amigos e "Compartilhar link") | — | Navegador |
 | `feed_figurinha_compartilhada` | O link saiu pela folha do aparelho ou foi copiado | `canal` (`nativo`, `copiar_link`). A folha do aparelho não diz qual app a pessoa escolheu | Navegador |
 | `feed_figurinha_salva` / `feed_figurinha_dessalva` | Entrou ou saiu de um pacote ("Salvar") | — | Navegador |
 | `feed_figurinha_baixada` | Baixou o MP4 pela folha de opções (só aparece com o bot fora do ar) | — | Navegador |

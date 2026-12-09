@@ -36,6 +36,7 @@ export type FeedServerEvent =
   | "feed_conteudo_removido"
   | "feed_figurinha_publicada"
   | "feed_figurinha_privada"
+  | "feed_figurinha_enviada_amigo"
 
 const region = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
 

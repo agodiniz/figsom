@@ -77,6 +77,38 @@ self.addEventListener("message", (event) => {
   }
 })
 
+// Notificações (lib/notifications.ts): figurinha recebida, novo seguidor, reação e comentário. O servidor manda
+// { title, body, url, tag }; tocar abre (ou foca) o app no endereço.
+self.addEventListener("push", (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { body: event.data ? event.data.text() : "" }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Figurinhas com áudio", {
+      body: data.body || "Você tem uma novidade.",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: data.tag || undefined,
+      data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/notificacoes" },
+    }),
+  )
+})
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close()
+  const url = new URL(event.notification.data?.url || "/notificacoes", self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((client) => new URL(client.url).origin === self.location.origin)
+      if (open) return open.focus().then((client) => client.navigate(url))
+      return self.clients.openWindow(url)
+    }),
+  )
+})
+
 self.addEventListener("fetch", (event) => {
   const { request } = event
   if (request.method !== "GET") return

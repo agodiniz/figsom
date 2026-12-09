@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { ProfileSkeleton } from "@/components/gallery/gallery-state"
 import { CreatorStickers } from "@/components/profile/creator-stickers"
 import { HouseProfileHeader } from "@/components/profile/house-profile-header"
 import { PopularWall } from "@/components/profile/popular-wall"
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/perfil/[apelido]"
 export default function PerfilPage({ params, searchParams }: PageProps<"/perfil/[apelido]">) {
   return (
     <div className="pt-2 pb-6">
-      <Suspense fallback={<div className="-mx-4 aspect-[3/1] animate-pulse bg-[#111B21]/8 sm:mx-0 sm:rounded-3xl" />}>
+      <Suspense fallback={<ProfileSkeleton />}>
         <Profile params={params} searchParams={searchParams} />
       </Suspense>
     </div>

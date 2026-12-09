@@ -2,6 +2,7 @@ import { trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { getSql } from "@/lib/db"
 import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
+import { notifyStickerActivity } from "@/lib/notifications"
 import { isReaction } from "@/lib/reactions"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { limitRequest } from "@/lib/shared-rate-limit"
@@ -69,6 +70,7 @@ async function handle(request: Request, { params }: RouteContext<"/api/stickers/
           context: body.contexto,
           properties: { reacao: reaction, reacao_anterior: saved[0].previous ?? null },
         })
+        await notifyStickerActivity("reacao", { actorId: user.id, stickerId: id })
       }
     } else {
       const removed = (await sql`

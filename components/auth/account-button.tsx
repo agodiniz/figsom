@@ -3,22 +3,25 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { DropdownMenu } from "radix-ui"
-import { useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
+import { toast } from "sonner"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { HeartIcon } from "@/components/icons/heart"
 import { BookmarkIcon } from "@/components/icons/bookmark"
-import { DollarSignIcon } from "@/components/icons/custom"
+import { BellIcon, DollarSignIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { LogoutIcon } from "@/components/icons/logout"
 import { SendIcon } from "@/components/icons/send"
 import { UserIcon } from "@/components/icons/user"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
+import { useUnseenCounts } from "@/hooks/use-unseen-counts"
 import { authClient } from "@/lib/auth-client"
 import { useInviteOffer } from "@/lib/invite-link"
 import { openConfirmPrompt } from "@/lib/phone-status"
 import { openInstall, readInstallOffer, subscribeInstall, type InstallMode } from "@/lib/install"
+import { disablePush, enablePush, readPushState, type PushState } from "@/lib/push-client"
 
 /** Até duas iniciais do nome ("Ana Souza" → "AS"); sem nome, a primeira letra do e-mail. */
 function initials(name: string | null | undefined, email: string) {
@@ -60,9 +63,33 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
   const router = useRouter()
   const installOffer = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallOffer, () => "none")
   const needsConfirm = useNeedsPhoneConfirm()
+  // Notificações e figurinhas recebidas que a conta ainda não viu (/notificacoes e /recebidas).
+  const counts = useUnseenCounts(true)
+  const unseen = counts.notifications
+  const [push, setPush] = useState<PushState>("unsupported")
+  useEffect(() => {
+    void readPushState().then(setPush).catch(() => undefined)
+  }, [])
+  async function togglePush() {
+    try {
+      if (push === "on") {
+        setPush(await disablePush())
+        toast.success("Notificações no celular desligadas.")
+        return
+      }
+      const next = await enablePush()
+      setPush(next)
+      if (next === "on") toast.success("Pronto. Você vai receber as notificações aqui.")
+      else if (next === "denied") toast.error("As notificações estão bloqueadas. Libere nos ajustes do aparelho para este app.")
+    } catch {
+      toast.error("Não deu para ligar as notificações agora.")
+    }
+  }
   // Só com o convite ligado (INVITE_EXTRA > 0): components/invite/invite-links.tsx busca o código da conta.
   const inviteOn = useInviteOffer() !== null
   async function signOut() {
+    // O aparelho deixa de receber as notificações da conta que saiu.
+    await disablePush().catch(() => undefined)
     await authClient.signOut().catch(() => undefined)
     // Apaga as páginas e figurinhas da conta guardadas para uso sem internet.
     navigator.serviceWorker?.controller?.postMessage({ type: "sair" })
@@ -74,7 +101,9 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          aria-label={`Minha conta (${user.name || user.email})${needsConfirm ? ". Conta não ativada no WhatsApp" : ""}`}
+          aria-label={`Minha conta (${user.name || user.email})${needsConfirm ? ". Conta não ativada no WhatsApp" : ""}${
+            unseen > 0 ? `. ${unseen} ${unseen === 1 ? "notificação nova" : "notificações novas"}` : ""
+          }`}
           title="Minha conta"
           className="group/account relative grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-[#111B21]/5 focus-visible:ring-3 focus-visible:ring-[#25D366]/50"
         >
@@ -90,6 +119,14 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
               aria-hidden="true"
               className="absolute top-1 right-1 size-3 rounded-full bg-[#F5A000] ring-2 ring-[#FCF5EB]"
             />
+          ) : unseen > 0 ? (
+            <span
+              data-testid="account-notifications-dot"
+              aria-hidden="true"
+              className="absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#25D366] px-1 text-[10px] leading-none font-bold text-[#103928] ring-2 ring-[#FCF5EB]"
+            >
+              {unseen > 9 ? "9+" : unseen}
+            </span>
           ) : null}
         </button>
       </DropdownMenu.Trigger>
@@ -136,6 +173,56 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
             >
               <AnimatedIcon icon={UserIcon} size={18} trigger="[role='menuitem']" />
               Meu perfil
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild>
+            <Link
+              href="/notificacoes"
+              data-testid="account-notifications"
+              className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+            >
+              <AnimatedIcon icon={BellIcon} size={18} trigger="[role='menuitem']" />
+              Notificações
+              {unseen > 0 ? (
+                <span className="ml-auto rounded-full bg-[#25D366] px-2 py-0.5 text-xs font-bold text-[#103928] tabular-nums">
+                  {unseen > 99 ? "99+" : unseen}
+                </span>
+              ) : null}
+            </Link>
+          </DropdownMenu.Item>
+          {push === "unsupported" ? null : (
+            <DropdownMenu.Item
+              data-testid="account-push"
+              // No iPhone fora da tela de início não dá: explica como adicionar o app.
+              onSelect={push === "ios-install" ? openInstall : () => void togglePush()}
+              className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+            >
+              <span aria-hidden="true" className="grid size-[18px] place-items-center">
+                <span className={`size-2.5 rounded-full ${push === "on" ? "bg-[#25D366]" : "bg-[#111B21]/25"}`} />
+              </span>
+              <span className="grid">
+                {push === "on" ? "Desligar avisos no celular" : "Ativar avisos no celular"}
+                {push === "ios-install" ? (
+                  <span className="text-xs font-normal text-[#111B21]/60">Adicione o app à tela de início primeiro</span>
+                ) : push === "denied" ? (
+                  <span className="text-xs font-normal text-[#111B21]/60">Bloqueados nos ajustes do aparelho</span>
+                ) : null}
+              </span>
+            </DropdownMenu.Item>
+          )}
+          <DropdownMenu.Item asChild>
+            <Link
+              href="/recebidas"
+              data-testid="account-received"
+              className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+            >
+              <AnimatedIcon icon={SendIcon} size={18} trigger="[role='menuitem']" />
+              Recebidas
+              {counts.shares > 0 ? (
+                <span className="ml-auto rounded-full bg-[#25D366] px-2 py-0.5 text-xs font-bold text-[#103928] tabular-nums">
+                  {counts.shares > 99 ? "99+" : counts.shares}
+                </span>
+              ) : null}
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>

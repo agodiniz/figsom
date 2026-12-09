@@ -5,6 +5,7 @@ import { COMMENT_PROBLEM_MESSAGES, commentProblem, normalizeCommentBody } from "
 import { commentableSticker, commentCount, createComment, listComments } from "@/lib/comments-db"
 import { getSql } from "@/lib/db"
 import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
+import { notifyStickerActivity } from "@/lib/notifications"
 import { isUuid } from "@/lib/pack-rules"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { limitRequest } from "@/lib/shared-rate-limit"
@@ -82,6 +83,12 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
         eh_resposta: Boolean(comment.parentId),
         resposta_a: comment.parentId ?? null,
       },
+    })
+    await notifyStickerActivity("comentario", {
+      actorId: user.id,
+      stickerId: id,
+      commentId: comment.id,
+      parentId: comment.parentId,
     })
     return json({ comment, commentCount: total }, 201)
   } catch (error) {

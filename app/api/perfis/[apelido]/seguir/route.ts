@@ -1,6 +1,7 @@
 import { authorKey, captureServer } from "@/lib/analytics-server"
 import { parseFeedContext } from "@/lib/feed-analytics"
 import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
+import { notify } from "@/lib/notifications"
 import { normalizeHandle } from "@/lib/profiles"
 import { ProfileError, setFollow } from "@/lib/profiles-db"
 import { safeErrorMessage } from "@/lib/sanitize"
@@ -40,6 +41,7 @@ async function handle(request: Request, { params }: RouteContext<"/api/perfis/[a
       seguido_id: authorKey(result.followedId),
       superficie: parseFeedContext(body.contexto).superficie,
     })
+    if (follow && result.following) await notify({ userId: result.followedId, kind: "seguidor", actorId: user.id })
     return json({ following: result.following, followerCount: result.followerCount })
   } catch (error) {
     if (error instanceof ProfileError) return json({ error: error.message }, error.status)

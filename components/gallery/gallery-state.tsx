@@ -87,3 +87,45 @@ export function FeedSkeleton() {
     </div>
   )
 }
+
+/**
+ * Carregando um perfil (/perfil/[apelido]): a capa, a foto sobre ela, o nome, o @, a bio, as contagens, as abas e a
+ * grade de figurinhas, nas medidas do ProfileHeader, do ProfileTabs e do StickerWall.
+ */
+export function ProfileSkeleton() {
+  const line = "animate-pulse rounded-full bg-black/8"
+  return (
+    <div aria-hidden="true" data-testid="profile-skeleton">
+      <div className="-mx-4 aspect-[3/1] animate-pulse bg-black/6 sm:mx-0 sm:rounded-3xl" />
+      <div className="flex items-end justify-between gap-3">
+        <div className="relative -mt-10 rounded-full bg-[#FCF5EB] p-1 sm:-mt-14">
+          <div className="size-20 animate-pulse rounded-full bg-black/10 sm:size-28" />
+        </div>
+        <div className="h-10 w-24 animate-pulse rounded-full bg-black/8" />
+      </div>
+      <div className="mt-3 grid gap-2">
+        <div className={`h-6 w-44 ${line}`} />
+        <div className="h-4 w-28 animate-pulse rounded-full bg-black/5" />
+        <div className={`mt-2 h-4 w-full max-w-sm ${line}`} />
+        <div className={`h-4 w-2/3 max-w-xs ${line}`} />
+        <div className="mt-2 flex gap-5">
+          <div className="h-4 w-24 animate-pulse rounded-full bg-black/5" />
+          <div className="h-4 w-24 animate-pulse rounded-full bg-black/5" />
+        </div>
+      </div>
+      <div className="-mx-4 mt-4 flex h-12 border-b border-[#111B21]/10 sm:mx-0">
+        <div className="flex flex-1 items-center justify-center">
+          <div className={`h-4 w-24 ${line}`} />
+        </div>
+        <div className="flex flex-1 items-center justify-center">
+          <div className="h-4 w-20 animate-pulse rounded-full bg-black/5" />
+        </div>
+      </div>
+      <ul className="-mx-4 mt-1 grid grid-cols-3 gap-0.5 sm:mx-0 sm:gap-1 lg:grid-cols-6">
+        {Array.from({ length: 12 }, (_, index) => (
+          <li key={index} className="aspect-square animate-pulse bg-black/5" />
+        ))}
+      </ul>
+    </div>
+  )
+}
