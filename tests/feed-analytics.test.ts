@@ -4,6 +4,8 @@ import {
   depthMilestone,
   feedOpenOrigin,
   feedStickerProps,
+  authorKind,
+  tagOrigin,
   firstView,
   parseFeedContext,
   sharedFrom,
@@ -25,6 +27,8 @@ test("propriedades comuns do feed: id, criador, categoria, superfície e posiç�
     autor_id: "a_123",
     categoria: "memes",
     eh_autor: false,
+    autor_tipo: "anonimo",
+    segue_autor: false,
     superficie: "assistir",
     posicao: 3,
   })
@@ -127,4 +131,25 @@ test("horas desde a primeira denúncia", () => {
   assert.equal(hoursSince("2026-12-08T09:30:00Z", now), 2.5)
   assert.equal(hoursSince(null, now), null)
   assert.equal(hoursSince("não é data", now), null)
+})
+
+test("tipo de autor: casa, perfil ou anônimo, e segue_autor só para perfil seguido", () => {
+  assert.equal(authorKind(null), "anonimo")
+  assert.equal(authorKind(undefined), "anonimo")
+  assert.equal(authorKind({ house: true }), "casa")
+  assert.equal(authorKind({ following: false }), "perfil")
+  const followed = feedStickerProps({ id: "x", category: null, creator: { following: true } }, { superficie: "para_voce", posicao: 1 })
+  assert.equal(followed.autor_tipo, "perfil")
+  assert.equal(followed.segue_autor, true)
+  const house = feedStickerProps({ id: "y", category: null, creator: { house: true, following: true } }, null)
+  assert.equal(house.autor_tipo, "casa")
+  assert.equal(house.segue_autor, false)
+})
+
+test("origem da #tag aberta: só valores conhecidos, o resto é link", () => {
+  assert.equal(tagOrigin("busca"), "busca")
+  assert.equal(tagOrigin("cartao"), "cartao")
+  assert.equal(tagOrigin("figurinha"), "figurinha")
+  assert.equal(tagOrigin("inventado"), "link")
+  assert.equal(tagOrigin(null), "link")
 })

@@ -55,16 +55,22 @@ export function FeedExplore({
   stickers: initial,
   nextCursor,
   query,
+  tag = null,
+  search = true,
 }: {
   stickers: Sticker[]
   nextCursor: string | null
   /** O texto da busca como a pessoa escreveu (nome ou link): a próxima página usa o mesmo. */
   query: string
+  /** Hashtag do /explorar?tag= (lib/tags.ts): a próxima página usa a mesma. */
+  tag?: string | null
+  /** Mostra a barra de busca no topo (o /explorar com resultados põe a barra e as abas por fora). */
+  search?: boolean
 }) {
   const router = useRouter()
   useAccountViews()
   const wide = useMediaQuery("(min-width: 1024px)")
-  const pages = useStickerPages({ stickers: initial, nextCursor, search: query || null })
+  const pages = useStickerPages({ stickers: initial, nextCursor, search: query || null, tag })
   const { stickers, cursor, loading, failed, loadMore } = pages
   const [watchAt, setWatchAt] = useState<number | null>(null)
   const [peekAt, setPeekAt] = useState<number | null>(null)
@@ -125,6 +131,7 @@ export function FeedExplore({
     if (!query) return
     track("feed_busca_feita", {
       termo_tamanho: Array.from(query).length,
+      aba: "figurinhas",
       tipo: parseSearch(query, window.location.hostname).kind === "name" ? "nome" : "link",
       qtd_resultados: initial.length,
       tem_mais: Boolean(nextCursor),
@@ -192,7 +199,7 @@ export function FeedExplore({
 
   return (
     <>
-      <FeedSearch query={query} />
+      {search ? <FeedSearch query={query} /> : null}
 
       <ul className="-mx-4 grid grid-flow-row-dense grid-cols-3 gap-0.5 sm:mx-0 sm:gap-1 lg:grid-cols-6" data-testid="feed-grid">
         {stickers.map((sticker, index) => {

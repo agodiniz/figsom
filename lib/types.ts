@@ -40,6 +40,8 @@ export type GalleryFilters = {
   category: string | null
   /** Cursor opaco devolvido em `nextCursor` da página anterior. */
   cursor?: string | null
+  /** Hashtag do Explorar, já normalizada (lib/tags.ts normalizeTag): a categoria dela ou a #palavra no nome. */
+  tag?: string | null
   /** Link do vídeo de origem, já normalizado (normalizeLink). */
   sourceLink?: string | null
   /** Começo do id das figurinhas já vistas (cookie de seen-stickers): vão para o fim do feed. */

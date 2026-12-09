@@ -69,6 +69,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
       try {
         revalidatePath("/")
         revalidatePath("/feed")
+        revalidatePath("/explorar")
       } catch (error) {
         console.error("revalidate failed", safeErrorMessage(error))
       }

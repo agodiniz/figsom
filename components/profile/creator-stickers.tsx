@@ -15,13 +15,16 @@ export function CreatorStickers({
   stickers: initial,
   nextCursor,
   handle,
+  house = false,
   surface,
   testId,
 }: {
   stickers: Sticker[]
   nextCursor: string | null
-  /** Sem `handle`: a aba "Seguindo". */
+  /** Sem `handle` nem `house`: a aba "Seguindo". */
   handle?: string
+  /** As do perfil da casa (figurinhascomaudio.app). */
+  house?: boolean
   surface: Extract<FeedSurface, "perfil" | "seguindo">
   testId?: string
 }) {
@@ -29,7 +32,7 @@ export function CreatorStickers({
   const { stickers, cursor, loading, failed, loadMore } = useStickerPages({
     stickers: initial,
     nextCursor,
-    source: handle ? { handle } : { following: true },
+    source: house ? { house: true } : handle ? { handle } : { following: true },
   })
   const sentinelRef = useRef<HTMLDivElement>(null)
 

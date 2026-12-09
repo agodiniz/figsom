@@ -3,13 +3,14 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { DropdownMenu } from "radix-ui"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { FeedSpotProvider } from "@/components/feed/feed-spot"
 import { FollowButton } from "@/components/profile/follow-button"
 import { ArrowLeftIcon, CalendarIcon, LinkIcon, MapPinIcon, MoreIcon, ShareIcon } from "@/components/profile/icons"
 import { ProfileAvatar, ProfileBanner } from "@/components/profile/profile-avatar"
 import { ReportProfile } from "@/components/profile/report-profile"
 import { shareProfile } from "@/components/profile/share-profile"
+import { track } from "@/lib/analytics"
 import { formatCount } from "@/lib/format"
 import { joinedLabel, profilePath, websiteLabel, type PublicProfile } from "@/lib/profiles"
 
@@ -31,6 +32,19 @@ export function ProfileHeader({ profile }: { profile: PublicProfile }) {
   const [followers, setFollowers] = useState(profile.followerCount)
   const [reporting, setReporting] = useState(false)
   const joined = joinedLabel(profile.joinedAt)
+
+  // perfil_aberto: sem o @apelido (o $pageview já tem o endereço), só o tipo e a relação com quem vê.
+  useEffect(() => {
+    track("perfil_aberto", {
+      perfil_tipo: "pessoa",
+      eh_proprio: profile.mine,
+      segue: profile.following,
+      qtd_figurinhas: profile.stickerCount,
+      qtd_seguidores: profile.followerCount,
+    })
+    // Uma vez por perfil.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.handle])
 
   function back() {
     if (window.history.length > 1) router.back()

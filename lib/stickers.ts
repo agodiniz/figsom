@@ -6,6 +6,7 @@ import { isCategory, likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib
 import { authorKey } from "@/lib/analytics-server"
 import { decodeCommentCursor, displayName, encodeCommentCursor } from "@/lib/comments"
 import { parseCreator } from "@/lib/profiles"
+import { tagCategory } from "@/lib/tags"
 import { isReaction, parseReactionList, TASTE_REACTIONS, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
 
@@ -51,7 +52,8 @@ export function newFeedSeed() {
 /**
  * Cursor = semente da ordem + chave da última figurinha + id, para desempatar.
  * A chave é a faixa seguida do md5 de id + semente: dentro de cada faixa a ordem é sorteada. Faixas:
- * 0 = nova e não vista, 1 = não vista de uma categoria preferida da conta, 2 = outra não vista, 3 = já vista.
+ * 0 = não vista de quem a conta segue, ou nova e não vista; 1 = não vista de uma categoria preferida da conta;
+ * 2 = outra não vista (as sugestões); 3 = já vista.
  * A semente e as categorias preferidas viajam no cursor: a próxima página continua a mesma mistura, sem uma
  * figurinha mudar de faixa no meio da rolagem (e ser pulada).
  */
@@ -129,11 +131,13 @@ export async function listStickers(
 
   try {
     const pattern = filters.search ? likePattern(filters.search) : null
+    const tag = filters.tag ?? null
+    const tagCat = tag ? tagCategory(tag) : null
     const cursor = decodeCursor(filters.cursor)
     // Um cursor inválido recomeça do zero com outra mistura, em vez de dar erro.
     const seed = cursor?.seed ?? newFeedSeed()
-    // Busca mostra tudo na mesma faixa: quem procura pode estar atrás justamente de uma que já viu.
-    const ranked = !pattern && !filters.sourceLink
+    // Busca e tag mostram tudo na mesma faixa: quem procura pode estar atrás justamente de uma que já viu.
+    const ranked = !pattern && !filters.sourceLink && !tag
     const seen = ranked ? (filters.seen ?? []) : []
     const userId = ranked ? (filters.userId ?? null) : null
     const favorites = cursor ? cursor.favorites : ranked ? await favoriteCategories(sql, userId) : []
@@ -152,6 +156,10 @@ export async function listStickers(
               WHEN ${userId}::text IS NOT NULL AND EXISTS (
                 SELECT 1 FROM sticker_views v WHERE v."userId" = ${userId} AND v."stickerId" = stickers.id
               ) THEN '3'
+              -- De quem a conta segue: antes das sugestões ("Para você" mistura as duas).
+              WHEN ${userId}::text IS NOT NULL AND "userId" IS NOT NULL AND EXISTS (
+                SELECT 1 FROM follows f WHERE f."followerId" = ${userId} AND f."followedId" = stickers."userId"
+              ) THEN '0'
               WHEN "createdAt" > now() - make_interval(days => ${NEW_STICKER_DAYS}) THEN '0'
               WHEN category = ANY(${favorites}::text[]) THEN '1'
               ELSE '2'
@@ -170,6 +178,12 @@ export async function listStickers(
             AND (
               ${pattern}::text IS NULL
               OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) LIKE ${pattern}
+            )
+            -- Tag (lib/tags.ts): a categoria dela ou a #palavra no nome. A tag só tem [a-z0-9_].
+            AND (
+              ${tag}::text IS NULL
+              OR category = ${tagCat}::text
+              OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) ~ ('#' || ${tag}::text || '([^a-z0-9_]|$)')
             )
         ) AS feed
         WHERE ${cursor?.key ?? null}::text IS NULL
@@ -275,11 +289,11 @@ function commentPreviewColumn(sql: Sql, stickerId: SqlFragment) {
 
 /**
  * Quem fez a figurinha, só se a conta tem perfil público: @apelido, nome, se quem vê segue e se é a própria conta.
- * Sem perfil, null: a figurinha continua anônima no feed.
+ * As do coletor vêm como o perfil da casa ({ house: true }). Sem perfil, null: a figurinha continua anônima no feed.
  */
 function creatorColumn(sql: Sql, stickerId: SqlFragment, viewer: string | null) {
   return sql`(
-    SELECT json_build_object(
+    SELECT coalesce((SELECT json_build_object(
       'handle', stat_pr.handle,
       'name', stat_cu.name,
       'displayName', stat_pr."displayName",
@@ -293,15 +307,21 @@ function creatorColumn(sql: Sql, stickerId: SqlFragment, viewer: string | null) 
     JOIN profiles stat_pr ON stat_pr."userId" = stat_cs."userId"
     JOIN "user" stat_cu ON stat_cu.id = stat_pr."userId"
     WHERE stat_cs.id = ${stickerId}
+    ), (
+      -- Publicada pelo coletor (sem conta, com o vídeo de origem): o perfil da casa, figurinhascomaudio.app.
+      SELECT json_build_object('house', true) FROM stickers stat_hs
+      WHERE stat_hs.id = ${stickerId} AND stat_hs."userId" IS NULL AND stat_hs."sourceUrl" IS NOT NULL
+    ))
   ) AS "creator"`
 }
 
 /**
- * Figurinhas públicas de quem tem perfil, da mais nova para a mais velha: as de uma conta (página do perfil) ou as de
- * todos que a conta segue (aba "Seguindo" do feed). O cursor é a data e o id da última, como nos comentários.
+ * Figurinhas públicas de quem tem perfil, da mais nova para a mais velha: as de uma conta (página do perfil), as de
+ * todos que a conta segue (aba "Seguindo" do feed) ou as do perfil da casa (publicadas pelo coletor). O cursor é a
+ * data e o id da última, como nos comentários.
  */
 export async function listCreatorStickers(
-  source: { ownerId: string } | { followerId: string },
+  source: { ownerId: string } | { followerId: string } | { house: true },
   viewer: string | null,
   cursorText: string | null | undefined,
   limit = GALLERY_PAGE_SIZE,
@@ -311,6 +331,7 @@ export async function listCreatorStickers(
   if (!sql) return { stickers: [], databaseConfigured: false, error: null, nextCursor: null }
   const ownerId = "ownerId" in source ? source.ownerId : null
   const followerId = "followerId" in source ? source.followerId : null
+  const house = "house" in source
   const cursor = decodeCommentCursor(cursorText)
   try {
     const rows = (await sql`
@@ -320,9 +341,12 @@ export async function listCreatorStickers(
         SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s."sealedUrl", s.duration, s."createdAt",
           s.category, s."userId", s."createdAt"::text AS "cursorAt"
         FROM stickers s
-        JOIN profiles p ON p."userId" = s."userId"
         WHERE NOT s."isPrivate" AND s."hiddenAt" IS NULL
           AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
+          AND (
+            CASE WHEN ${house}::boolean THEN s."userId" IS NULL AND s."sourceUrl" IS NOT NULL
+            ELSE EXISTS (SELECT 1 FROM profiles p WHERE p."userId" = s."userId") END
+          )
           AND (${ownerId}::text IS NULL OR s."userId" = ${ownerId})
           AND (${followerId}::text IS NULL OR s."userId" IN (
             SELECT f."followedId" FROM follows f WHERE f."followerId" = ${followerId}

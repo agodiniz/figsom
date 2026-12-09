@@ -57,7 +57,11 @@ export type FeedClientEvent =
   | "feed_figurinha_baixada"
   | "feed_figurinha_usada"
   | "feed_busca_feita"
+  | "feed_busca_resultado_aberto"
+  | "feed_aba_trocada"
+  | "feed_tag_aberta"
   | "feed_denuncia_aberta"
+  | "perfil_aberto"
 
 type Properties = Record<string, string | number | boolean | null>
 

@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react"
 import { Logo } from "@/components/brand/logo"
 import { ReactionBadge, ReactionSummary, useReactToSticker } from "@/components/feed/reactions"
@@ -26,7 +27,8 @@ import { pooledVideo, unlockPooledVideos } from "@/components/feed/video-pool"
 import { XIcon } from "@/components/icons/x"
 import { trackFeed, trackFeedDepth, trackFeedView } from "@/lib/analytics"
 import { categoryLabel } from "@/lib/categories"
-import { FEED_VIEW_AFTER_MS, sharedFrom, type FeedSpot, type FeedSurface } from "@/lib/feed-analytics"
+import { categoryTag, tagPath } from "@/lib/tags"
+import { FEED_VIEW_AFTER_MS, sharedFrom, type FeedSpot, type FeedSurface, type WatchOpenVia } from "@/lib/feed-analytics"
 import { formatClock, formatCount } from "@/lib/format"
 import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
@@ -59,6 +61,9 @@ export function FeedWatch({
   onActiveChange,
   onClose,
   surface = "assistir",
+  topCenter,
+  closeLabel = "Fechar e voltar para a grade",
+  openVia,
 }: {
   stickers: Sticker[]
   startIndex: number
@@ -70,6 +75,11 @@ export function FeedWatch({
   onClose: () => void
   /** Onde o modo Assistir abriu, para os eventos do PostHog: da grade do feed, do link /feed/<id> ou de uma lista. */
   surface?: FeedSurface
+  /** No meio da barra do topo, entre fechar e o som: as abas "Para você" e "Seguindo" do feed. */
+  topCenter?: ReactNode
+  closeLabel?: string
+  /** No /feed: o modo Assistir abriu rolando os cartões ou tocando num deles (vai no feed_figurinha_aberta). */
+  openVia?: WatchOpenVia
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -97,6 +107,7 @@ export function FeedWatch({
     trackFeed("feed_figurinha_aberta", first, { superficie: surface, posicao: startIndex + 1 }, {
       origem,
       ...(shared ? { canal: shared.canal } : {}),
+      ...(openVia ? { via: openVia } : {}),
     })
     // Só na abertura.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -236,11 +247,12 @@ export function FeedWatch({
           ref={closeRef}
           type="button"
           onClick={onClose}
-          aria-label="Fechar e voltar para a grade"
+          aria-label={closeLabel}
           className={topButton}
         >
           <AnimatedIcon icon={XIcon} size={22} />
         </button>
+        {topCenter ? <div className="pointer-events-auto min-w-0">{topCenter}</div> : null}
         <button
           type="button"
           onClick={() => setSessionSound(!soundOn)}
@@ -568,7 +580,14 @@ function WatchSlide({
                   <h2 className="line-clamp-2 text-lg leading-snug font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">{title}</h2>
                   {/* div, não p: os ícones animados das reações são <div>, e <div> dentro de <p> quebra a hidratação. */}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-white/80">
-                    {category ? <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-white">#{category}</span> : null}
+                    {category && sticker.category ? (
+                      <Link
+                        href={tagPath(categoryTag(sticker.category), "figurinha")}
+                        className="rounded-full bg-white/15 px-2.5 py-0.5 text-white outline-none hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/60"
+                      >
+                        #{categoryTag(sticker.category)}
+                      </Link>
+                    ) : null}
                     <span className="tabular-nums">{formatClock(sticker.duration)}</span>
                     {sticker.sendCount ? (
                       <span className="tabular-nums">

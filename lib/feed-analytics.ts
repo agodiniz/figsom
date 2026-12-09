@@ -8,9 +8,11 @@
 /**
  * Onde a figurinha estava: `mosaico` (grade do /feed), `assistir` (modo Assistir aberto da grade), `previa` (toque
  * longo), `pagina_figurinha` (/feed/<id>, o link compartilhado), e as listas que abrem o mesmo modo Assistir:
- * `home`, `pacote`, `minhas` ("Minhas figurinhas"), `perfil` (/perfil/<apelido>) e `seguindo` (aba "Seguindo" do feed). `outra`: fora dessas (o card antigo da galeria).
+ * `home`, `pacote`, `minhas` ("Minhas figurinhas"), `perfil` (/perfil/<apelido>), `seguindo` (aba "Seguindo" do feed)
+ * e `para_voce` (aba "Para você" do feed: quem a conta segue e as sugestões). O `mosaico` agora é o /explorar.
+ * `outra`: fora dessas (o card antigo da galeria).
  */
-export const FEED_SURFACES = ["mosaico", "assistir", "previa", "pagina_figurinha", "home", "pacote", "minhas", "perfil", "seguindo", "outra"] as const
+export const FEED_SURFACES = ["mosaico", "assistir", "previa", "pagina_figurinha", "home", "pacote", "minhas", "perfil", "seguindo", "para_voce", "outra"] as const
 export type FeedSurface = (typeof FEED_SURFACES)[number]
 
 /** Como a reação foi feita: toque no botão, segurar e escolher, ou toque duplo no vídeo. */
@@ -23,8 +25,29 @@ export type FeedSpot = { superficie: FeedSurface; posicao: number | null }
 /** O que o navegador manda junto do pedido, para o evento do servidor sair com o mesmo contexto. */
 export type FeedRequestContext = FeedSpot & { via?: ReactionVia; ph?: string }
 
-/** Figurinha como o evento precisa: id, categoria, chave do criador e se é de quem vê. */
-export type FeedStickerLike = { id: string; category: string | null; author?: string | null; isMine?: boolean }
+/**
+ * Figurinha como o evento precisa: id, categoria, chave do criador, se é de quem vê e quem fez (perfil público, o
+ * perfil da casa ou ninguém), para separar "de quem segue" de "sugestão" no Para você.
+ */
+export type FeedStickerLike = {
+  id: string
+  category: string | null
+  author?: string | null
+  isMine?: boolean
+  creator?: { house?: boolean; following?: boolean } | null
+}
+
+/**
+ * Quem fez: `casa` (publicada pelo coletor, o perfil figurinhascomaudio.app), `perfil` (conta com perfil público) ou
+ * `anonimo` (conta sem perfil, ou feita sem conta).
+ */
+export const AUTHOR_KINDS = ["casa", "perfil", "anonimo"] as const
+export type AuthorKind = (typeof AUTHOR_KINDS)[number]
+
+export function authorKind(creator: FeedStickerLike["creator"]): AuthorKind {
+  if (!creator) return "anonimo"
+  return creator.house ? "casa" : "perfil"
+}
 
 type Properties = Record<string, string | number | boolean | null>
 
@@ -35,6 +58,8 @@ export function feedStickerProps(sticker: FeedStickerLike, spot: FeedSpot | null
     autor_id: sticker.author ?? null,
     categoria: sticker.category ?? null,
     eh_autor: Boolean(sticker.isMine),
+    autor_tipo: authorKind(sticker.creator),
+    segue_autor: Boolean(sticker.creator && !sticker.creator.house && sticker.creator.following),
     superficie: spot?.superficie ?? "outra",
     posicao: spot?.posicao ?? null,
   }
@@ -167,6 +192,19 @@ export function feedOpenOrigin(search: string, referrer: string, host: string, a
   } catch {
     return "direto"
   }
+}
+
+/** Como o modo Assistir abriu no /feed: rolando os cartões ou tocando num deles. */
+export const WATCH_OPEN_VIAS = ["rolagem", "toque"] as const
+export type WatchOpenVia = (typeof WATCH_OPEN_VIAS)[number]
+
+/** Abas da busca do Explorar e de onde uma #tag foi aberta (o `de` do link). */
+export const EXPLORE_TABS = ["figurinhas", "perfis", "tags"] as const
+export const TAG_ORIGINS = ["busca", "figurinha", "cartao", "link"] as const
+export type TagOrigin = (typeof TAG_ORIGINS)[number]
+
+export function tagOrigin(value: string | null | undefined): TagOrigin {
+  return TAG_ORIGINS.some((origin) => origin === value) ? (value as TagOrigin) : "link"
 }
 
 /** Canais do link compartilhado que o site sabe dizer: a folha do aparelho não conta qual app a pessoa escolheu. */

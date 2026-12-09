@@ -86,8 +86,11 @@ O perfil público é opcional (sql/034_profiles_follows.sql). Só sai do servido
 | `perfil_desativado` | A conta desativou o perfil (quem seguia deixa de seguir) | — | Servidor |
 | `perfil_seguido` | Passou a seguir um perfil | `seguido_id` (o mesmo hash de `autor_id`), `superficie` (`assistir`, `pagina_figurinha`, `perfil`, `seguindo`...) | Servidor |
 | `perfil_deixou_de_seguir` | Deixou de seguir um perfil | `seguido_id`, `superficie` | Servidor |
+| `perfil_aberto` | Uma página de perfil abriu (/perfil/\<apelido>), inclusive a do perfil da casa | `perfil_tipo` (`pessoa`, `casa`: /perfil/figurinhascomaudio.app), `eh_proprio`, `segue`, `qtd_figurinhas`, `qtd_seguidores` | Navegador |
 
-Nenhum evento leva o @apelido.
+Nenhum evento leva o @apelido (o `$pageview` já tem o endereço).
+
+O **perfil da casa** (figurinhascomaudio.app) é das figurinhas publicadas pelo coletor (sem conta e com o vídeo de origem). Não é uma conta: não tem Seguir, então não gera `perfil_seguido`.
 
 ## Feed
 
@@ -101,7 +104,9 @@ Propriedades comuns de todo evento de uma figurinha:
 | `autor_id` | Chave do criador: `a_` + hash do id da conta (`authorKey`), que não volta para a conta. Null nas figurinhas sem dono (feitas sem conta ou pelo coletor) |
 | `categoria` | Slug da categoria, como no /criar |
 | `eh_autor` | Quem vê é o criador. No navegador, só se sabe em "Minhas figurinhas"; no servidor, sempre |
-| `superficie` | `mosaico` (grade do /feed), `assistir` (modo Assistir aberto da grade), `previa` (toque longo), `pagina_figurinha` (/feed/\<id>, o link compartilhado), `home`, `pacote`, `minhas`, `perfil` (/perfil/\<apelido>), `seguindo` (aba "Seguindo" do feed) (listas que abrem o mesmo modo Assistir), `outra` |
+| `autor_tipo` | Quem fez: `casa` (o perfil figurinhascomaudio.app, publicadas pelo coletor), `perfil` (conta com perfil público) ou `anonimo` (conta sem perfil, ou feita sem conta). Separa o conteúdo da casa do da comunidade |
+| `segue_autor` | Quem vê segue quem fez. No "Para você", `true` é o conteúdo "de quem você segue" e `false` são as sugestões |
+| `superficie` | `mosaico` (grade do /explorar), `assistir` (modo Assistir aberto da grade), `para_voce` (aba "Para você" do /feed), `previa` (toque longo), `pagina_figurinha` (/feed/\<id>, o link compartilhado), `home`, `pacote`, `minhas`, `perfil` (/perfil/\<apelido>), `seguindo` (aba "Seguindo" do feed) (listas que abrem o mesmo modo Assistir), `outra` |
 | `posicao` | Posição na lista (1 = a primeira) |
 | `logado` | Propriedade fixa do navegador; o servidor manda `true` ou `false` |
 
@@ -113,11 +118,12 @@ Nenhum evento leva o texto de um comentário, de uma denúncia ou de uma busca. 
 
 | Evento | Quando | Propriedades além das comuns | Lado |
 | --- | --- | --- | --- |
-| `feed_aberto` | O /feed ou o /feed/\<id> abriu. Uma vez por visita: buscar não conta outra | `superficie` (`mosaico`, `pagina_figurinha`), `origem` (`compartilhamento`, `bot`, `home`, `site`, `externo`, `direto`), `com_busca`. Não tem as comuns | Navegador |
+| `feed_aberto` | O /feed, o /explorar ou o /feed/\<id> abriu. Uma vez por visita: buscar não conta outra | `superficie` (`para_voce` no /feed, `mosaico` no /explorar, `pagina_figurinha`), `origem` (`compartilhamento`, `bot`, `home`, `site`, `externo`, `direto`), `com_busca`. Não tem as comuns | Navegador |
 | `feed_figurinha_vista` | 1 s na tela: capa ao menos 60% visível no mosaico, ou a tela atual no modo Assistir. Uma vez por figurinha e superfície na sessão do navegador (`sessionStorage`): ver a capa e depois assistir são duas vistas | — | Navegador |
 | `feed_figurinha_tempo` | A figurinha saiu da tela no modo Assistir, a aba ficou escondida ou a página fechou (sendBeacon). Menos de 1 s na tela não manda | `segundos_visivel`, `segundos_audio`, `audio_completo` (deu a volta com som), `repeticoes` (voltas do loop), `duracao_audio` | Navegador |
 | `feed_audio_tocado` | O primeiro play com som de cada vez que a figurinha fica na tela do modo Assistir | `iniciado_por` (`toque`, `autoplay`: o som da sessão já estava ligado), `duracao_audio` | Navegador |
-| `feed_figurinha_aberta` | O modo Assistir abriu numa figurinha | `origem` (`feed`, `link`, `compartilhamento`, `home`, `pacote`, `minhas`), `canal` quando veio de compartilhamento | Navegador |
+| `feed_figurinha_aberta` | O modo Assistir abriu numa figurinha | `origem` (`feed` do mosaico do /explorar, `para_voce` e `seguindo` do /feed, `link`, `compartilhamento`, `home`, `pacote`, `minhas`, `perfil`), `canal` quando veio de compartilhamento, `via` no /feed (`rolagem`: entrou sozinho ao rolar os cartões; `toque`: tocou num cartão) | Navegador |
+| `feed_aba_trocada` | Trocou entre "Para você" e "Seguindo" no /feed | `aba` (para onde: `para_voce`, `seguindo`), `de_aba`, `no_assistir` (trocou pelas abas do modo Assistir). Não tem as comuns | Navegador |
 | `feed_rolado` | A cada 10 posições novas, no mosaico e no modo Assistir | `superficie`, `profundidade` (10, 20...). Não tem as comuns | Navegador |
 
 Só o modo Assistir toca com som, então tempo e áudio saem só dele. No mosaico os destaques tocam mudos.
@@ -136,7 +142,9 @@ Só o modo Assistir toca com som, então tempo e áudio saem só dele. No mosaic
 | `feed_figurinha_salva` / `feed_figurinha_dessalva` | Entrou ou saiu de um pacote ("Salvar") | — | Navegador |
 | `feed_figurinha_baixada` | Baixou o MP4 pela folha de opções (só aparece com o bot fora do ar) | — | Navegador |
 | `feed_figurinha_usada` | Pediu no WhatsApp: abriu o bot, ou mandou o arquivo pela folha de opções | `via` (`bot`, `download`), `opcao` na folha (`bot`, `criar_figurinha`, `enviar_video`) | Navegador |
-| `feed_busca_feita` | Buscou no feed | `termo_tamanho`, `tipo` (`nome`, `link`), `qtd_resultados` (da primeira página, até 24), `tem_mais`. Sem as comuns e sem o termo | Navegador |
+| `feed_busca_feita` | Buscou no /explorar. Uma vez por termo e aba | `aba` (`figurinhas`, `perfis`, `tags`), `termo_tamanho`, `tipo` (`nome`, `link` na aba Figurinhas; `perfil`; `hashtag`), `qtd_resultados` (Figurinhas: da primeira página, até 24; Perfis e Tags: até 30), `tem_mais`, `tem_perfil_casa` (Perfis). Sem as comuns e sem o termo | Navegador |
+| `feed_busca_resultado_aberto` | Tocou num resultado das abas Perfis ou Tags | `aba` (`perfis`, `tags`), `posicao`, `perfil_casa` e `segue` (Perfis), `eh_categoria` e `qtd_figurinhas` (Tags). Sem as comuns | Navegador |
+| `feed_tag_aberta` | Abriu uma #hashtag (/explorar?tag=) | `eh_categoria` (a tag é uma categoria, como #memes), `categoria` (o slug, só quando é uma; a #palavra escrita num nome não vai), `qtd_figurinhas`, `origem` (`busca`, `figurinha`: a tag no modo Assistir, `cartao`: a tag no cartão do /feed, `link`). Sem as comuns | Navegador |
 
 O "Enviar link" compartilha `/feed/<id>?ref=<id>&canal=<canal>`. Quem abre esse link gera `feed_aberto` e `feed_figurinha_aberta` com `origem = compartilhamento`.
 
@@ -153,5 +161,32 @@ O "Enviar link" compartilha `/feed/<id>?ref=<id>&canal=<canal>`. Quem abre esse 
 
 A remoção automática e as decisões da moderação vão com `distinct_id = figsom-moderacao`, sem perfil de pessoa: não são ações de quem fez a última denúncia.
 
-Ainda não existem no site, e por isso não têm evento: seguir criador, perfil de criador, "não quero ver", bloquear criador, avisos (notificações), abas de ordenação do feed e a lista de quem reagiu.
+Ainda não existem no site, e por isso não têm evento: "não quero ver", bloquear criador, avisos (notificações) e a lista de quem reagiu.
 
+
+## Métricas do feed e do Explorar (dashboard "Feed")
+
+Com o feed novo (dez/2026), o `/feed` virou a lista "Para você" / "Seguindo" e o mosaico com busca virou o `/explorar`. Os insights que filtravam `superficie = mosaico` como "o feed" passam a ser só o Explorar.
+
+**Ajustar**
+
+| Insight | Mudança |
+| --- | --- |
+| Aberturas do feed (`feed_aberto`) | Quebrar por `superficie`: `para_voce` (o /feed), `mosaico` (o /explorar), `pagina_figurinha` |
+| Figurinhas vistas, áudio tocado, tempo, reações, comentários, compartilhamentos | Incluir `para_voce` e `seguindo` onde o filtro era só `mosaico`/`assistir`; quebrar por `superficie` |
+| Buscas (`feed_busca_feita`) | Quebrar por `aba` (`figurinhas`, `perfis`, `tags`); a taxa de busca sem resultado passa a ser por aba |
+| Profundidade (`feed_rolado`) | Quebrar por `superficie`, com `para_voce` e `seguindo` |
+| Abertura do modo Assistir (`feed_figurinha_aberta`) | `origem` ganhou `para_voce`, `seguindo` e `perfil` |
+
+**Criar**
+
+| Insight | Como |
+| --- | --- |
+| Entrada no Assistir pelo /feed | Tendência de `feed_figurinha_aberta` com `origem` em `para_voce`, `seguindo`, quebrado por `via` (`rolagem`, `toque`) |
+| De quem segue vs. sugestões | `feed_figurinha_vista` e `feed_figurinha_tempo` (média de `segundos_audio`) com `superficie = para_voce`, quebrados por `segue_autor` |
+| Casa vs. comunidade | `feed_figurinha_vista`, `feed_audio_tocado`, `feed_reacao_adicionada` e `feed_figurinha_usada` quebrados por `autor_tipo` (`casa`, `perfil`, `anonimo`) |
+| Troca de abas | Tendência de `feed_aba_trocada` quebrada por `aba` e `no_assistir` |
+| Funil do Explorar | `feed_busca_feita` → `feed_busca_resultado_aberto` → `perfil_seguido` (Perfis) ou `feed_figurinha_aberta` (Figurinhas e Tags), quebrado por `aba` |
+| Hashtags | `feed_tag_aberta` quebrado por `origem` e por `categoria` |
+| Perfis | `perfil_aberto` quebrado por `perfil_tipo` (`pessoa`, `casa`); funil `perfil_aberto` → `perfil_seguido` (só `pessoa`) |
+| Seguindo vazio | Pessoas com `feed_aba_trocada` para `seguindo` sem `feed_figurinha_vista` em `superficie = seguindo` no mesmo dia |

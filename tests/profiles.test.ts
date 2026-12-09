@@ -117,3 +117,33 @@ test("joined date reads like X", () => {
   assert.equal(joinedLabel("2015-03-10T12:00:00Z"), "Entrou em março de 2015")
   assert.equal(joinedLabel("lixo"), null)
 })
+
+test("figurinha do coletor vira o perfil da casa, que ninguém consegue pegar como apelido", async () => {
+  const { parseCreator, HOUSE_HANDLE, handleProblem, normalizeHandle } = await import("../lib/profiles")
+  const short = (name: string | null) => name ?? "Alguém"
+  const house = parseCreator({ house: true }, short)
+  assert.equal(house?.handle, HOUSE_HANDLE)
+  assert.equal(house?.house, true)
+  assert.equal(house?.mine, false)
+  assert.equal(handleProblem(normalizeHandle(HOUSE_HANDLE)), "length")
+  assert.equal(handleProblem("figurinhascomaudio"), "reserved")
+  assert.equal(handleProblem("figurinhas.com_audio"), "reserved")
+  assert.equal(handleProblem("explorar"), "reserved")
+})
+
+test("hashtags: só [a-z0-9_], categorias viram tag sem hífen e a busca acha pelo nome", async () => {
+  const { normalizeTag, tagCategory, categoryTag, matchingCategoryTags, tagPath } = await import("../lib/tags")
+  assert.equal(normalizeTag("#Bom Dia!"), "bomdia")
+  assert.equal(normalizeTag("##Açaí'; DROP"), "acaidrop")
+  assert.equal(normalizeTag("#"), null)
+  assert.equal(normalizeTag("a"), null)
+  assert.equal(categoryTag("filmes-series"), "filmesseries")
+  assert.equal(tagCategory("bomdia"), "bom-dia")
+  assert.equal(tagCategory("qualquer"), null)
+  assert.deepEqual(
+    matchingCategoryTags("bom").map((item) => item.tag),
+    ["bomdia"],
+  )
+  assert.ok(matchingCategoryTags("Música").some((item) => item.category === "musica"))
+  assert.equal(tagPath("memes"), "/explorar?tag=memes")
+})

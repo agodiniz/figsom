@@ -21,7 +21,8 @@ const RESERVED = new Set([
   "admin", "administrador", "adm", "moderacao", "moderador", "mod", "suporte", "ajuda", "contato", "equipe", "oficial",
   "figsom", "figurinhas", "figurinha", "feed", "perfil", "perfis", "seguindo", "seguidores", "pacotes", "carteira",
   "creditos", "criar", "entrar", "cadastro", "convite", "convidar", "inicio", "termos", "privacidade", "cookies",
-  "remocao", "whatsapp", "bot", "api", "root", "sistema", "null", "undefined", "editar",
+  "remocao", "whatsapp", "bot", "api", "root", "sistema", "null", "undefined", "editar", "explorar",
+  "figurinhascomaudio", "comaudio",
 ])
 
 export type HandleProblem = "length" | "chars" | "reserved" | "words" | "taken"
@@ -205,6 +206,22 @@ export type StickerCreator = {
   following: boolean
   /** O perfil é da conta de quem vê: sem botão de seguir. */
   mine: boolean
+  /** O perfil da casa (figurinhascomaudio.app): as figurinhas que a equipe publicou pelo coletor, sem conta. */
+  house?: boolean
+}
+
+/**
+ * O "perfil" do próprio site, para as figurinhas publicadas pelo coletor (tools/coletor-figurinhas): sem conta, com
+ * "sourceUrl". Não segue o HANDLE_PATTERN de propósito (tem 22 caracteres e ".app"): ninguém consegue pegar o apelido.
+ */
+export const HOUSE_HANDLE = "figurinhascomaudio.app"
+export const HOUSE_CREATOR: StickerCreator = {
+  handle: HOUSE_HANDLE,
+  name: HOUSE_HANDLE,
+  avatarUrl: null,
+  following: false,
+  mine: false,
+  house: true,
 }
 
 export type PublicProfile = {
@@ -237,6 +254,7 @@ export function shownName(displayNameField: string | null | undefined, accountNa
 export function parseCreator(value: unknown, short: (name: string | null) => string): StickerCreator | null {
   const data = typeof value === "string" ? safeJson(value) : value
   if (!data || typeof data !== "object") return null
+  if ((data as Record<string, unknown>).house === true) return HOUSE_CREATOR
   const { handle, name, displayName, avatarUrl, following, mine } = data as Record<string, unknown>
   if (typeof handle !== "string" || !HANDLE_PATTERN.test(handle)) return null
   return {

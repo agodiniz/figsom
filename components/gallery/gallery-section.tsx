@@ -1,16 +1,16 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
+import { ExploreTabs, ProfileResults, TagHeader, TagResults, type ExploreKind } from "@/components/explore/explore-results"
 import { FeedExplore } from "@/components/feed/feed-explore"
 import { FeedSearch } from "@/components/feed/feed-search"
-import { FeedTabs } from "@/components/feed/feed-tabs"
 import { GalleryMessage } from "@/components/gallery/gallery-state"
-import { CreatorStickers } from "@/components/profile/creator-stickers"
-import Link from "next/link"
 import { getCurrentUser } from "@/lib/auth"
-import { followingCount, myHandle } from "@/lib/profiles-db"
+import { isCategory } from "@/lib/categories"
+import { searchProfiles, searchTags, tagCount } from "@/lib/explore-db"
 import { searchFilters } from "@/lib/search-link"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
-import { listCreatorStickers, listStickers } from "@/lib/stickers"
+import { listStickers } from "@/lib/stickers"
+import { categoryTag, normalizeTag, tagCategory } from "@/lib/tags"
 
 export type GallerySearchParams = Promise<{ [key: string]: string | string[] | undefined }>
 
@@ -18,13 +18,30 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value
 }
 
+function exploreKind(value: string | undefined): ExploreKind {
+  return value === "perfis" || value === "tags" ? value : "figurinhas"
+}
+
+/**
+ * O Explorar, como o do Instagram: sem busca, o mosaico das figurinhas; com busca (?q=), as abas Figurinhas, Perfis e
+ * Tags (?tipo=); com ?tag=, as figurinhas da hashtag. O antigo ?categoria= vira a tag da categoria.
+ */
 export async function GallerySection({ searchParams }: { searchParams: GallerySearchParams }) {
   const params = await searchParams
-  if (first(params.aba) === "seguindo") return <FollowingSection />
+  const legacyCategory = first(params.categoria)
+  if (isCategory(legacyCategory)) redirect(`/explorar?tag=${categoryTag(legacyCategory)}`)
+
+  const tag = normalizeTag(first(params.tag))
+  if (tag) return <TagSection tag={tag} from={first(params.de) ?? null} />
+
   const query = (first(params.q) ?? "").trim().slice(0, 300)
+  const kind = exploreKind(first(params.tipo))
+  if (query && kind === "perfis") return <ProfileSection query={query} />
+  if (query && kind === "tags") return <TagSearchSection query={query} />
+
   const host = (await headers()).get("host")?.replace(/:\d+$/, "")
   const { search, sourceLink, stickerId } = searchFilters(query, host)
-  // Link de uma figurinha nossa colado na busca (ou compartilhado como /feed?q=...): abre a figurinha.
+  // Link de uma figurinha nossa colado na busca (ou compartilhado como /explorar?q=...): abre a figurinha.
   if (stickerId) redirect(`/feed/${stickerId}`)
   const filtering = Boolean(search || sourceLink)
 
@@ -32,7 +49,7 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
   if (result.error) {
     return (
       <GalleryMessage
-        title="O feed não carregou."
+        title="O Explorar não carregou."
         body="Tenta atualizar a página. Se o banco acabou de ser ligado, confere se a tabela stickers existe."
       />
     )
@@ -40,7 +57,7 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
   if (!result.databaseConfigured) {
     return (
       <GalleryMessage
-        title="O feed ainda não está ligado a um banco."
+        title="O Explorar ainda não está ligado a um banco."
         body="Dá para criar e baixar sua figurinha do mesmo jeito. A publicação entra no ar quando o Neon estiver configurado."
         action
       />
@@ -58,114 +75,77 @@ export async function GallerySection({ searchParams }: { searchParams: GallerySe
 
   return (
     <>
-      {filtering ? null : <FeedTabs active="explorar" />}
+      <FeedSearch query={query} kind={kind} />
+      {query ? <ExploreTabs query={query} active="figurinhas" /> : null}
       {result.stickers.length === 0 ? (
-        <>
-          <FeedSearch query={query} />
-          <GalleryMessage
-            title={sourceLink ? "Nenhuma figurinha feita com esse link." : `Nenhuma figurinha com “${query.slice(0, 60)}” no nome.`}
-            body={sourceLink ? "Que tal criar uma com esse vídeo? Cola o link na hora de criar." : "Tenta outro nome. Ou cria uma nova."}
-            action
-          />
-        </>
+        <GalleryMessage
+          title={sourceLink ? "Nenhuma figurinha feita com esse link." : `Nenhuma figurinha com “${query.slice(0, 60)}” no nome.`}
+          body={sourceLink ? "Que tal criar uma com esse vídeo? Cola o link na hora de criar." : "Tenta outro nome. Ou cria uma nova."}
+          action
+        />
       ) : (
         <FeedExplore
           key={`${query}|${result.stickers[0]?.id ?? ""}`}
           stickers={result.stickers}
           nextCursor={result.nextCursor}
           query={query}
+          search={false}
         />
       )}
     </>
   )
 }
 
-/** Aba "Seguindo": figurinhas públicas de quem a conta segue, das mais novas para as mais velhas. */
-async function FollowingSection() {
-  const user = await getCurrentUser()
-  if (!user) {
-    return (
-      <>
-        <FeedTabs active="seguindo" />
-        <FollowingMessage
-          title="Entre para ver quem você segue."
-          body="Com conta, você segue quem faz as figurinhas que você curte e vê as novas delas aqui."
-          href="/entrar?volta=%2Ffeed%3Faba%3Dseguindo"
-          label="Entrar"
-        />
-      </>
-    )
-  }
-  const [page, count, handle] = await Promise.all([
-    listCreatorStickers({ followerId: user.id }, user.id, null),
-    followingCount(user.id).catch(() => 0),
-    myHandle(user.id).catch(() => null),
+/** Aba "Perfis" da busca. */
+async function ProfileSection({ query }: { query: string }) {
+  const viewer = (await getCurrentUser())?.id ?? null
+  const people = await searchProfiles(query, viewer)
+  return (
+    <>
+      <FeedSearch query={query} kind="perfis" />
+      <ExploreTabs query={query} active="perfis" />
+      <ProfileResults people={people} query={query} />
+    </>
+  )
+}
+
+/** Aba "Tags" da busca. */
+async function TagSearchSection({ query }: { query: string }) {
+  const tags = await searchTags(query)
+  return (
+    <>
+      <FeedSearch query={query} kind="tags" />
+      <ExploreTabs query={query} active="tags" />
+      <TagResults tags={tags} query={query} />
+    </>
+  )
+}
+
+/** /explorar?tag=: as figurinhas da hashtag (a categoria dela ou a #palavra no nome), em mosaico. */
+async function TagSection({ tag, from }: { tag: string; from: string | null }) {
+  const category = tagCategory(tag)
+  const [result, count] = await Promise.all([
+    listStickers({ search: null, category: null, tag, ...(await readFeedViewer()) }),
+    tagCount(tag, category),
   ])
   return (
     <>
-      <FeedTabs active="seguindo" />
-      {page.error ? (
-        <GalleryMessage title="Não deu para carregar quem você segue." body="Tenta atualizar a página." />
-      ) : page.stickers.length > 0 ? (
-        <CreatorStickers
-          stickers={page.stickers}
-          nextCursor={page.nextCursor}
-          surface="seguindo"
-          testId="following-grid"
-        />
-      ) : count === 0 ? (
-        <FollowingMessage
-          title="Você ainda não segue ninguém."
-          body="No feed, toque no @ de quem fez uma figurinha e depois em Seguir. As novas dessa pessoa aparecem aqui."
-          href="/feed"
-          label="Explorar o feed"
-          extra={handle ? null : { href: "/perfil/editar", label: "Ativar o meu perfil" }}
-        />
+      <FeedSearch query="" />
+      <TagHeader tag={tag} count={count} from={from} />
+      {result.error ? (
+        <GalleryMessage title="Essa hashtag não carregou." body="Tenta atualizar a página." />
+      ) : result.stickers.length === 0 ? (
+        <GalleryMessage title={`Nenhuma figurinha com #${tag} ainda.`} body="Publique uma com essa hashtag no nome." action />
       ) : (
-        <FollowingMessage
-          title="Ainda não tem figurinha nova de quem você segue."
-          body="Quando publicarem, elas aparecem aqui."
-          href="/feed"
-          label="Explorar o feed"
+        <FeedExplore
+          key={`tag|${tag}|${result.stickers[0]?.id ?? ""}`}
+          stickers={result.stickers}
+          nextCursor={result.nextCursor}
+          query=""
+          tag={tag}
+          search={false}
         />
       )}
     </>
-  )
-}
-
-function FollowingMessage({
-  title,
-  body,
-  href,
-  label,
-  extra,
-}: {
-  title: string
-  body: string
-  href: string
-  label: string
-  extra?: { href: string; label: string } | null
-}) {
-  return (
-    <div className="mt-2 rounded-3xl border border-dashed border-[#008069]/30 bg-white px-5 py-10 text-center sm:px-10" data-testid="following-empty">
-      <h3 className="text-lg font-semibold">{title}</h3>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#111B21]/70">{body}</p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Link
-          href={href}
-          className="inline-flex h-11 items-center rounded-full bg-[#25D366] px-5 text-sm font-semibold text-[#111B21] hover:bg-[#1ebe5d]"
-        >
-          {label}
-        </Link>
-        {extra ? (
-          <Link
-            href={extra.href}
-            className="inline-flex h-11 items-center rounded-full border border-[#111B21]/15 px-5 text-sm font-semibold hover:bg-[#111B21]/5"
-          >
-            {extra.label}
-          </Link>
-        ) : null}
-      </div>
-    </div>
   )
 }

@@ -24,6 +24,7 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/sti
     if (!changed) return json({ error: "Figurinha não encontrada." }, 404)
     revalidatePath("/")
     revalidatePath("/feed")
+    revalidatePath("/explorar")
     // Só quando mudou de verdade: tocar de novo em "pública" não publica outra vez.
     if (changed.wasPrivate !== isPrivate) {
       await trackFeedServer(isPrivate ? "feed_figurinha_privada" : "feed_figurinha_publicada", { userId: user.id }, {

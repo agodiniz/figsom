@@ -1,20 +1,37 @@
 import { authorKey, posthogVisitor, trackFeedServer, type FeedServerEvent } from "@/lib/analytics-server"
 import type { getSql } from "@/lib/db"
-import { parseFeedContext } from "@/lib/feed-analytics"
+import { parseFeedContext, type AuthorKind } from "@/lib/feed-analytics"
 import { safeErrorMessage } from "@/lib/sanitize"
 
 type Sql = NonNullable<ReturnType<typeof getSql>>
 
-export type FeedStickerFacts = { category: string | null; ownerId: string | null; duration: number }
+export type FeedStickerFacts = {
+  category: string | null
+  ownerId: string | null
+  duration: number
+  /** `casa`, `perfil` ou `anonimo` (lib/feed-analytics.ts authorKind). Ausente: não lido. */
+  authorKind?: AuthorKind
+}
 
-/** Categoria, dono e duração da figurinha, para as propriedades comuns dos eventos do servidor. Null se não existe. */
+/** Categoria, dono, duração e tipo de autor da figurinha, para as propriedades comuns do servidor. Null se não existe. */
 export async function feedStickerFacts(sql: Sql, stickerId: string): Promise<FeedStickerFacts | null> {
   try {
     const rows = (await sql`
-      SELECT category, "userId", duration FROM stickers WHERE id = ${stickerId} LIMIT 1
-    `) as { category: string | null; userId: string | null; duration: number | string }[]
+      SELECT s.category, s."userId", s.duration,
+        CASE
+          WHEN s."userId" IS NULL AND s."sourceUrl" IS NOT NULL THEN 'casa'
+          WHEN EXISTS (SELECT 1 FROM profiles p WHERE p."userId" = s."userId") THEN 'perfil'
+          ELSE 'anonimo'
+        END AS "authorKind"
+      FROM stickers s WHERE s.id = ${stickerId} LIMIT 1
+    `) as { category: string | null; userId: string | null; duration: number | string; authorKind: AuthorKind }[]
     if (!rows[0]) return null
-    return { category: rows[0].category ?? null, ownerId: rows[0].userId ?? null, duration: Number(rows[0].duration) || 0 }
+    return {
+      category: rows[0].category ?? null,
+      ownerId: rows[0].userId ?? null,
+      duration: Number(rows[0].duration) || 0,
+      authorKind: rows[0].authorKind,
+    }
   } catch (error) {
     console.error("feed facts failed", safeErrorMessage(error))
     return null
@@ -52,6 +69,16 @@ export async function trackFeedFromRequest(
   try {
     const sticker = facts === undefined ? await feedStickerFacts(sql, stickerId) : facts
     const { superficie, posicao, via, ph } = parseFeedContext(context)
+    const ownerId = sticker?.ownerId ?? null
+    // Segue quem fez? Só pergunta ao banco quando dá para seguir (conta com perfil, e não é a própria).
+    const follows =
+      !system && userId && ownerId && ownerId !== userId && sticker?.authorKind === "perfil"
+        ? (
+            (await sql`
+              SELECT 1 FROM follows WHERE "followerId" = ${userId} AND "followedId" = ${ownerId} LIMIT 1
+            `) as unknown[]
+          ).length > 0
+        : false
     await trackFeedServer(
       event,
       system ? { system: true } : { userId, anonId: ph ?? posthogVisitor(request) },
@@ -60,6 +87,8 @@ export async function trackFeedFromRequest(
         autor_id: authorKey(sticker?.ownerId),
         categoria: sticker?.category ?? null,
         eh_autor: Boolean(!system && userId && sticker?.ownerId === userId),
+        ...(sticker?.authorKind ? { autor_tipo: sticker.authorKind } : {}),
+        segue_autor: follows,
         superficie,
         posicao,
         ...(via ? { via } : {}),

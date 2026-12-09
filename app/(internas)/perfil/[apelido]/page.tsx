@@ -3,11 +3,13 @@ import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { CreatorStickers } from "@/components/profile/creator-stickers"
+import { HouseProfileHeader } from "@/components/profile/house-profile-header"
 import { PopularWall } from "@/components/profile/popular-wall"
 import { ProfileHeader } from "@/components/profile/profile-header"
 import { ProfileTabs } from "@/components/profile/profile-tabs"
 import { getCurrentUser } from "@/lib/auth"
-import { normalizeHandle, type PublicProfile } from "@/lib/profiles"
+import { houseProfile } from "@/lib/explore-db"
+import { HOUSE_HANDLE, normalizeHandle, type PublicProfile } from "@/lib/profiles"
 import { getPublicProfile } from "@/lib/profiles-db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { listCreatorStickers, listPopularCreatorStickers } from "@/lib/stickers"
@@ -17,7 +19,9 @@ export const instant = false
 
 /** O perfil é público por escolha da pessoa, mas não entra no Google: dá para desativar e sumir de verdade. */
 export async function generateMetadata({ params }: PageProps<"/perfil/[apelido]">): Promise<Metadata> {
-  const handle = normalizeHandle(decodeURIComponent((await params).apelido))
+  const raw = decodeURIComponent((await params).apelido)
+  if (raw.toLowerCase() === HOUSE_HANDLE) return { title: `${HOUSE_HANDLE} · Figurinhas com áudio` }
+  const handle = normalizeHandle(raw)
   return {
     title: handle ? `@${handle} · Figurinhas com áudio` : "Perfil · Figurinhas com áudio",
     robots: { index: false, follow: true },
@@ -42,7 +46,9 @@ async function Profile({
   params: Promise<{ apelido: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const handle = normalizeHandle(decodeURIComponent((await params).apelido))
+  const raw = decodeURIComponent((await params).apelido)
+  if (raw.toLowerCase() === HOUSE_HANDLE) return <HouseProfile />
+  const handle = normalizeHandle(raw)
   if (!handle) notFound()
   const tab = (await searchParams).aba === "populares" ? "populares" : "figurinhas"
   const viewer = (await getCurrentUser())?.id ?? null
@@ -111,6 +117,20 @@ async function Profile({
             testId="profile-grid"
           />
         )}
+      </div>
+    </>
+  )
+}
+
+/** O perfil da casa: as figurinhas publicadas pelo coletor, das mais novas. */
+async function HouseProfile() {
+  const viewer = (await getCurrentUser())?.id ?? null
+  const [profile, page] = await Promise.all([houseProfile(), listCreatorStickers({ house: true }, viewer, null)])
+  return (
+    <>
+      <HouseProfileHeader bio={profile.bio} stickerCount={profile.stickerCount} />
+      <div className="mt-5">
+        <CreatorStickers stickers={page.stickers} nextCursor={page.nextCursor} house surface="perfil" testId="profile-grid" />
       </div>
     </>
   )

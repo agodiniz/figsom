@@ -7,6 +7,7 @@ import { SITE_URL } from "@/lib/site-url"
 const STATIC_PAGES: { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }[] = [
   { path: "/", priority: 1, changeFrequency: "weekly" },
   { path: "/feed", priority: 0.9, changeFrequency: "daily" },
+  { path: "/explorar", priority: 0.8, changeFrequency: "daily" },
   { path: "/criar", priority: 0.9, changeFrequency: "monthly" },
   { path: "/figurinhas-com-audio", priority: 0.8, changeFrequency: "weekly" },
   { path: "/termos", priority: 0.1, changeFrequency: "monthly" },

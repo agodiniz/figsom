@@ -28,6 +28,7 @@ export default function robots(): MetadataRoute.Robots {
         "/inicio",
         "/pacotes",
         "/feed?q=",
+        "/explorar?q=",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

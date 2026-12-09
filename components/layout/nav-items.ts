@@ -3,7 +3,7 @@ import { CompassIcon, StickerIcon, WalletIcon } from "@/components/icons/custom"
 
 /** Destinos principais: barra de baixo no celular e links do topo no desktop. */
 export const NAV_ITEMS = [
-  { href: "/feed", label: "Feed", icon: CompassIcon, match: (path: string) => path.startsWith("/feed") },
+  { href: "/feed", label: "Feed", icon: CompassIcon, match: (path: string) => path.startsWith("/feed") || path.startsWith("/explorar") },
   { href: "/figurinhas", label: "Figurinhas", icon: StickerIcon, match: (path: string) => path.startsWith("/figurinhas") },
   { href: "/pacotes", label: "Pacotes", icon: BookmarkIcon, match: (path: string) => path.startsWith("/pacotes") },
   {

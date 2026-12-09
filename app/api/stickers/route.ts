@@ -16,6 +16,7 @@ import { parseVideoLink } from "@/lib/whatsapp-bot"
 import { isUuid } from "@/lib/pack-rules"
 import { listCreatorStickers, listStickers } from "@/lib/stickers"
 import { normalizeHandle } from "@/lib/profiles"
+import { normalizeTag } from "@/lib/tags"
 import { getPublicProfile } from "@/lib/profiles-db"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
 import { parseVisibility } from "@/lib/visibility"
@@ -46,6 +47,11 @@ export async function GET(request: Request) {
     (await blockBots())
   if (blocked) return blocked
   const params = new URL(request.url).searchParams
+  // Perfil da casa (casa=1): as publicadas pelo coletor, das mais novas.
+  if (params.get("casa") === "1") {
+    const viewer = (await getCurrentUser(request.headers))?.id ?? null
+    return NextResponse.json(await listCreatorStickers({ house: true }, viewer, params.get("cursor")))
+  }
   // Aba "Seguindo" (seguindo=1) e página do perfil (perfil=<apelido>): as mais novas primeiro, só de quem tem perfil.
   const handle = normalizeHandle(params.get("perfil"))
   if (params.get("seguindo") === "1" || handle) {
@@ -64,6 +70,7 @@ export async function GET(request: Request) {
     search,
     sourceLink,
     category: isCategory(category) ? category : null,
+    tag: normalizeTag(params.get("tag")),
     cursor: params.get("cursor"),
     ...(await readFeedViewer()),
   })
@@ -255,6 +262,7 @@ export async function POST(request: Request) {
       try {
         revalidatePath("/")
         revalidatePath("/feed")
+        revalidatePath("/explorar")
       } catch (error) {
         console.error("revalidate failed", safeErrorMessage(error))
       }
