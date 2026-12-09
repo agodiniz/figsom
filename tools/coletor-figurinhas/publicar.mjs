@@ -51,7 +51,7 @@ for (const item of manifest.itens) prepararSeo(item)
 if (!dryRun) gravarManifest(dir, manifest)
 
 const prontos = manifest.itens.filter(
-  (item) => item.video && item.thumbnail && item.sourceUrl && item.sourceHash && !item.erro,
+  (item) => item.video && item.thumbnail && item.sourceUrl && item.sourceHash && !item.erro && !item.duplicadaDe,
 )
 const pendentes = soMetadados
   ? prontos.filter((item) => item.publicadoEm)
@@ -103,97 +103,122 @@ const db = await abrirDb(dryRun)
 
 try {
   let feitos = 0
+  let duplicadas = 0
+  let falhas = 0
   for (const item of lote) {
-    const categoria = categoriaDo(item)
+    try {
+      const categoria = categoriaDo(item)
 
-    if (soMetadados) {
-      if (dryRun) {
-        console.log(`[dry-run] ${item.id} ${categoria} "${item.title ?? "(sem nome, fora do Google)"}"`)
-      } else {
-        const result = await db.query(
-          `UPDATE stickers SET title = $4, category = ${SQL_CATEGORIA} WHERE "sourceUrl" = $1 RETURNING id, category`,
-          [item.sourceUrl, categoria, Boolean(categoriaForcada), item.title],
-        )
-        if (result.rowCount === 0) console.log(`não está no banco: ${item.id}`)
-        else console.log(`acertada ${item.id} ${result.rows[0].category} "${item.title ?? ""}"`)
+      if (soMetadados) {
+        if (dryRun) {
+          console.log(`[dry-run] ${item.id} ${categoria} "${item.title ?? "(sem nome, fora do Google)"}"`)
+        } else {
+          const result = await db.query(
+            `UPDATE stickers SET title = $4, category = ${SQL_CATEGORIA} WHERE "sourceUrl" = $1 RETURNING id, category`,
+            [item.sourceUrl, categoria, Boolean(categoriaForcada), item.title],
+          )
+          if (result.rowCount === 0) console.log(`não está no banco: ${item.id}`)
+          else console.log(`acertada ${item.id} ${result.rows[0].category} "${item.title ?? ""}"`)
+        }
+        contar(item)
+        feitos += 1
+        continue
       }
+
+      const video = readFileSync(join(dir, item.video))
+      const thumb = readFileSync(join(dir, item.thumbnail))
+      const whatsapp = item.whatsapp ? readFileSync(join(dir, item.whatsapp)) : null
+
+      const existente = db ? await buscarPorSourceUrl(db, item.sourceUrl) : null
+
+      // O LoveCell às vezes tem o mesmo arquivo em duas páginas. O banco aceita
+      // um sourceHash só: pula antes de subir qualquer arquivo para o R2.
+      const mesmoArquivo = db ? await buscarPorSourceHash(db, item.sourceHash) : null
+      if (mesmoArquivo && mesmoArquivo.id !== existente?.id) {
+        console.log(`duplicada ${item.id}: mesmo arquivo de ${mesmoArquivo.sourceUrl ?? mesmoArquivo.id}, pulando`)
+        if (!dryRun) {
+          item.duplicadaDe = mesmoArquivo.sourceUrl ?? mesmoArquivo.id
+          gravarManifest(dir, manifest)
+        }
+        duplicadas += 1
+        continue
+      }
+
+      if (dryRun) {
+        console.log(
+          `[dry-run] ${item.id} ${categoria} "${item.title ?? "(sem nome, fora do Google)"}" ${item.duration}s ${item.width}x${item.height} áudio=${item.hasAudio ? "sim" : "não"} ${existente ? "substituiria" : "entraria"}`,
+        )
+        contar(item)
+        feitos += 1
+        continue
+      }
+
+      const id = existente?.id || randomUUID()
+
+      const videoUrl = await enviar(`stickers/${id}.mp4`, video, "video/mp4")
+      const whatsappUrl = whatsapp ? await enviar(`stickers/${id}-wa.mp4`, whatsapp, "video/mp4") : videoUrl
+      const thumbnailUrl = await enviar(`stickers/${id}.jpg`, thumb, "image/jpeg")
+
+      if (existente) {
+        await db.query(
+          `UPDATE stickers SET
+             category = ${SQL_CATEGORIA},
+             title = $4,
+             "thumbnailUrl" = $5,
+             "videoUrl" = $6,
+             "whatsappUrl" = $7,
+             duration = $8,
+             "sourceHash" = $9
+           WHERE id = $1`,
+          [
+            id,
+            categoria,
+            Boolean(categoriaForcada),
+            item.title,
+            thumbnailUrl,
+            videoUrl,
+            whatsappUrl,
+            item.duration,
+            item.sourceHash,
+          ],
+        )
+        console.log(`atualizada ${item.id} (id=${id})`)
+      } else {
+        await db.query(
+          `INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "sourceHash", "sourceUrl")
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            id,
+            item.title,
+            thumbnailUrl,
+            videoUrl,
+            whatsappUrl,
+            item.duration,
+            categoria,
+            item.sourceHash,
+            item.sourceUrl,
+          ],
+        )
+        console.log(`publicada ${item.id} como ${id}`)
+      }
+
       contar(item)
+      item.publicadoEm = new Date().toISOString()
+      item.galleryId = id
+      item.videoUrl = videoUrl
+      gravarManifest(dir, manifest)
       feitos += 1
-      continue
+    } catch (error) {
+      falhas += 1
+      process.exitCode = 1
+      console.error(`falha ${item.id}: ${redact(error instanceof Error ? error.message : error)}`)
     }
-
-    const video = readFileSync(join(dir, item.video))
-    const thumb = readFileSync(join(dir, item.thumbnail))
-    const whatsapp = item.whatsapp ? readFileSync(join(dir, item.whatsapp)) : null
-
-    const existente = db ? await buscarPorSourceUrl(db, item.sourceUrl) : null
-
-    if (dryRun) {
-      console.log(
-        `[dry-run] ${item.id} ${categoria} "${item.title ?? "(sem nome, fora do Google)"}" ${item.duration}s ${item.width}x${item.height} áudio=${item.hasAudio ? "sim" : "não"} ${existente ? "substituiria" : "entraria"}`,
-      )
-      contar(item)
-      feitos += 1
-      continue
-    }
-
-    const id = existente?.id || randomUUID()
-
-    const videoUrl = await enviar(`stickers/${id}.mp4`, video, "video/mp4")
-    const whatsappUrl = whatsapp ? await enviar(`stickers/${id}-wa.mp4`, whatsapp, "video/mp4") : videoUrl
-    const thumbnailUrl = await enviar(`stickers/${id}.jpg`, thumb, "image/jpeg")
-
-    if (existente) {
-      await db.query(
-        `UPDATE stickers SET
-           category = ${SQL_CATEGORIA},
-           title = $4,
-           "thumbnailUrl" = $5,
-           "videoUrl" = $6,
-           "whatsappUrl" = $7,
-           duration = $8,
-           "sourceHash" = $9
-         WHERE id = $1`,
-        [
-          id,
-          categoria,
-          Boolean(categoriaForcada),
-          item.title,
-          thumbnailUrl,
-          videoUrl,
-          whatsappUrl,
-          item.duration,
-          item.sourceHash,
-        ],
-      )
-      console.log(`atualizada ${item.id} (id=${id})`)
-    } else {
-      await db.query(
-        `INSERT INTO stickers (id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", duration, category, "sourceHash", "sourceUrl")
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [
-          id,
-          item.title,
-          thumbnailUrl,
-          videoUrl,
-          whatsappUrl,
-          item.duration,
-          categoria,
-          item.sourceHash,
-          item.sourceUrl,
-        ],
-      )
-      console.log(`publicada ${item.id} como ${id}`)
-    }
-
-    contar(item)
-    item.publicadoEm = new Date().toISOString()
-    item.galleryId = id
-    item.videoUrl = videoUrl
-    gravarManifest(dir, manifest)
-    feitos += 1
   }
-  console.log(dryRun ? `Dry-run de ${feitos} figurinhas.` : `Processadas ${feitos}.`)
+  console.log(
+    `${dryRun ? `Dry-run de ${feitos} figurinhas.` : `Processadas ${feitos}.`}` +
+      (duplicadas ? ` Duplicadas puladas: ${duplicadas}.` : "") +
+      (falhas ? ` Falhas: ${falhas}.` : ""),
+  )
   if (feitos > 0) {
     const categorias = Object.entries(resumo.porCategoria)
       .sort((a, b) => b[1] - a[1])
@@ -225,6 +250,12 @@ async function abrirDb(dryRun) {
     }
     throw error
   }
+}
+
+async function buscarPorSourceHash(db, sourceHash) {
+  if (!db) return null
+  const found = await db.query(`SELECT id, "sourceUrl" FROM stickers WHERE "sourceHash" = $1 LIMIT 1`, [sourceHash])
+  return found.rows[0] || null
 }
 
 async function buscarPorSourceUrl(db, sourceUrl) {
