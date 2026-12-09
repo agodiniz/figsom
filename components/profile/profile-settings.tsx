@@ -35,7 +35,7 @@ export type EditableProfile = {
 }
 
 /**
- * Editar perfil, como no X: Cancelar e Concluído no topo, capa e foto com o botão de câmera (recorte antes de subir),
+ * Editar perfil, como no X: Cancelar e Salvar no topo, capa e foto com o botão de câmera (recorte antes de subir),
  * e os campos em linhas: Nome, @apelido, Bio, Localização e Site. Sem perfil, o mesmo formulário ativa o perfil
  * (o @apelido é obrigatório); foto e capa ficam liberadas depois de salvar a primeira vez.
  */
@@ -170,9 +170,9 @@ export function ProfileSettings({ profile, name }: { profile: EditableProfile | 
           type="submit"
           disabled={saving || !values.handle.trim()}
           data-testid="handle-save"
-          className="inline-flex h-10 items-center rounded-full bg-[#111B21] px-4 text-[15px] font-bold text-white outline-none focus-visible:ring-4 focus-visible:ring-[#25D366]/40 disabled:opacity-40"
+          className="inline-flex h-10 items-center rounded-full bg-[#25D366] px-4 text-[15px] font-bold text-[#103928] outline-none transition-colors hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50 disabled:opacity-40"
         >
-          {saving ? "Salvando…" : active ? "Concluído" : "Ativar"}
+          {saving ? "Salvando…" : active ? "Salvar" : "Ativar"}
         </button>
       </div>
 

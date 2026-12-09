@@ -157,7 +157,7 @@ export function ProfileHeader({ profile }: { profile: PublicProfile }) {
             <button type="button" onClick={() => void shareProfile(profile.handle, profile.name)} className={outlineButton}>
               Compartilhar perfil
             </button>
-            <Link href="/perfil" className={outlineButton} data-testid="edit-profile">
+            <Link href="/perfil/editar" className={outlineButton} data-testid="edit-profile">
               Editar perfil
             </Link>
           </div>

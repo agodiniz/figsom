@@ -119,7 +119,7 @@ async function FollowingSection() {
           body="No feed, toque no @ de quem fez uma figurinha e depois em Seguir. As novas dessa pessoa aparecem aqui."
           href="/feed"
           label="Explorar o feed"
-          extra={handle ? null : { href: "/perfil", label: "Ativar o meu perfil" }}
+          extra={handle ? null : { href: "/perfil/editar", label: "Ativar o meu perfil" }}
         />
       ) : (
         <FollowingMessage
