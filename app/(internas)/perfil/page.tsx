@@ -4,39 +4,37 @@ import { redirect } from "next/navigation"
 import { ProfileSettings } from "@/components/profile/profile-settings"
 import { getCurrentUser } from "@/lib/auth"
 import { displayName } from "@/lib/comments"
-import { myHandle } from "@/lib/profiles-db"
+import { myProfile, type MyProfile } from "@/lib/profiles-db"
 import { safeErrorMessage } from "@/lib/sanitize"
 
 // Página privada: lê a sessão e o perfil na hora do pedido.
 export const instant = false
 
 export const metadata: Metadata = {
-  title: "Meu perfil · Figurinhas com áudio",
+  title: "Editar perfil · Figurinhas com áudio",
   robots: { index: false },
 }
 
-/** Ativar o perfil público (sql/034_profiles_follows.sql): com ele, as figurinhas mostram quem fez e dá para seguir. */
+/**
+ * Editar (ou ativar) o perfil público, no modelo do X (sql/034 e sql/035). Sem perfil, a conta continua anônima no
+ * feed e ninguém segue.
+ */
 export default function MeuPerfilPage() {
   return (
-    <div className="mx-auto max-w-xl py-6">
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Meu perfil</h1>
-      <p className="mt-2 text-[#111B21]/70">
-        Com o perfil ativado, suas figurinhas públicas mostram o seu @apelido e as pessoas podem te seguir. Sem ele,
-        suas figurinhas continuam anônimas no feed.
-      </p>
-      <Suspense fallback={<div className="mt-6 h-56 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
-        <Settings />
+    <div className="mx-auto max-w-2xl pb-6">
+      <Suspense fallback={<div className="mt-4 h-72 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
+        <Editor />
       </Suspense>
     </div>
   )
 }
 
-async function Settings() {
+async function Editor() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fperfil")
-  let handle: string | null
+  let profile: MyProfile | null
   try {
-    handle = await myHandle(user.id)
+    profile = await myProfile(user.id)
   } catch (error) {
     console.error("profile page failed", safeErrorMessage(error))
     return (
@@ -46,8 +44,14 @@ async function Settings() {
     )
   }
   return (
-    <div className="mt-6">
-      <ProfileSettings handle={handle} name={displayName(user.name)} />
-    </div>
+    <>
+      {profile ? null : (
+        <p className="mt-4 mb-2 text-[#111B21]/70">
+          Com o perfil ativado, suas figurinhas públicas mostram o seu @apelido, você ganha uma página com foto, capa e bio,
+          e as pessoas podem te seguir. Sem ele, suas figurinhas continuam anônimas no feed.
+        </p>
+      )}
+      <ProfileSettings profile={profile} name={displayName(user.name)} />
+    </>
   )
 }

@@ -3,12 +3,14 @@ import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { CreatorStickers } from "@/components/profile/creator-stickers"
+import { PopularWall } from "@/components/profile/popular-wall"
 import { ProfileHeader } from "@/components/profile/profile-header"
+import { ProfileTabs } from "@/components/profile/profile-tabs"
 import { getCurrentUser } from "@/lib/auth"
-import { normalizeHandle } from "@/lib/profiles"
+import { normalizeHandle, type PublicProfile } from "@/lib/profiles"
 import { getPublicProfile } from "@/lib/profiles-db"
 import { safeErrorMessage } from "@/lib/sanitize"
-import { listCreatorStickers } from "@/lib/stickers"
+import { listCreatorStickers, listPopularCreatorStickers } from "@/lib/stickers"
 
 // Página dinâmica: o botão Seguir depende de quem vê. Renderiza na hora do pedido.
 export const instant = false
@@ -22,54 +24,65 @@ export async function generateMetadata({ params }: PageProps<"/perfil/[apelido]"
   }
 }
 
-/** Perfil público (sql/034_profiles_follows.sql): quem é, quantos seguem, Seguir e as figurinhas públicas. */
-export default function PerfilPage({ params }: PageProps<"/perfil/[apelido]">) {
+/** Perfil público no modelo do X (sql/034 e sql/035): capa, foto, bio, contagens, Seguir e as figurinhas. */
+export default function PerfilPage({ params, searchParams }: PageProps<"/perfil/[apelido]">) {
   return (
-    <div className="py-6">
-      <Suspense fallback={<div className="h-28 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
-        <Profile params={params} />
+    <div className="pt-2 pb-6">
+      <Suspense fallback={<div className="-mx-4 aspect-[3/1] animate-pulse bg-[#111B21]/8 sm:mx-0 sm:rounded-3xl" />}>
+        <Profile params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   )
 }
 
-async function Profile({ params }: { params: Promise<{ apelido: string }> }) {
+async function Profile({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ apelido: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
   const handle = normalizeHandle(decodeURIComponent((await params).apelido))
   if (!handle) notFound()
+  const tab = (await searchParams).aba === "populares" ? "populares" : "figurinhas"
   const viewer = (await getCurrentUser())?.id ?? null
   const profile = await getPublicProfile(handle, viewer).catch((error) => {
     console.error("profile page failed", safeErrorMessage(error))
     return null
   })
   if (!profile) notFound()
-  const page = await listCreatorStickers({ ownerId: profile.userId }, viewer, null)
+  const page =
+    tab === "populares"
+      ? await listPopularCreatorStickers(profile.userId, viewer)
+      : await listCreatorStickers({ ownerId: profile.userId }, viewer, null)
   // O id da conta não vai para o navegador.
-  const shown = {
+  const shown: PublicProfile = {
     handle: profile.handle,
     name: profile.name,
+    bio: profile.bio,
+    location: profile.location,
+    website: profile.website,
+    avatarUrl: profile.avatarUrl,
+    bannerUrl: profile.bannerUrl,
+    joinedAt: profile.joinedAt,
     followerCount: profile.followerCount,
     followingCount: profile.followingCount,
     stickerCount: profile.stickerCount,
     following: profile.following,
+    followsYou: profile.followsYou,
     mine: profile.mine,
   }
 
   return (
     <>
       <ProfileHeader profile={shown} />
-      <div className="mt-8">
-        {page.stickers.length > 0 ? (
-          <CreatorStickers
-            key={profile.handle}
-            stickers={page.stickers}
-            nextCursor={page.nextCursor}
-            handle={profile.handle}
-            surface="perfil"
-            testId="profile-grid"
-          />
-        ) : (
-          <div className="grid justify-items-center gap-2 rounded-[2rem] bg-white p-8 text-center ring-1 ring-[#111B21]/8">
-            <p className="text-lg font-semibold">Nenhuma figurinha pública ainda.</p>
+      <ProfileTabs handle={profile.handle} active={tab} count={profile.stickerCount} />
+      <div className="mt-1">
+        {page.stickers.length === 0 ? (
+          <div className="mt-6 grid justify-items-center gap-2 px-4 py-8 text-center">
+            <p className="text-xl font-extrabold">
+              {profile.mine ? "Você ainda não publicou figurinhas." : `@${profile.handle} ainda não publicou figurinhas.`}
+            </p>
             {profile.mine ? (
               <>
                 <p className="max-w-sm text-sm text-[#111B21]/65">
@@ -86,6 +99,17 @@ async function Profile({ params }: { params: Promise<{ apelido: string }> }) {
               <p className="max-w-sm text-sm text-[#111B21]/65">Siga para ver as próximas no feed, na aba Seguindo.</p>
             )}
           </div>
+        ) : tab === "populares" ? (
+          <PopularWall stickers={page.stickers} />
+        ) : (
+          <CreatorStickers
+            key={profile.handle}
+            stickers={page.stickers}
+            nextCursor={page.nextCursor}
+            handle={profile.handle}
+            surface="perfil"
+            testId="profile-grid"
+          />
         )}
       </div>
     </>

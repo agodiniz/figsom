@@ -366,13 +366,28 @@ aparece em `/figurinhas` nem muda de visibilidade. Rode `npm run migrate` antes 
 
 ## Perfil e seguir
 
-O perfil público é opcional (`sql/034_profiles_follows.sql`, regras em [lib/profiles.ts](lib/profiles.ts)). Em
-`/perfil` (**Meu perfil**, no menu da conta) a pessoa escolhe um @apelido; daí as figurinhas públicas dela mostram o
-@apelido e **Seguir** no modo Assistir, e ela ganha a página `/perfil/<apelido>` (fora do Google). Sem perfil, a conta
-continua anônima e ninguém segue. No feed, a aba **Seguindo** (`/feed?aba=seguindo`) mostra as figurinhas públicas de
-quem a conta segue, das mais novas para as mais velhas. Desativar apaga o perfil e quem seguia.
-API: `GET/PUT/DELETE /api/perfil` e `PUT/DELETE /api/perfis/<apelido>/seguir`. O feed consulta as tabelas novas:
-rode `npm run migrate` **antes** do deploy, senão o feed não carrega.
+O perfil público é opcional e segue o modelo do X (`sql/034_profiles_follows.sql` e `sql/035_profile_details.sql`,
+regras em [lib/profiles.ts](lib/profiles.ts)). Em `/perfil` (**Meu perfil**, no menu da conta) a pessoa escolhe um
+@apelido e edita nome de exibição, bio (até 160 caracteres, sem link), localização e site, e põe foto e capa. Sem
+perfil, a conta continua anônima e ninguém segue.
+
+- **Página** `/perfil/<apelido>` (fora do Google): capa, foto, nome, @apelido, "Segue você", bio, localização, site,
+  "Entrou em…", Seguindo e Seguidores (listas em `/perfil/<apelido>/seguindo` e `/seguidores`), Seguir ou
+  Compartilhar/Editar perfil, e as abas **Figurinhas** (mais novas) e **Populares** (mais enviadas).
+- **Feed:** as figurinhas de quem tem perfil mostram foto, nome e **Seguir** no modo Assistir. A aba **Seguindo**
+  (`/feed?aba=seguindo`) mostra as de quem a conta segue, das mais novas para as mais velhas.
+- **Foto e capa:** o navegador recorta (arrastar e aproximar) e manda um JPEG novo, sem os metadados da original
+  ([lib/profile-image.ts](lib/profile-image.ts)): foto 400×400, capa 1500×500. O servidor confere o arquivo de verdade
+  e grava no R2 em `perfis/<conta>/`, com nome novo a cada troca; a antiga é apagada.
+- **Denúncia:** o "…" do perfil tem **Denunciar** (`POST /api/perfis/<apelido>/denunciar`). Como nos comentários, só
+  denúncia de conta tira a foto e a capa do ar (`profiles."imagesHiddenAt"`): uma de conta confiável com motivo grave,
+  2 graves ou 3 de contas diferentes. Enquanto isso o perfil mostra a inicial e a capa padrão, e o dono não troca as
+  imagens. Para devolver depois de revisar: `UPDATE profiles SET "imagesHiddenAt" = NULL WHERE handle = '<apelido>'`.
+- **Desativar** apaga o perfil, quem seguia, as denúncias e a foto e a capa do R2.
+
+API: `GET/PUT/DELETE /api/perfil`, `PUT/DELETE /api/perfil/imagem`, `PUT/DELETE /api/perfis/<apelido>/seguir`,
+`GET /api/perfis/<apelido>/pessoas?lista=seguidores|seguindo`. O feed consulta as colunas novas: rode
+`npm run migrate` **antes** do deploy, senão o feed não carrega.
 
 ## Moderação
 

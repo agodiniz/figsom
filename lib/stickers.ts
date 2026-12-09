@@ -282,6 +282,8 @@ function creatorColumn(sql: Sql, stickerId: SqlFragment, viewer: string | null) 
     SELECT json_build_object(
       'handle', stat_pr.handle,
       'name', stat_cu.name,
+      'displayName', stat_pr."displayName",
+      'avatarUrl', CASE WHEN stat_pr."imagesHiddenAt" IS NULL THEN stat_pr."avatarUrl" END,
       'following', EXISTS (
         SELECT 1 FROM follows stat_f WHERE stat_f."followerId" = ${viewer}::text AND stat_f."followedId" = stat_pr."userId"
       ),
@@ -345,6 +347,42 @@ export async function listCreatorStickers(
   } catch (error) {
     unstable_rethrow(error)
     console.error("listCreatorStickers failed", safeErrorMessage(error))
+    return { stickers: [], databaseConfigured: true, error: "Não foi possível carregar as figurinhas.", nextCursor: null }
+  }
+}
+
+/** Quantas a aba "Populares" do perfil mostra (sem paginar). */
+export const POPULAR_LIMIT = 48
+
+/**
+ * Aba "Populares" do perfil: as figurinhas públicas da conta mais mandadas pelo WhatsApp e, empatadas, com mais
+ * reações. Sem cursor: só as POPULAR_LIMIT primeiras.
+ */
+export async function listPopularCreatorStickers(ownerId: string, viewer: string | null): Promise<GalleryResult> {
+  await io()
+  const sql = getSql()
+  if (!sql) return { stickers: [], databaseConfigured: false, error: null, nextCursor: null }
+  try {
+    const rows = (await sql`
+      SELECT page.*,
+        ${stickerStatsColumns(sql, sql`page.id`, viewer)}
+      FROM (
+        SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s."sealedUrl", s.duration, s."createdAt",
+          s.category, s."userId",
+          (SELECT count(*) FROM sticker_sends ss WHERE ss."stickerId" = s.id) AS sends,
+          (SELECT count(*) FROM sticker_reactions sr WHERE sr."stickerId" = s.id) AS reactions
+        FROM stickers s
+        WHERE s."userId" = ${ownerId} AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
+          AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
+        ORDER BY sends DESC, reactions DESC, s."createdAt" DESC, s.id DESC
+        LIMIT ${POPULAR_LIMIT}
+      ) AS page
+      ORDER BY page.sends DESC, page.reactions DESC, page."createdAt" DESC, page.id DESC
+    `) as StickerRow[]
+    return { stickers: rows.map(mapSticker), databaseConfigured: true, error: null, nextCursor: null }
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error("listPopularCreatorStickers failed", safeErrorMessage(error))
     return { stickers: [], databaseConfigured: true, error: "Não foi possível carregar as figurinhas.", nextCursor: null }
   }
 }

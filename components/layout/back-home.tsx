@@ -10,13 +10,14 @@ import { SESSION_ENTRY } from "@/lib/session-entry"
 /**
  * Voltar para o início, no topo das páginas de app/(internas).
  * Sem sessão, o início é a landing (/). Com sessão, é /criar. Em /criar o link some: navegar de novo
- * recarregaria o editor e perderia o vídeo. Enquanto a sessão carrega, o href fica / (igual ao HTML do servidor).
+ * recarregaria o editor e perderia o vídeo. No perfil (/perfil...) também some: ele tem o próprio voltar, como no X. Enquanto a sessão carrega, o href fica / (igual ao HTML do servidor).
  */
 export function BackHome() {
   const pathname = usePathname()
   const { data: session, isPending } = authClient.useSession()
   const creating = pathname.startsWith("/criar")
   if (session && creating) return null
+  if (pathname === "/perfil" || pathname.startsWith("/perfil/")) return null
 
   return (
     <Link
