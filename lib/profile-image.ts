@@ -14,16 +14,71 @@ export type Crop = { scale: number; x: number; y: number }
 export async function loadImage(file: File): Promise<HTMLImageElement> {
   if (!file.type.startsWith("image/")) throw new Error("Escolha uma imagem (JPG, PNG ou WebP).")
   if (file.size > 20_000_000) throw new Error("Essa imagem é grande demais. Escolha uma de até 20 MB.")
-  const url = URL.createObjectURL(file)
   try {
-    const image = new Image()
-    image.decoding = "async"
-    image.src = url
+    return await decodeUrl(URL.createObjectURL(await normalize(file)))
+  } catch {
+    throw new Error("Não consegui abrir essa imagem. Tenta outra.")
+  }
+}
+
+/** Maior lado da cópia que o recorte usa: sobra para a capa (1500 px) e poupa memória no celular. */
+export const MAX_SOURCE_SIDE = 2000
+
+/**
+ * Foto de celular chega enorme (12 a 48 MP) e girada pelo EXIF. No Safari do iPhone o tamanho que a imagem informa
+ * nem sempre bate com o que ela desenha, e o recorte saía deslocado, com uma faixa preta. Aqui a foto é desenhada já
+ * de pé e reduzida num canvas; dessa cópia em diante tamanho e desenho sempre batem.
+ */
+async function normalize(file: File): Promise<Blob> {
+  const source = await openSource(file)
+  try {
+    const fit = Math.min(1, MAX_SOURCE_SIDE / Math.max(source.width, source.height))
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.max(1, Math.round(source.width * fit))
+    canvas.height = Math.max(1, Math.round(source.height * fit))
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("sem canvas")
+    context.imageSmoothingQuality = "high"
+    context.drawImage(source.drawable, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92))
+    if (!blob) throw new Error("sem blob")
+    return blob
+  } finally {
+    source.close()
+  }
+}
+
+type Source = { drawable: CanvasImageSource; width: number; height: number; close: () => void }
+
+async function openSource(file: File): Promise<Source> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      // O bitmap já vem de pé (imageOrientation "from-image") e com largura e altura de pé.
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })
+      return { drawable: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() }
+    } catch {
+      // Navegador antigo: cai no <img>.
+    }
+  }
+  const image = await decodeUrl(URL.createObjectURL(file))
+  return {
+    drawable: image,
+    width: image.naturalWidth,
+    height: image.naturalHeight,
+    close: () => URL.revokeObjectURL(image.src),
+  }
+}
+
+async function decodeUrl(url: string): Promise<HTMLImageElement> {
+  const image = new Image()
+  image.decoding = "async"
+  image.src = url
+  try {
     await image.decode()
     return image
-  } catch {
+  } catch (problem) {
     URL.revokeObjectURL(url)
-    throw new Error("Não consegui abrir essa imagem. Tenta outra.")
+    throw problem
   }
 }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Slider } from "@/components/ui/slider"
 import { clampCrop, coverScale, renderCrop, type Crop } from "@/lib/profile-image"
@@ -27,13 +27,14 @@ export function ImageCropper({
   const [crop, setCrop] = useState<Crop>({ scale: base, x: 0, y: 0 })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const frameRef = useRef<HTMLDivElement>(null)
   const [frameWidth, setFrameWidth] = useState(0)
   const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null)
 
-  useEffect(() => {
-    const node = frameRef.current
+  // Ref de callback: o diálogo monta o conteúdo depois do primeiro efeito, e um useEffect com useRef via o quadro
+  // ainda nulo e nunca media a largura. Aí a imagem ficava com o centro no canto do quadro.
+  const frameRef = useCallback((node: HTMLDivElement | null) => {
     if (!node) return
+    setFrameWidth(node.getBoundingClientRect().width)
     const observer = new ResizeObserver(([entry]) => setFrameWidth(entry.contentRect.width))
     observer.observe(node)
     return () => observer.disconnect()
