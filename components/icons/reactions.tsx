@@ -3,7 +3,7 @@
 import { motion, type Variants } from "motion/react"
 import { createAnimatedIcon, origin } from "@/components/icons/create-animated-icon"
 import type { Reaction } from "@/lib/reactions"
-import type { IconComponent } from "@/components/icons/animated-icon"
+import { AnimatedIcon, type IconComponent } from "@/components/icons/animated-icon"
 
 /* Ícones das reações às figurinhas (lib/reactions.ts), com os paths do lucide (heart, laugh, flame, frown, angry). */
 
@@ -123,4 +123,12 @@ export const REACTION_ICONS: Record<Reaction, IconComponent> = {
   uau: WowIcon,
   triste: SadIcon,
   raiva: AngryIcon,
+}
+
+/**
+ * O ícone de uma reação pelo id. Componentes de servidor usam este: lá REACTION_ICONS é só uma referência de cliente,
+ * e REACTION_ICONS[id] chega undefined no navegador (React #130).
+ */
+export function ReactionIcon({ reaction, size }: { reaction: Reaction; size?: number }) {
+  return <AnimatedIcon icon={REACTION_ICONS[reaction]} size={size} />
 }

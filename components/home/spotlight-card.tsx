@@ -3,7 +3,7 @@ import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { SendDialog } from "@/components/gallery/sticker-card"
 import { StickerCover } from "@/components/home/sticker-cover"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
-import { REACTION_ICONS } from "@/components/icons/reactions"
+import { ReactionIcon } from "@/components/icons/reactions"
 import { SendIcon } from "@/components/icons/send"
 import { PlayIcon } from "@/components/icons/play"
 import type { Spotlight, SpotlightEvent } from "@/lib/home-activity"
@@ -135,7 +135,7 @@ function EventAvatar({ event }: { event: SpotlightEvent }) {
           className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full text-white ring-2 ring-white"
           style={{ backgroundColor: info.color }}
         >
-          <AnimatedIcon icon={REACTION_ICONS[event.reaction]} size={12} />
+          <ReactionIcon reaction={event.reaction} size={12} />
         </span>
       </span>
     )
