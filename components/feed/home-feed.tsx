@@ -16,8 +16,10 @@ import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { categoryLabel } from "@/lib/categories"
 import { formatClock } from "@/lib/format"
 import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
-import { trackFeed } from "@/lib/analytics"
-import type { FeedSurface } from "@/lib/feed-analytics"
+import { trackFeed, trackFeedView } from "@/lib/analytics"
+import { FEED_VIEW_AFTER_MS, type FeedSurface } from "@/lib/feed-analytics"
+import { markSeen } from "@/lib/seen-stickers"
+import { recordSignal } from "@/lib/sticker-signals"
 import { categoryTag, tagPath } from "@/lib/tags"
 import type { Sticker } from "@/lib/types"
 
@@ -34,6 +36,8 @@ const CARD_VIDEO_STATE_EVENT = "figsom:cartao-video"
 let cardVideo: HTMLVideoElement | null = null
 /** O id da figurinha cujo cartão está com o <video>. */
 let cardVideoOwner: string | null = null
+/** A figurinha que está no <video> é da própria conta (não conta para a nota). */
+let cardVideoMine = false
 /**
  * Som ligado: a pessoa deu play num cartão. Daí em diante, o cartão que passa pelo meio da tela toca sozinho, com
  * som, como no Instagram. Pausar desliga.
@@ -52,6 +56,18 @@ function sharedCardVideo() {
   video.className = "pointer-events-none absolute inset-0 size-full object-cover"
   const notify = () => window.dispatchEvent(new Event(CARD_VIDEO_STATE_EVENT))
   for (const type of ["play", "playing", "pause", "emptied", "error"]) video.addEventListener(type, notify)
+  // O vídeo deu a volta com som: ouviu o áudio até o fim (sinal da nota e vista completa da conta).
+  let lastTime = 0
+  video.addEventListener("loadstart", () => {
+    lastTime = 0
+  })
+  video.addEventListener("timeupdate", () => {
+    if (video.currentTime + 0.3 < lastTime && !video.muted && cardVideoOwner) {
+      if (!cardVideoMine) recordSignal(cardVideoOwner, "completo")
+      markSeen(cardVideoOwner, true)
+    }
+    lastTime = video.currentTime
+  })
   cardVideo = video
   return video
 }
@@ -242,6 +258,7 @@ function FeedCard({
         player.pause()
         viaProxyRef.current = false
         cardVideoOwner = sticker.id
+        cardVideoMine = Boolean(sticker.isMine)
         player.src = mediaSrc(sticker.videoUrl)
         // Por baixo dos botões do cartão (o de abrir e o play), por cima da capa.
         box.insertBefore(player, box.querySelector("[data-card-open]"))
@@ -295,6 +312,29 @@ function FeedCard({
     window.addEventListener(CARD_PLAYING_EVENT, onOther)
     return () => window.removeEventListener(CARD_PLAYING_EVENT, onOther)
   }, [sticker.id])
+
+  // Vista: 1 s com 60% do cartão na tela (feed_figurinha_vista, sinal da nota e o "já vi" do feed).
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box || typeof IntersectionObserver === "undefined") return
+    let timer: number | undefined
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        window.clearTimeout(timer)
+        if (!entry.isIntersecting) return
+        timer = window.setTimeout(() => {
+          trackFeedView(sticker, { superficie: surface, posicao: position })
+          markSeen(sticker.id)
+        }, FEED_VIEW_AFTER_MS)
+      },
+      { threshold: 0.6 },
+    )
+    observer.observe(box)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(timer)
+    }
+  }, [position, sticker, surface])
 
   // Saiu da tela: para. Com o som ligado, o cartão que passa pelo meio da tela começa a tocar sozinho.
   useEffect(() => {

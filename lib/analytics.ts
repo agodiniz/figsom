@@ -1,6 +1,8 @@
 "use client"
 
 import posthog from "posthog-js"
+import { signalFromEvent } from "@/lib/feed-ranking"
+import { recordSignal } from "@/lib/sticker-signals"
 import {
   depthMilestone,
   feedStickerProps,
@@ -140,6 +142,9 @@ export function appPathBefore(here: string): string | null {
 
 /** Evento de uma figurinha do feed, com as propriedades comuns (figurinha_id, autor_id, categoria, superficie...). */
 export function trackFeed(event: FeedClientEvent, sticker: FeedStickerLike, spot: FeedSpot | null, extras?: Properties) {
+  // O mesmo evento vira sinal para a nota do algoritmo (lib/ranking.ts), mesmo sem PostHog. A própria figurinha não conta.
+  const signal = sticker.isMine ? null : signalFromEvent(event, extras)
+  if (signal) recordSignal(sticker.id, signal)
   track(event, { ...feedStickerProps(sticker, spot), ...extras })
 }
 

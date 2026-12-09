@@ -1,0 +1,102 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import {
+  decodeRankedCursor,
+  encodeRankedCursor,
+  newSessionId,
+  parseSignals,
+  personalScore,
+  rankFeed,
+  seededRandom,
+  signalFromEvent,
+  type Candidate,
+} from "../lib/feed-ranking.ts"
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
+
+function candidate(n: number, extra: Partial<Candidate> = {}): Candidate {
+  return {
+    id: ID(n),
+    category: "memes",
+    creator: null,
+    house: true,
+    createdAt: 0,
+    quality: 0.1,
+    exposure: 0,
+    trend: 0,
+    followed: false,
+    seen: false,
+    categoryTaste: 0,
+    ...extra,
+  }
+}
+
+test("seededRandom é estável e fica entre 0 e 1", () => {
+  assert.equal(seededRandom("a", "b"), seededRandom("a", "b"))
+  assert.notEqual(seededRandom("a", "b"), seededRandom("c", "b"))
+  for (let n = 0; n < 50; n += 1) {
+    const value = seededRandom("seed", ID(n))
+    assert.ok(value >= 0 && value < 1)
+  }
+})
+
+test("a nota manda: a figurinha muito melhor vem antes, qualquer que seja a sorte", () => {
+  const list = [candidate(1, { quality: 0.05 }), candidate(2, { quality: 0.5 })]
+  for (const seed of ["a", "b", "c", "d"]) assert.equal(rankFeed(list, seed, 10)[0], ID(2))
+})
+
+test("já vista vai para o fim; de quem segue e da categoria preferida sobem", () => {
+  const seen = candidate(1, { quality: 0.3, seen: true })
+  const plain = candidate(2, { quality: 0.1 })
+  assert.ok(personalScore(plain, "s") > personalScore(seen, "s"))
+  const followed = candidate(3, { followed: true })
+  const taste = candidate(4, { categoryTaste: 1 })
+  const base = candidate(5)
+  assert.ok(personalScore({ ...followed, id: base.id }, "s") > personalScore(base, "s"))
+  assert.ok(personalScore({ ...taste, id: base.id }, "s") > personalScore(base, "s"))
+})
+
+test("rankFeed corta no limite e não repete", () => {
+  const list = Array.from({ length: 30 }, (_, n) => candidate(n))
+  const ids = rankFeed(list, "x", 10)
+  assert.equal(ids.length, 10)
+  assert.equal(new Set(ids).size, 10)
+})
+
+test("sinais do pedido: confere id e tipo e soma uma vez por tipo", () => {
+  const counts = parseSignals({
+    sinais: [
+      { id: ID(1), tipo: "impressao" },
+      { id: ID(1), tipo: "impressao" },
+      { id: ID(1), tipo: "completo" },
+      { id: "x", tipo: "play" },
+      { id: ID(2), tipo: "hack" },
+      { id: ID(2), tipo: "pulo" },
+    ],
+  })
+  assert.deepEqual(counts?.get(ID(1)), { impressions: 1, plays: 0, completes: 1, skips: 0 })
+  assert.deepEqual(counts?.get(ID(2)), { impressions: 0, plays: 0, completes: 0, skips: 1 })
+  assert.equal(counts?.size, 2)
+  assert.equal(parseSignals({ sinais: [] }), null)
+  assert.equal(parseSignals(null), null)
+  assert.equal(parseSignals({ sinais: Array.from({ length: 51 }, () => ({ id: ID(1), tipo: "play" })) }), null)
+})
+
+test("eventos do feed viram sinais", () => {
+  assert.equal(signalFromEvent("feed_figurinha_vista", undefined), "impressao")
+  assert.equal(signalFromEvent("feed_audio_tocado", {}), "play")
+  assert.equal(signalFromEvent("feed_figurinha_tempo", { audio_completo: true, segundos_visivel: 1 }), "completo")
+  assert.equal(signalFromEvent("feed_figurinha_tempo", { audio_completo: false, segundos_visivel: 1.5, segundos_audio: 0 }), "pulo")
+  assert.equal(signalFromEvent("feed_figurinha_tempo", { audio_completo: false, segundos_visivel: 2, segundos_audio: 1.5 }), null)
+  assert.equal(signalFromEvent("feed_figurinha_tempo", { audio_completo: false, segundos_visivel: 8, segundos_audio: 0 }), null)
+  assert.equal(signalFromEvent("feed_reagiu", {}), null)
+})
+
+test("cursor do feed ranqueado", () => {
+  const session = newSessionId()
+  assert.deepEqual(decodeRankedCursor(encodeRankedCursor(session, 24)), { session, offset: 24 })
+  assert.equal(decodeRankedCursor(encodeRankedCursor("curta", 24)), null)
+  assert.equal(decodeRankedCursor(encodeRankedCursor(session, -1)), null)
+  assert.equal(decodeRankedCursor("lixo"), null)
+  assert.equal(decodeRankedCursor(null), null)
+})

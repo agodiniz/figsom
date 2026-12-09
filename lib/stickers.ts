@@ -1,3 +1,4 @@
+import { after } from "next/server"
 import { unstable_rethrow } from "next/navigation"
 import { io } from "next/cache"
 import { getSql } from "@/lib/db"
@@ -9,6 +10,8 @@ import { parseCreator } from "@/lib/profiles"
 import { tagCategory } from "@/lib/tags"
 import { isReaction, parseReactionList, TASTE_REACTIONS, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
+import { decodeRankedCursor, encodeRankedCursor, newSessionId } from "@/lib/feed-ranking"
+import { buildSession, maybeRefreshScores, readSession, SESSION_SIZE } from "@/lib/ranking"
 
 type StickerRow = {
   id: string
@@ -41,8 +44,6 @@ const SEED = /^[a-z0-9]{8,16}$/
 const SORT_KEY = /^[0-3][0-9a-f]{32}$/
 /** Categorias preferidas da conta que puxam figurinhas para a frente. */
 const FAVORITE_CATEGORIES = 3
-/** Publicadas há menos que isso, e ainda não vistas, vêm antes das outras. */
-const NEW_STICKER_DAYS = 7
 
 /** Semente nova a cada visita: o feed vem misturado e cada carregamento sai numa ordem diferente. */
 export function newFeedSeed() {
@@ -133,14 +134,12 @@ export async function listStickers(
     const pattern = filters.search ? likePattern(filters.search) : null
     const tag = filters.tag ?? null
     const tagCat = tag ? tagCategory(tag) : null
+    // Sem busca, tag, link nem categoria: o feed ranqueado (lib/ranking.ts), com a nota de cada figurinha.
+    if (!pattern && !filters.sourceLink && !tag && !filters.category) return await rankedStickers(sql, filters, limit)
     const cursor = decodeCursor(filters.cursor)
     // Um cursor inválido recomeça do zero com outra mistura, em vez de dar erro.
     const seed = cursor?.seed ?? newFeedSeed()
-    // Busca e tag mostram tudo na mesma faixa: quem procura pode estar atrás justamente de uma que já viu.
-    const ranked = !pattern && !filters.sourceLink && !tag
-    const seen = ranked ? (filters.seen ?? []) : []
-    const userId = ranked ? (filters.userId ?? null) : null
-    const favorites = cursor ? cursor.favorites : ranked ? await favoriteCategories(sql, userId) : []
+    const favorites: string[] = []
     // A reação de quem pede aparece também na busca (lá a conta não ordena nada).
     const viewer = filters.userId ?? null
     // Envios, reações e comentários ficam por fora da página já cortada: só contam as figurinhas que vão aparecer.
@@ -150,20 +149,7 @@ export async function listStickers(
       FROM (
         SELECT * FROM (
           SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "userId",
-            (CASE
-              WHEN NOT ${ranked}::boolean THEN '2'
-              WHEN lower(left(id, 8)) = ANY(${seen}::text[]) THEN '3'
-              WHEN ${userId}::text IS NOT NULL AND EXISTS (
-                SELECT 1 FROM sticker_views v WHERE v."userId" = ${userId} AND v."stickerId" = stickers.id
-              ) THEN '3'
-              -- De quem a conta segue: antes das sugestões ("Para você" mistura as duas).
-              WHEN ${userId}::text IS NOT NULL AND "userId" IS NOT NULL AND EXISTS (
-                SELECT 1 FROM follows f WHERE f."followerId" = ${userId} AND f."followedId" = stickers."userId"
-              ) THEN '0'
-              WHEN "createdAt" > now() - make_interval(days => ${NEW_STICKER_DAYS}) THEN '0'
-              WHEN category = ANY(${favorites}::text[]) THEN '1'
-              ELSE '2'
-            END || md5(id || ${seed}::text)) COLLATE "C" AS "sortKey"
+            ('2' || md5(id || ${seed}::text)) COLLATE "C" AS "sortKey"
           FROM stickers
           WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
             -- Arquivo ainda no Vercel Blob suspenso (as enviadas pelo app antes do R2): fora do feed até migrar.
@@ -210,6 +196,53 @@ export async function listStickers(
       error: "Não foi possível carregar o feed.",
       nextCursor: null,
     }
+  }
+}
+
+/**
+ * O feed ranqueado ("Para você", o mosaico do Explorar e a home): na primeira página, monta a ordem da visita inteira
+ * com a nota de cada figurinha e o gosto de quem vê (lib/ranking.ts) e guarda em feed_sessions; as páginas seguintes
+ * cortam dessa lista. Quando ela acaba, monta outra sem as que já foram. De tempos em tempos, depois de responder,
+ * recalcula as notas.
+ */
+async function rankedStickers(sql: Sql, filters: GalleryFilters, limit: number): Promise<GalleryResult> {
+  const viewerId = filters.userId ?? null
+  const cursor = decodeRankedCursor(filters.cursor)
+  let session = cursor?.session ?? ""
+  let offset = cursor?.offset ?? 0
+  let ids = cursor ? await readSession(sql, cursor.session) : null
+  if (!ids || offset >= ids.length) {
+    // Primeira página, visita que sumiu (aí recomeça) ou lista que acabou (aí continua sem as que já foram).
+    const exclude = ids && offset >= ids.length ? ids : []
+    offset = 0
+    session = newSessionId()
+    const viewer = { userId: viewerId, seen: filters.seen ?? [], favorites: await favoriteCategories(sql, viewerId) }
+    ids = await buildSession(sql, session, viewer, exclude)
+  }
+  after(maybeRefreshScores)
+  const pageIds = ids.slice(offset, offset + limit)
+  const rows = pageIds.length
+    ? ((await sql`
+        SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s."sealedUrl", s.duration, s."createdAt",
+          s.category, s."userId",
+          ${stickerStatsColumns(sql, sql`s.id`, viewerId)}
+        FROM stickers s
+        WHERE s.id = ANY(${pageIds}::text[]) AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
+      `) as StickerRow[])
+    : []
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const page = pageIds.flatMap((id) => {
+    const row = byId.get(id)
+    return row ? [mapSticker(row)] : []
+  })
+  const next = offset + limit
+  // Ainda tem na lista, ou a lista encheu (pode haver mais figurinhas fora dela).
+  const more = next < ids.length || (ids.length >= SESSION_SIZE && pageIds.length > 0)
+  return {
+    stickers: page,
+    databaseConfigured: true,
+    error: null,
+    nextCursor: more ? encodeRankedCursor(session, Math.min(next, ids.length)) : null,
   }
 }
 
