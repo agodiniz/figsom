@@ -42,6 +42,7 @@ export function CommentsButton({
   bubbleClassName,
   iconSize,
   listen = false,
+  hideEmptyLabel = false,
 }: {
   sticker: Sticker
   poster: string
@@ -53,6 +54,8 @@ export function CommentsButton({
    * prévia do toque longo, que nunca ficam abertos juntos.
    */
   listen?: boolean
+  /** Sem comentários, só o ícone (a barra do cartão do feed, como no X). */
+  hideEmptyLabel?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const spot = useFeedSpot()
@@ -95,7 +98,7 @@ export function CommentsButton({
             <AnimatedIcon icon={MessageCircleIcon} size={iconSize} />
           </span>
           <span className="text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums">
-            {count > 0 ? formatCount(count) : "Comentar"}
+            {count > 0 ? formatCount(count) : hideEmptyLabel ? "" : "Comentar"}
           </span>
         </button>
       }

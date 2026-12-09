@@ -124,6 +124,7 @@ Nenhum evento leva o texto de um comentário, de uma denúncia ou de uma busca. 
 | `feed_audio_tocado` | O primeiro play com som de cada vez que a figurinha fica na tela do modo Assistir, ou o primeiro toque no play de um cartão do /feed | `iniciado_por` (`toque`, `autoplay`: o som da sessão já estava ligado), `duracao_audio`, `no_cartao` (`true`: tocou no cartão do /feed, sem abrir a tela cheia) | Navegador |
 | `feed_figurinha_aberta` | O modo Assistir abriu numa figurinha | `origem` (`feed` do mosaico do /explorar, `para_voce` e `seguindo` do /feed, `link`, `compartilhamento`, `home`, `pacote`, `minhas`, `perfil`), `canal` quando veio de compartilhamento, `via` no /feed (`toque`: tocou na figurinha de um cartão, fora do play) | Navegador |
 | `feed_aba_trocada` | Trocou entre "Para você" e "Seguindo" no /feed | `aba` (para onde: `para_voce`, `seguindo`), `de_aba`, `no_assistir` (trocou pelas abas do modo Assistir). Não tem as comuns | Navegador |
+| `feed_atualizado` | Puxou para baixo no topo do /feed ou do /explorar e soltou para atualizar | `superficie` (`para_voce`, `seguindo`, `mosaico`). Não tem as comuns | Navegador |
 | `feed_rolado` | A cada 10 posições novas, no mosaico e no modo Assistir | `superficie`, `profundidade` (10, 20...). Não tem as comuns | Navegador |
 
 Só o modo Assistir toca com som, então tempo e áudio saem só dele. No mosaico os destaques tocam mudos.

@@ -59,6 +59,7 @@ export type FeedClientEvent =
   | "feed_busca_feita"
   | "feed_busca_resultado_aberto"
   | "feed_aba_trocada"
+  | "feed_atualizado"
   | "feed_tag_aberta"
   | "feed_denuncia_aberta"
   | "perfil_aberto"

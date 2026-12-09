@@ -104,7 +104,7 @@ export function ReactionButton({
   bubbleClassName,
 }: {
   sticker: Sticker
-  layout: "rail" | "row"
+  layout: "rail" | "row" | "bar"
   className: string
   bubbleClassName: string
 }) {
@@ -142,7 +142,8 @@ export function ReactionPicker({
   /** `via`: toque no botão ou segurar e escolher (para o evento do PostHog). */
   react: (next: Reaction | null, via: ReactionVia) => boolean
   title: string
-  layout: "rail" | "row" | "inline"
+  /** "bar": linha de ações do cartão do feed, como no X (ícone e número lado a lado, sem "Reagir" quando zerado). */
+  layout: "rail" | "row" | "inline" | "bar"
   className: string
   bubbleClassName?: string
   testId?: string
@@ -364,7 +365,7 @@ export function ReactionPicker({
               </AnimatePresence>
             </span>
             <span className="text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums">
-              {state.count > 0 ? formatCount(state.count) : "Reagir"}
+              {state.count > 0 ? formatCount(state.count) : layout === "bar" ? "" : "Reagir"}
             </span>
           </>
         )}

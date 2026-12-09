@@ -49,3 +49,41 @@ export function GalleryMessage({
     </div>
   )
 }
+
+/**
+ * Carregando o /feed: a barra das abas e cartões no mesmo formato dos de verdade (quem fez, a figurinha quadrada, o
+ * título, a #tag e a barra de ações), para a página não pular quando eles chegam.
+ */
+export function FeedSkeleton() {
+  return (
+    <div aria-hidden="true" data-testid="feed-skeleton">
+      <div className="-mx-4 mb-4 flex h-11 items-center justify-center gap-6 border-b border-[#111B21]/8 px-4">
+        <div className="h-4 w-20 animate-pulse rounded-full bg-black/8" />
+        <div className="h-4 w-20 animate-pulse rounded-full bg-black/5" />
+      </div>
+      <ul className="mx-auto grid max-w-xl divide-y divide-[#111B21]/10">
+        {Array.from({ length: 2 }, (_, index) => (
+          <li key={index} className="grid gap-3 py-5 first:pt-0">
+            <div className="flex items-center gap-2.5 px-1">
+              <div className="size-9 shrink-0 animate-pulse rounded-full bg-black/8" />
+              <div className="grid gap-1.5">
+                <div className="h-3.5 w-36 animate-pulse rounded-full bg-black/8" />
+                <div className="h-3 w-20 animate-pulse rounded-full bg-black/5" />
+              </div>
+            </div>
+            <div className="-mx-4 aspect-square animate-pulse bg-black/5 sm:mx-0 sm:rounded-3xl" />
+            <div className="grid gap-2 px-1">
+              <div className="h-4 w-4/5 animate-pulse rounded-full bg-black/8" />
+              <div className="h-3 w-16 animate-pulse rounded-full bg-black/5" />
+              <div className="mt-2 flex justify-between pr-1">
+                {Array.from({ length: 5 }, (_, action) => (
+                  <div key={action} className="size-6 animate-pulse rounded-full bg-black/6" />
+                ))}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

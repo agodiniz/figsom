@@ -3,8 +3,9 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { redirect } from "next/navigation"
 import { FeedOpened } from "@/components/feed/feed-opened"
+import { PullToRefresh } from "@/components/layout/pull-to-refresh"
 import { FeedHeader, HomeFeed } from "@/components/feed/home-feed"
-import { GalleryMessage, GallerySkeleton } from "@/components/gallery/gallery-state"
+import { FeedSkeleton, GalleryMessage } from "@/components/gallery/gallery-state"
 import { getCurrentUser } from "@/lib/auth"
 import { followingCount, myHandle } from "@/lib/profiles-db"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
@@ -24,7 +25,7 @@ function first(value: string | string[] | undefined) {
 }
 
 /**
- * O feed, como a home do Instagram: "Para você" (quem a conta segue e sugestões) e "Seguindo". Ao rolar, entra no
+ * O feed, como a home do Instagram: "Para você" (quem a conta segue e sugestões) e "Seguindo". Puxar no topo atualiza. Tocar na figurinha abre o
  * modo Assistir. A grade com busca (o feed antigo) virou o /explorar: links antigos com ?q=, ?categoria= ou ?tag= vão
  * para lá.
  */
@@ -35,9 +36,11 @@ export default function FeedPage({ searchParams }: { searchParams: SearchParams 
         Feed
       </h1>
       <FeedOpened surface="para_voce" />
-      <Suspense fallback={<GallerySkeleton dense />}>
-        <FeedSection searchParams={searchParams} />
-      </Suspense>
+      <PullToRefresh surface="para_voce">
+        <Suspense fallback={<FeedSkeleton />}>
+          <FeedSection searchParams={searchParams} />
+        </Suspense>
+      </PullToRefresh>
     </section>
   )
 }

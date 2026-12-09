@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import { FeedOpened } from "@/components/feed/feed-opened"
+import { PullToRefresh } from "@/components/layout/pull-to-refresh"
 import { GallerySection, type GallerySearchParams } from "@/components/gallery/gallery-section"
 import { GallerySkeleton } from "@/components/gallery/gallery-state"
 
@@ -20,9 +21,11 @@ export default function ExplorarPage({ searchParams }: { searchParams: GallerySe
         Explorar
       </h1>
       <FeedOpened surface="mosaico" />
-      <Suspense fallback={<GallerySkeleton dense />}>
-        <GallerySection searchParams={searchParams} />
-      </Suspense>
+      <PullToRefresh surface="mosaico">
+        <Suspense fallback={<GallerySkeleton dense />}>
+          <GallerySection searchParams={searchParams} />
+        </Suspense>
+      </PullToRefresh>
     </section>
   )
 }

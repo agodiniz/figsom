@@ -2,6 +2,8 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { FeedSpotProvider } from "@/components/feed/feed-spot"
+import { StickerActions } from "@/components/feed/sticker-actions"
 import { FeedTabs, type FeedTab } from "@/components/feed/feed-tabs"
 import { FeedWatch } from "@/components/feed/feed-watch"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
@@ -12,7 +14,7 @@ import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { useAccountViews } from "@/hooks/use-account-views"
 import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { categoryLabel } from "@/lib/categories"
-import { formatClock, formatCount } from "@/lib/format"
+import { formatClock } from "@/lib/format"
 import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
 import { trackFeed } from "@/lib/analytics"
 import type { FeedSurface } from "@/lib/feed-analytics"
@@ -325,24 +327,20 @@ function FeedCard({
       </div>
       <div className="px-1">
         <h2 className="line-clamp-2 text-base leading-snug font-bold">{title}</h2>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#111B21]/60">
-          {category && sticker.category ? (
-            <Link href={tagPath(categoryTag(sticker.category), "cartao")} className="font-semibold text-[#008069] hover:underline">
-              #{categoryTag(sticker.category)}
-            </Link>
-          ) : null}
-          {sticker.reactionCount ? <span className="tabular-nums">♥ {formatCount(sticker.reactionCount)}</span> : null}
-          {sticker.commentCount ? (
-            <span className="tabular-nums">
-              {formatCount(sticker.commentCount)} {sticker.commentCount === 1 ? "comentário" : "comentários"}
-            </span>
-          ) : null}
-          {sticker.sendCount ? (
-            <span className="tabular-nums">
-              ↗ {formatCount(sticker.sendCount)} {sticker.sendCount === 1 ? "envio" : "envios"}
-            </span>
-          ) : null}
-        </div>
+        {category && sticker.category ? (
+          <Link
+            href={tagPath(categoryTag(sticker.category), "cartao")}
+            className="mt-1 inline-block text-[13px] font-semibold text-[#008069] hover:underline"
+          >
+            #{categoryTag(sticker.category)}
+          </Link>
+        ) : null}
+        {/* Rodapé como o do X: reagir, comentar, mandar no WhatsApp (com os envios), salvar e compartilhar. */}
+        <FeedSpotProvider value={{ superficie: surface, posicao: position }}>
+          <div className="mt-1">
+            <StickerActions sticker={sticker} poster={poster} layout="bar" />
+          </div>
+        </FeedSpotProvider>
       </div>
     </article>
   )
