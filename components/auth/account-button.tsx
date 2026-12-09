@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { HeartIcon } from "@/components/icons/heart"
+import { BookmarkIcon } from "@/components/icons/bookmark"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { LogoutIcon } from "@/components/icons/logout"
@@ -28,7 +29,7 @@ function initials(name: string | null | undefined, email: string) {
 
 /**
  * No cabeçalho, o lugar da conta é um avatar. Visitante vê o avatar vazio (e "Entrar" no desktop);
- * quem entrou vê a foto ou as iniciais, que abrem o menu com o e-mail, a Carteira e o "Sair". Sem o
+ * quem entrou vê a foto ou as iniciais, que abrem o menu com o e-mail, os Pacotes, a Carteira e o "Sair". Sem o
  * WhatsApp confirmado (conta não ativada), um ponto no avatar e o primeiro item do menu lembram de ativar.
  */
 export function AccountButton() {
@@ -135,6 +136,16 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
             >
               <AnimatedIcon icon={UserIcon} size={18} trigger="[role='menuitem']" />
               Meu perfil
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild>
+            <Link
+              href="/pacotes"
+              data-testid="account-packs"
+              className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+            >
+              <AnimatedIcon icon={BookmarkIcon} size={18} trigger="[role='menuitem']" />
+              Pacotes
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>

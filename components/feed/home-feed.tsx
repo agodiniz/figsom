@@ -7,7 +7,6 @@ import { FeedWatch } from "@/components/feed/feed-watch"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { PauseIcon } from "@/components/icons/pause"
 import { PlayIcon } from "@/components/icons/play"
-import { SearchIcon } from "@/components/icons/search"
 import { CreatorLine } from "@/components/profile/creator-line"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { useAccountViews } from "@/hooks/use-account-views"
@@ -168,20 +167,11 @@ export function HomeFeed({
   )
 }
 
-/** Barra do topo do feed: as abas e a lupa do Explorar. Gruda no topo ao rolar. */
+/** Barra do topo do feed: as abas. Gruda no topo ao rolar. O Explorar fica na barra de baixo. */
 export function FeedHeader({ tab }: { tab: FeedTab }) {
   return (
-    <div className="sticky top-[calc(4rem+var(--notice-height,0px))] z-20 -mx-4 mb-4 grid grid-cols-[2.75rem_1fr_2.75rem] items-center border-b border-[#111B21]/8 bg-[#FCF5EB]/90 px-4 backdrop-blur-md">
-      <span aria-hidden="true" />
+    <div className="sticky top-[calc(4rem+var(--notice-height,0px))] z-20 -mx-4 mb-4 flex h-11 items-center justify-center border-b border-[#111B21]/8 bg-[#FCF5EB]/90 px-4 backdrop-blur-md">
       <FeedTabs active={tab} />
-      <Link
-        href="/explorar"
-        aria-label="Explorar: buscar figurinhas, perfis e hashtags"
-        data-testid="feed-explore-link"
-        className="grid size-11 place-items-center rounded-full text-[#111B21] outline-none hover:bg-[#111B21]/5 focus-visible:ring-4 focus-visible:ring-[#25D366]/40"
-      >
-        <AnimatedIcon icon={SearchIcon} size={22} />
-      </Link>
     </div>
   )
 }
