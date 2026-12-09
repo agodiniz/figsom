@@ -14,6 +14,8 @@ export const BOT_PROTECTED_ROUTES = [
   { path: "/api/stickers/*/comentarios/*/denunciar", method: "POST" },
   { path: "/api/link-video", method: "POST" },
   { path: "/api/remocao", method: "POST" },
+  { path: "/api/perfil/imagem", method: "PUT" },
+  { path: "/api/perfis/*/denunciar", method: "POST" },
 ]
 
 /** Rotas do Better Auth (sem o /api/auth) que o plugin captcha confere. */

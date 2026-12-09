@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { BOT_PROTECTED_AUTH_PATHS, BOT_PROTECTED_ROUTES } from "../lib/bot-routes.ts"
 import { parseRemovalRequest } from "../lib/removal-request.ts"
 
@@ -40,4 +42,20 @@ test("rotas do BotID no login batem com as do Better Auth", () => {
     "/send-verification-email",
   ])
   assert.ok(BOT_PROTECTED_ROUTES.some((route) => route.path === "/api/stickers" && route.method === "POST"))
+})
+
+test("toda rota que chama blockBots está no desafio do navegador", () => {
+  const files = (readdirSync("app/api", { recursive: true }) as string[]).filter((file) => file.endsWith("route.ts"))
+  const missing: string[] = []
+  for (const file of files) {
+    const source = readFileSync(join("app/api", file), "utf8")
+    const path = "/api/" + file.replace(/\/?route\.ts$/, "").replace(/\[[^\]]+\]/g, "*")
+    for (const call of source.matchAll(/blockBots\(/g)) {
+      const before = source.slice(0, call.index)
+      const method = [...before.matchAll(/export async function (\w+)/g)].at(-1)?.[1]
+      if (!method) continue
+      if (!BOT_PROTECTED_ROUTES.some((route) => route.path === path && route.method === method)) missing.push(`${method} ${path}`)
+    }
+  }
+  assert.deepEqual(missing, [])
 })
