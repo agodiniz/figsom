@@ -178,7 +178,10 @@ async function codificar(lista, audio, destino, segundos) {
     "-map",
     "1:a:0",
     "-vf",
-    FILTRO,
+    // Taxa fixa e o último quadro repetido até o fim: sem isso, uma animação
+    // que termina num quadro longo (ex.: 2,9 s) acaba no início desse quadro
+    // e o MP4 sai mais curto que o áudio.
+    `${FILTRO},fps=25,tpad=stop_mode=clone:stop=-1`,
     "-af",
     `apad=whole_dur=${segundos.toFixed(3)}`,
     "-threads",
