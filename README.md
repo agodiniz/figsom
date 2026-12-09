@@ -364,6 +364,16 @@ Quem cria conectado vira dono (`userId`, em `sql/012_sticker_owner.sql`) e acha 
 outras pessoas, no site e no bot, e volta se virar pública. Criada sem conta, a figurinha não tem dono: não
 aparece em `/figurinhas` nem muda de visibilidade. Rode `npm run migrate` antes do deploy do site e do bot.
 
+## Perfil e seguir
+
+O perfil público é opcional (`sql/034_profiles_follows.sql`, regras em [lib/profiles.ts](lib/profiles.ts)). Em
+`/perfil` (**Meu perfil**, no menu da conta) a pessoa escolhe um @apelido; daí as figurinhas públicas dela mostram o
+@apelido e **Seguir** no modo Assistir, e ela ganha a página `/perfil/<apelido>` (fora do Google). Sem perfil, a conta
+continua anônima e ninguém segue. No feed, a aba **Seguindo** (`/feed?aba=seguindo`) mostra as figurinhas públicas de
+quem a conta segue, das mais novas para as mais velhas. Desativar apaga o perfil e quem seguia.
+API: `GET/PUT/DELETE /api/perfil` e `PUT/DELETE /api/perfis/<apelido>/seguir`. O feed consulta as tabelas novas:
+rode `npm run migrate` **antes** do deploy, senão o feed não carrega.
+
 ## Moderação
 
 Todo card tem **Denunciar** (bandeirinha no canto), com ou sem conta (`POST /api/stickers/<id>/denunciar`,

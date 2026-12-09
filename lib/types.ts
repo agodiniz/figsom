@@ -1,3 +1,4 @@
+import type { StickerCreator } from "@/lib/profiles"
 import type { Reaction } from "@/lib/reactions"
 
 export type Sticker = {
@@ -16,6 +17,8 @@ export type Sticker = {
   isHidden?: boolean
   /** Chave anônima do criador (hash do id da conta, lib/analytics-server.ts authorKey), para o `autor_id` dos eventos. Null sem dono. */
   author?: string | null
+  /** Quem fez, quando a conta tem perfil público (lib/profiles.ts). Sem perfil: null (continua anônima). */
+  creator?: StickerCreator | null
   /** Feita pela conta de quem vê (em "Minhas figurinhas"): sem "Denunciar". */
   isMine?: boolean
   /** Quantas vezes foi mandada pelo nosso WhatsApp (o bot guarda 6 meses). Só no feed público. */

@@ -8,9 +8,9 @@
 /**
  * Onde a figurinha estava: `mosaico` (grade do /feed), `assistir` (modo Assistir aberto da grade), `previa` (toque
  * longo), `pagina_figurinha` (/feed/<id>, o link compartilhado), e as listas que abrem o mesmo modo Assistir:
- * `home`, `pacote` e `minhas` ("Minhas figurinhas"). `outra`: fora dessas (o card antigo da galeria).
+ * `home`, `pacote`, `minhas` ("Minhas figurinhas"), `perfil` (/perfil/<apelido>) e `seguindo` (aba "Seguindo" do feed). `outra`: fora dessas (o card antigo da galeria).
  */
-export const FEED_SURFACES = ["mosaico", "assistir", "previa", "pagina_figurinha", "home", "pacote", "minhas", "outra"] as const
+export const FEED_SURFACES = ["mosaico", "assistir", "previa", "pagina_figurinha", "home", "pacote", "minhas", "perfil", "seguindo", "outra"] as const
 export type FeedSurface = (typeof FEED_SURFACES)[number]
 
 /** Como a reação foi feita: toque no botão, segurar e escolher, ou toque duplo no vídeo. */

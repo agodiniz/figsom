@@ -18,6 +18,7 @@ import { CommentPreview } from "@/components/feed/comments"
 import { FeedSpotProvider } from "@/components/feed/feed-spot"
 import { useWatchTelemetry } from "@/components/feed/use-watch-telemetry"
 import { StickerActions } from "@/components/feed/sticker-actions"
+import { CreatorLine } from "@/components/profile/creator-line"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { VolumeOffIcon, VolumeOnIcon } from "@/components/icons/custom"
 import { PlayIcon } from "@/components/icons/play"
@@ -563,6 +564,7 @@ function WatchSlide({
 
                 {/* Nome, categoria, duração, envios, reações e a prévia dos comentários: embaixo do vídeo. */}
                 <div className="absolute inset-x-0 top-full px-4 pt-4 pr-24 sm:px-1 sm:pr-0">
+                  {sticker.creator ? <CreatorLine creator={sticker.creator} stickerId={sticker.id} /> : null}
                   <h2 className="line-clamp-2 text-lg leading-snug font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">{title}</h2>
                   {/* div, não p: os ícones animados das reações são <div>, e <div> dentro de <p> quebra a hidratação. */}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-white/80">

@@ -12,12 +12,16 @@ export function useStickerPages({
   nextCursor: initialCursor = null,
   search = null,
   category = null,
+  source = null,
 }: {
   stickers: Sticker[]
   nextCursor?: string | null
   search?: string | null
   category?: string | null
+  /** Outra lista em vez do feed: a aba "Seguindo" ou as figurinhas de um perfil. */
+  source?: { following: true } | { handle: string } | null
 }) {
+  const sourceKey = source ? ("handle" in source ? `perfil:${source.handle}` : "seguindo") : null
   const [stickers, setStickers] = useState(initial)
   const [cursor, setCursor] = useState(initialCursor)
   const [loading, setLoading] = useState(false)
@@ -33,6 +37,8 @@ export function useStickerPages({
       const params = new URLSearchParams({ cursor })
       if (search) params.set("q", search)
       if (category) params.set("categoria", category)
+      if (sourceKey === "seguindo") params.set("seguindo", "1")
+      else if (sourceKey) params.set("perfil", sourceKey.slice("perfil:".length))
       const response = await fetch(`/api/stickers?${params.toString()}`)
       if (!response.ok) throw new Error(String(response.status))
       const page = (await response.json()) as GalleryResult
@@ -48,7 +54,7 @@ export function useStickerPages({
       busy.current = false
       setLoading(false)
     }
-  }, [cursor, search, category])
+  }, [cursor, search, category, sourceKey])
 
   return { stickers, cursor, loading, failed, loadMore }
 }

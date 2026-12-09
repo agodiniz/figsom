@@ -19,6 +19,11 @@ export type ServerEvent =
   | "convite_aberto"
   | "convite_convertido"
   | "whatsapp_confirmado"
+  | "perfil_ativado"
+  | "perfil_apelido_trocado"
+  | "perfil_desativado"
+  | "perfil_seguido"
+  | "perfil_deixou_de_seguir"
   | FeedServerEvent
 
 /** Eventos do feed que só valem depois de gravar no banco: saem daqui, para a contagem bater com ele. */

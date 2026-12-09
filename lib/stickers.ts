@@ -4,7 +4,8 @@ import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { isCategory, likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
 import { authorKey } from "@/lib/analytics-server"
-import { displayName } from "@/lib/comments"
+import { decodeCommentCursor, displayName, encodeCommentCursor } from "@/lib/comments"
+import { parseCreator } from "@/lib/profiles"
 import { isReaction, parseReactionList, TASTE_REACTIONS, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
 
@@ -28,6 +29,8 @@ type StickerRow = {
   myReaction?: string | null
   commentCount?: number | string | null
   commentPreview?: unknown
+  creator?: unknown
+  cursorAt?: string | null
 }
 
 /** Figurinhas por página do feed (divisível por 2, 3 e 4 colunas). */
@@ -251,7 +254,8 @@ export function stickerStatsColumns(sql: Sql, stickerId: SqlFragment, viewer: st
     ) AS stat_top) AS "topReactions",
     (SELECT stat_r.reaction FROM sticker_reactions stat_r WHERE stat_r."stickerId" = ${stickerId} AND stat_r."userId" = ${viewer}::text) AS "myReaction",
     (SELECT count(*) FROM sticker_comments stat_c WHERE stat_c."stickerId" = ${stickerId} AND stat_c."hiddenAt" IS NULL) AS "commentCount",
-    ${commentPreviewColumn(sql, stickerId)}
+    ${commentPreviewColumn(sql, stickerId)},
+    ${creatorColumn(sql, stickerId, viewer)}
   `
 }
 
@@ -267,6 +271,82 @@ function commentPreviewColumn(sql: Sql, stickerId: SqlFragment) {
     ORDER BY (SELECT count(*) FROM comment_reactions stat_cr WHERE stat_cr."commentId" = stat_pc.id) DESC, stat_pc."createdAt" DESC, stat_pc.id DESC
     LIMIT 1
   ) AS "commentPreview"`
+}
+
+/**
+ * Quem fez a figurinha, só se a conta tem perfil público: @apelido, nome, se quem vê segue e se é a própria conta.
+ * Sem perfil, null: a figurinha continua anônima no feed.
+ */
+function creatorColumn(sql: Sql, stickerId: SqlFragment, viewer: string | null) {
+  return sql`(
+    SELECT json_build_object(
+      'handle', stat_pr.handle,
+      'name', stat_cu.name,
+      'following', EXISTS (
+        SELECT 1 FROM follows stat_f WHERE stat_f."followerId" = ${viewer}::text AND stat_f."followedId" = stat_pr."userId"
+      ),
+      'mine', stat_pr."userId" = ${viewer}::text
+    )
+    FROM stickers stat_cs
+    JOIN profiles stat_pr ON stat_pr."userId" = stat_cs."userId"
+    JOIN "user" stat_cu ON stat_cu.id = stat_pr."userId"
+    WHERE stat_cs.id = ${stickerId}
+  ) AS "creator"`
+}
+
+/**
+ * Figurinhas públicas de quem tem perfil, da mais nova para a mais velha: as de uma conta (página do perfil) ou as de
+ * todos que a conta segue (aba "Seguindo" do feed). O cursor é a data e o id da última, como nos comentários.
+ */
+export async function listCreatorStickers(
+  source: { ownerId: string } | { followerId: string },
+  viewer: string | null,
+  cursorText: string | null | undefined,
+  limit = GALLERY_PAGE_SIZE,
+): Promise<GalleryResult> {
+  await io()
+  const sql = getSql()
+  if (!sql) return { stickers: [], databaseConfigured: false, error: null, nextCursor: null }
+  const ownerId = "ownerId" in source ? source.ownerId : null
+  const followerId = "followerId" in source ? source.followerId : null
+  const cursor = decodeCommentCursor(cursorText)
+  try {
+    const rows = (await sql`
+      SELECT page.*,
+        ${stickerStatsColumns(sql, sql`page.id`, viewer)}
+      FROM (
+        SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s."sealedUrl", s.duration, s."createdAt",
+          s.category, s."userId", s."createdAt"::text AS "cursorAt"
+        FROM stickers s
+        JOIN profiles p ON p."userId" = s."userId"
+        WHERE NOT s."isPrivate" AND s."hiddenAt" IS NULL
+          AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
+          AND (${ownerId}::text IS NULL OR s."userId" = ${ownerId})
+          AND (${followerId}::text IS NULL OR s."userId" IN (
+            SELECT f."followedId" FROM follows f WHERE f."followerId" = ${followerId}
+          ))
+          AND (
+            ${cursor?.createdAt ?? null}::timestamptz IS NULL
+            OR (s."createdAt", s.id) < (${cursor?.createdAt ?? null}::timestamptz, ${cursor?.id ?? null}::text)
+          )
+        ORDER BY s."createdAt" DESC, s.id DESC
+        LIMIT ${limit + 1}
+      ) AS page
+      ORDER BY page."createdAt" DESC, page.id DESC
+    `) as StickerRow[]
+    const page = rows.slice(0, limit)
+    const last = page.at(-1)
+    return {
+      stickers: page.map(mapSticker),
+      databaseConfigured: true,
+      error: null,
+      nextCursor: rows.length > limit && last?.cursorAt ? encodeCommentCursor(last.cursorAt, last.id) : null,
+    }
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error("listCreatorStickers failed", safeErrorMessage(error))
+    return { stickers: [], databaseConfigured: true, error: "Não foi possível carregar as figurinhas.", nextCursor: null }
+  }
 }
 
 function parseCommentPreview(value: unknown): Sticker["commentPreview"] {
@@ -307,5 +387,6 @@ export function mapSticker(row: StickerRow): Sticker {
     ...(row.myReaction !== undefined ? { myReaction: isReaction(row.myReaction) ? row.myReaction : null } : {}),
     ...(row.commentCount != null ? { commentCount: Number(row.commentCount) || 0 } : {}),
     ...(row.commentPreview !== undefined ? { commentPreview: parseCommentPreview(row.commentPreview) } : {}),
+    ...(row.creator !== undefined ? { creator: parseCreator(row.creator, displayName) } : {}),
   }
 }

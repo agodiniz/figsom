@@ -129,6 +129,16 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
           ) : null}
           <DropdownMenu.Item asChild>
             <Link
+              href="/perfil"
+              data-testid="account-profile"
+              className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
+            >
+              <AnimatedIcon icon={UserIcon} size={18} trigger="[role='menuitem']" />
+              Meu perfil
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild>
+            <Link
               href="/carteira"
               className="flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-sm font-semibold outline-none data-[highlighted]:bg-[#111B21]/5"
             >

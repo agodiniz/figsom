@@ -75,6 +75,20 @@ O `$pageview` dessa URL leva o UTM, então o clique do aviso sem selo aparece me
 | `extra_gratis_usado` | A figurinha usou grátis além da cota base | `motivo` | Bot |
 | `pacote_compartilhado` | Compartilhou um pacote | — | Navegador |
 
+## Perfil e seguir
+
+O perfil público é opcional (sql/034_profiles_follows.sql). Só sai do servidor, depois de gravar no banco.
+
+| Evento | Quando | Propriedades | Lado |
+| --- | --- | --- | --- |
+| `perfil_ativado` | A conta escolheu um @apelido pela primeira vez | — | Servidor |
+| `perfil_apelido_trocado` | A conta trocou o @apelido | — | Servidor |
+| `perfil_desativado` | A conta desativou o perfil (quem seguia deixa de seguir) | — | Servidor |
+| `perfil_seguido` | Passou a seguir um perfil | `seguido_id` (o mesmo hash de `autor_id`), `superficie` (`assistir`, `pagina_figurinha`, `perfil`, `seguindo`...) | Servidor |
+| `perfil_deixou_de_seguir` | Deixou de seguir um perfil | `seguido_id`, `superficie` | Servidor |
+
+Nenhum evento leva o @apelido.
+
 ## Feed
 
 Todo evento do feed começa com `feed_`. As regras ficam em [lib/feed-analytics.ts](../lib/feed-analytics.ts). O navegador manda pelo `trackFeed` de [lib/analytics.ts](../lib/analytics.ts). O servidor manda pelo `trackFeedFromRequest` de [lib/analytics-feed-server.ts](../lib/analytics-feed-server.ts), sempre depois de gravar no banco, então a contagem bate com ele.
@@ -87,7 +101,7 @@ Propriedades comuns de todo evento de uma figurinha:
 | `autor_id` | Chave do criador: `a_` + hash do id da conta (`authorKey`), que não volta para a conta. Null nas figurinhas sem dono (feitas sem conta ou pelo coletor) |
 | `categoria` | Slug da categoria, como no /criar |
 | `eh_autor` | Quem vê é o criador. No navegador, só se sabe em "Minhas figurinhas"; no servidor, sempre |
-| `superficie` | `mosaico` (grade do /feed), `assistir` (modo Assistir aberto da grade), `previa` (toque longo), `pagina_figurinha` (/feed/\<id>, o link compartilhado), `home`, `pacote`, `minhas` (listas que abrem o mesmo modo Assistir), `outra` |
+| `superficie` | `mosaico` (grade do /feed), `assistir` (modo Assistir aberto da grade), `previa` (toque longo), `pagina_figurinha` (/feed/\<id>, o link compartilhado), `home`, `pacote`, `minhas`, `perfil` (/perfil/\<apelido>), `seguindo` (aba "Seguindo" do feed) (listas que abrem o mesmo modo Assistir), `outra` |
 | `posicao` | Posição na lista (1 = a primeira) |
 | `logado` | Propriedade fixa do navegador; o servidor manda `true` ou `false` |
 

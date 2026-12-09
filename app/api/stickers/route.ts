@@ -14,7 +14,9 @@ import { isCategory } from "@/lib/categories"
 import { normalizeLink, searchFilters } from "@/lib/search-link"
 import { parseVideoLink } from "@/lib/whatsapp-bot"
 import { isUuid } from "@/lib/pack-rules"
-import { listStickers } from "@/lib/stickers"
+import { listCreatorStickers, listStickers } from "@/lib/stickers"
+import { normalizeHandle } from "@/lib/profiles"
+import { getPublicProfile } from "@/lib/profiles-db"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
 import { parseVisibility } from "@/lib/visibility"
 import { validateSticker } from "@/lib/validate-sticker"
@@ -44,6 +46,18 @@ export async function GET(request: Request) {
     (await blockBots())
   if (blocked) return blocked
   const params = new URL(request.url).searchParams
+  // Aba "Seguindo" (seguindo=1) e página do perfil (perfil=<apelido>): as mais novas primeiro, só de quem tem perfil.
+  const handle = normalizeHandle(params.get("perfil"))
+  if (params.get("seguindo") === "1" || handle) {
+    const viewer = (await getCurrentUser(request.headers))?.id ?? null
+    if (handle) {
+      const profile = await getPublicProfile(handle, viewer).catch(() => null)
+      if (!profile) return NextResponse.json({ error: "Esse perfil não existe." }, { status: 404 })
+      return NextResponse.json(await listCreatorStickers({ ownerId: profile.userId }, viewer, params.get("cursor")))
+    }
+    if (!viewer) return NextResponse.json({ error: "Entre na sua conta para ver quem você segue." }, { status: 401 })
+    return NextResponse.json(await listCreatorStickers({ followerId: viewer }, viewer, params.get("cursor")))
+  }
   const category = params.get("categoria")
   const { search, sourceLink } = searchFilters(params.get("q"), new URL(request.url).hostname)
   const gallery = await listStickers({
