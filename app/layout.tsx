@@ -25,6 +25,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { ADS_ENABLED, ADSENSE_CLIENT } from "@/lib/ads"
 import { BRAND_NAME } from "@/lib/brand"
 import { INSTALL_CAPTURE_SCRIPT } from "@/lib/install"
+import { GOOGLE_SITE_VERIFICATION, SITE_URL } from "@/lib/site-url"
 import { STARTUP_IMAGES } from "@/lib/splash"
 import "./globals.css"
 
@@ -33,12 +34,8 @@ const figtree = Figtree({
   subsets: ["latin"],
 })
 
-const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
-  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  : "http://localhost:43123"
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: BRAND_NAME,
     template: "%s",
@@ -47,6 +44,8 @@ export const metadata: Metadata = {
   applicationName: BRAND_NAME,
   appleWebApp: { capable: true, title: "Figurinhas", statusBarStyle: "default", startupImage: STARTUP_IMAGES },
   openGraph: { siteName: BRAND_NAME, locale: "pt_BR", type: "website" },
+  // Propriedade do site no Google Search Console (meta google-site-verification).
+  verification: { google: GOOGLE_SITE_VERIFICATION },
   // Verificação do site no AdSense. Só a meta tag, sem cookie: o script entra com o aceite, ver AdsenseLoader.
   other: { "google-adsense-account": ADSENSE_CLIENT },
 }
