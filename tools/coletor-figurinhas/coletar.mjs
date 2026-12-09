@@ -2,14 +2,15 @@
  * Abre https://lovecell.com.br/com-som no Camoufox, rola até o fim e visita
  * cada página /figurinhas/<id>. Guarda o WebP animado e o áudio em saida/.
  *
- * O áudio da página vem de /api/sticker-audio?id=<id>&h=<hash>. O parâmetro h
- * é opcional dentro da mesma sessão: se a página não pedir o arquivo, o coletor
- * lê id e h do HTML e, se h não aparecer, busca só com o id.
+ * O áudio da página vem de /api/sticker-audio?id=<id>&h=<hash>, que responde
+ * com 302 para img2.lovecell.com.br/audio/<sha>.wav. O parâmetro h é opcional
+ * dentro da mesma sessão: o coletor lê id e h do <audio> da página e, se h não
+ * aparecer, busca só com o id.
  *
  * Uso:
  *   node coletar.mjs [--limite N] [--pausa ms]
  */
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { Camoufox } from "camoufox"
 import {
@@ -176,7 +177,9 @@ async function baixarUm(page, dir, id) {
   const vistos = []
   const onResponse = (response) => {
     const url = response.url()
-    if (url.includes("/api/sticker-audio") && url.includes(`id=${id}`)) vistos.push(response)
+    if (cadeiaCombina(response, (u) => u.includes("/api/sticker-audio") && u.includes(`id=${id}`))) {
+      vistos.push(response)
+    }
   }
   page.on("response", onResponse)
   try {
@@ -191,9 +194,12 @@ async function baixarUm(page, dir, id) {
       const tags = [
         ...document.querySelectorAll('a[href*="/busca?q="]'),
       ].map((a) => (a.textContent || "").trim()).filter(Boolean)
-      const hashNoHtml = document.documentElement.innerHTML.match(
-        new RegExp(`/api/sticker-audio\\?id=${stickerId}&h=([A-Za-z0-9_-]+)`),
-      )
+      const audioSrc = document.querySelector('audio[src*="/api/sticker-audio"]')?.getAttribute("src") || ""
+      const hashNoHtml =
+        audioSrc.match(/[?&]h=([A-Za-z0-9_-]+)/) ||
+        document.documentElement.innerHTML.match(
+          new RegExp(`/api/sticker-audio\\?id=${stickerId}(?:&|&amp;|\\\\u0026)h=([A-Za-z0-9_-]+)`),
+        )
       return {
         title: h1,
         webp: src || og,
@@ -211,20 +217,20 @@ async function baixarUm(page, dir, id) {
     let baixado = audioResponse
       ? {
           url: audioResponse.url(),
+          urlPedida: urlPedida(audioResponse),
           type: audioResponse.headers()["content-type"] || "",
           body: await audioResponse.body(),
         }
       : null
     if (!baixado) {
       try {
-        baixado = await baixarPelaRede(page, audioUrl, casaAudio)
+        baixado = await baixarArquivo(page, audioUrl, casaAudio)
       } catch (error) {
         if (!audioHash) throw error
-        baixado = await baixarPelaRede(page, `${SITE}/api/sticker-audio?id=${id}`, casaAudio)
-        audioHash = null
+        baixado = await baixarArquivo(page, `${SITE}/api/sticker-audio?id=${id}`, casaAudio)
       }
     }
-    const found = new URL(baixado.url).searchParams.get("h")
+    const found = new URL(baixado.urlPedida).searchParams.get("h")
     if (found) audioHash = found
     const audioType = baixado.type
     const audio = baixado.body
@@ -236,7 +242,7 @@ async function baixarUm(page, dir, id) {
     if (!webpUrl || !/\.webp($|\?)/i.test(webpUrl)) {
       throw new Error("não achei o WebP animado na página")
     }
-    const webpBaixado = await baixarPelaRede(page, webpUrl, (url) => url.split("?")[0] === webpUrl.split("?")[0])
+    const webpBaixado = await baixarArquivo(page, webpUrl, (url) => url.split("?")[0] === webpUrl.split("?")[0])
     const webp = webpBaixado.body
     if (webp.length < 32 || webp.subarray(0, 4).toString("ascii") !== "RIFF") {
       throw new Error("o arquivo da imagem não é um WebP")
@@ -269,6 +275,51 @@ async function baixarUm(page, dir, id) {
   }
 }
 
+/**
+ * Áudio e WebP vêm de img2.lovecell.com.br, sem CORS (o áudio por um 302).
+ * Lê a resposta pela rede e, se o navegador já tiver descartado o corpo,
+ * abre o endereço numa aba: o áudio chega como download, a imagem como página.
+ */
+async function baixarArquivo(page, url, combina) {
+  try {
+    return await baixarPelaRede(page, url, combina)
+  } catch (error) {
+    try {
+      return await baixarComoDownload(page, url)
+    } catch {
+      throw error
+    }
+  }
+}
+
+async function baixarComoDownload(page, url) {
+  const aba = await page.context().newPage()
+  try {
+    const esperaDownload = aba.waitForEvent("download", { timeout: 20_000 })
+    esperaDownload.catch(() => undefined)
+    const navegacao = await aba.goto(url, { referer: page.url() }).catch(() => null)
+    if (navegacao) {
+      if (!navegacao.ok()) throw new Error(`HTTP ${navegacao.status()} em ${navegacao.url()}`)
+      return {
+        url: navegacao.url(),
+        urlPedida: url,
+        type: navegacao.headers()["content-type"] || "",
+        body: await navegacao.body(),
+      }
+    }
+    const download = await esperaDownload
+    const falha = await download.failure()
+    if (falha) throw new Error(`download falhou: ${falha}`)
+    const body = readFileSync(await download.path())
+    const nome = download.suggestedFilename().toLowerCase()
+    const ext = nome.match(/\.(wav|ogg|mp3|m4a)$/)?.[1]
+    const tipos = { wav: "audio/wav", ogg: "audio/ogg", mp3: "audio/mpeg", m4a: "audio/mp4" }
+    return { url: download.url(), urlPedida: url, type: ext ? tipos[ext] : "", body }
+  } finally {
+    await aba.close().catch(() => undefined)
+  }
+}
+
 async function baixarPelaRede(page, url, combina) {
   const visto = new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -276,7 +327,9 @@ async function baixarPelaRede(page, url, combina) {
       reject(new Error(`sem resposta de rede para ${url}`))
     }, 20_000)
     function onResponse(response) {
-      if (!combina(response.url())) return
+      // O site responde com 302 para o arquivo na CDN: espera a resposta final.
+      if (response.status() >= 300 && response.status() < 400) return
+      if (!cadeiaCombina(response, combina)) return
       clearTimeout(timer)
       page.off("response", onResponse)
       resolve(response)
@@ -290,9 +343,25 @@ async function baixarPelaRede(page, url, combina) {
   if (!response.ok()) throw new Error(`HTTP ${response.status()} em ${response.url()}`)
   return {
     url: response.url(),
+    urlPedida: urlPedida(response),
     type: response.headers()["content-type"] || "",
     body: await response.body(),
   }
+}
+
+/** Verdadeiro se a resposta ou algum pedido que redirecionou até ela combina. */
+function cadeiaCombina(response, combina) {
+  for (let pedido = response.request(); pedido; pedido = pedido.redirectedFrom()) {
+    if (combina(pedido.url())) return true
+  }
+  return false
+}
+
+/** A URL do primeiro pedido da cadeia de redirecionamentos. */
+function urlPedida(response) {
+  let pedido = response.request()
+  while (pedido.redirectedFrom()) pedido = pedido.redirectedFrom()
+  return pedido.url()
 }
 
 function absoluto(url) {
