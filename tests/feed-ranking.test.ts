@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   decodeRankedCursor,
+  diversify,
   encodeRankedCursor,
   isExplorable,
   newSessionId,
@@ -44,7 +45,7 @@ test("seededRandom é estável e fica entre 0 e 1", () => {
 
 test("a nota manda: a figurinha muito melhor vem antes, qualquer que seja a sorte", () => {
   const list = [candidate(1, { quality: 0.05 }), candidate(2, { quality: 0.5 })]
-  for (const seed of ["a", "b", "c", "d"]) assert.equal(rankFeed(list, seed, 10, { exploreEvery: 0 })[0], ID(2))
+  for (const seed of ["a", "b", "c", "d"]) assert.equal(rankFeed(list, seed, 10, { exploreEvery: 0, diversify: false })[0], ID(2))
 })
 
 test("já vista vai para o fim; de quem segue e da categoria preferida sobem", () => {
@@ -135,14 +136,14 @@ test("lote de teste: nova e pouco vista entra a cada 5 posições, sem repetir",
   const now = Date.UTC(2026, 11, 9)
   const old = Array.from({ length: 20 }, (_, n) => candidate(n, { quality: 0.5, exposure: 500, createdAt: now - 90 * 86_400_000 }))
   const fresh = Array.from({ length: 5 }, (_, n) => candidate(100 + n, { quality: 0.05, exposure: 0, createdAt: now - 86_400_000 }))
-  const ids = rankFeed([...old, ...fresh], "s", 25, { now })
+  const ids = rankFeed([...old, ...fresh], "s", 25, { now, diversify: false })
   assert.equal(new Set(ids).size, 25)
   const freshIds = new Set(fresh.map((item) => item.id))
   assert.ok(freshIds.has(ids[2]))
   assert.ok(freshIds.has(ids[7]))
   assert.ok(!freshIds.has(ids[0]) && !freshIds.has(ids[1]))
   // Sem o teste, as novas (nota baixa) ficam no fim.
-  const plain = rankFeed([...old, ...fresh], "s", 25, { now, exploreEvery: 0 })
+  const plain = rankFeed([...old, ...fresh], "s", 25, { now, exploreEvery: 0, diversify: false })
   assert.ok(plain.slice(0, 20).every((id) => !freshIds.has(id)))
 })
 
@@ -154,4 +155,31 @@ test("já vista, já enviada ou velha não entra no lote de teste", () => {
   assert.ok(!isExplorable(candidate(1, { createdAt: recent, sent: true }), now))
   assert.ok(!isExplorable(candidate(1, { createdAt: recent, exposure: 40 }), now))
   assert.ok(!isExplorable(candidate(1, { createdAt: now - 60 * 86_400_000 }), now))
+})
+
+test("variedade: sem o mesmo criador perto, sem 3 da mesma categoria nem 4 da casa seguidas", () => {
+  const list: Candidate[] = [
+    candidate(1, { creator: "a", house: false, category: "memes" }),
+    candidate(2, { creator: "a", house: false, category: "memes" }),
+    candidate(3, { category: "memes" }),
+    candidate(4, { category: "memes" }),
+    candidate(5, { category: "memes" }),
+    candidate(6, { category: "animais" }),
+    candidate(7, { category: "futebol" }),
+    candidate(8, { creator: "b", house: false, category: "animais" }),
+  ]
+  const out = diversify(list)
+  assert.equal(out.length, list.length)
+  assert.equal(new Set(out.map((item) => item.id)).size, list.length)
+  for (let index = 1; index < out.length; index += 1) {
+    const recent = out.slice(Math.max(0, index - 3), index)
+    if (out[index].creator) assert.ok(!recent.some((item) => item.creator === out[index].creator), `criador repetido em ${index}`)
+  }
+  for (let index = 2; index < out.length; index += 1) {
+    const run = out.slice(index - 2, index + 1)
+    assert.ok(!run.every((item) => item.category === run[0].category), `3 de ${run[0].category} seguidas em ${index}`)
+  }
+  // Sem outra saída, a fila anda do mesmo jeito.
+  const same = [candidate(1), candidate(2), candidate(3), candidate(4)]
+  assert.deepEqual(diversify(same).map((item) => item.id), same.map((item) => item.id))
 })

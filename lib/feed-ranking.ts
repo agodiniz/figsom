@@ -121,6 +121,8 @@ export type RankOptions = {
   now?: number
   /** Uma posição de teste a cada quantas (0 desliga). */
   exploreEvery?: number
+  /** false: sem a regra de variedade (para os testes). */
+  diversify?: boolean
 }
 
 /** Os ids na ordem do feed: a nota pessoal, com uma posição do lote de teste a cada EXPLORE.every. */
@@ -130,26 +132,60 @@ export function rankFeed(candidates: Candidate[], seed: string, limit: number, o
   const byScore = sortByScore(candidates, (candidate) => personalScore(candidate, seed))
   const tests = every > 0 ? sortByScore(candidates.filter((candidate) => isExplorable(candidate, now)), (c) => exploreScore(c, seed)) : []
   const used = new Set<string>()
-  const ids: string[] = []
+  const picked: Candidate[] = []
   let main = 0
   let test = 0
   const next = (list: Candidate[], index: number) => {
     while (index < list.length && used.has(list[index].id)) index += 1
     return index
   }
-  while (ids.length < limit) {
+  while (picked.length < limit) {
     main = next(byScore, main)
     test = next(tests, test)
-    const testSlot = every > 0 && ids.length % every === EXPLORE.first % every
+    const testSlot = every > 0 && picked.length % every === EXPLORE.first % every
     let pick: Candidate | undefined
     if (testSlot && test < tests.length) pick = tests[test++]
     else if (main < byScore.length) pick = byScore[main++]
     else if (test < tests.length) pick = tests[test++]
     if (!pick) break
     used.add(pick.id)
-    ids.push(pick.id)
+    picked.push(pick)
   }
-  return ids
+  return (options.diversify === false ? picked : diversify(picked)).map((candidate) => candidate.id)
+}
+
+/**
+ * Variedade, como no TikTok e no Reels: olhando as próximas DIVERSITY.window da fila, escolhe a primeira que não
+ * repete quem fez nas últimas `creatorGap`, não faz `categoryRun` + 1 da mesma categoria seguidas e não passa de
+ * `houseRun` do perfil da casa seguidas. Nenhuma serve: solta a regra da casa e depois todas (a primeira da fila).
+ */
+export const DIVERSITY = { window: 15, creatorGap: 3, categoryRun: 2, houseRun: 3 }
+
+export function diversify(ordered: Candidate[]): Candidate[] {
+  const queue = [...ordered]
+  const out: Candidate[] = []
+  const fits = (candidate: Candidate, strictHouse: boolean) => {
+    if (candidate.creator && out.slice(-DIVERSITY.creatorGap).some((item) => item.creator === candidate.creator)) return false
+    const lastCategories = out.slice(-DIVERSITY.categoryRun)
+    if (
+      candidate.category &&
+      lastCategories.length === DIVERSITY.categoryRun &&
+      lastCategories.every((item) => item.category === candidate.category)
+    ) {
+      return false
+    }
+    const lastHouse = out.slice(-DIVERSITY.houseRun)
+    if (strictHouse && candidate.house && lastHouse.length === DIVERSITY.houseRun && lastHouse.every((item) => item.house)) return false
+    return true
+  }
+  while (queue.length > 0) {
+    const window = queue.slice(0, DIVERSITY.window)
+    let index = window.findIndex((candidate) => fits(candidate, true))
+    if (index < 0) index = window.findIndex((candidate) => fits(candidate, false))
+    if (index < 0) index = 0
+    out.push(queue.splice(index, 1)[0])
+  }
+  return out
 }
 
 function sortByScore(candidates: Candidate[], score: (candidate: Candidate) => number) {
