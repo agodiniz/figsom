@@ -16,7 +16,7 @@ function subscribe(notify: () => void) {
   return () => void listeners.delete(notify)
 }
 
-/** Fechada ou passada a data. No servidor e na hidratação, escondida: a faixa só aparece no navegador. */
+/** Fechada ou passada a data. */
 function hidden() {
   if (!botBackActive()) return true
   try {
@@ -40,13 +40,15 @@ function dismiss() {
  * vê no lugar dela a faixa de ativação, que nesses dias também fala do número novo (uma faixa por pessoa).
  */
 export function BotBackNotice() {
-  const isHidden = useSyncExternalStore(subscribe, hidden, () => true)
+  // No servidor, sempre visível: vem no HTML e não empurra a página ao surgir. Quem fechou, ou passada a data, não
+  // chega a ver: lib/early-flags.ts marca o <html> antes da pintura (a data não pode ser lida na pré-renderização).
+  const isHidden = useSyncExternalStore(subscribe, hidden, () => false)
   const down = useBotDown()
   const needsConfirm = useNeedsPhoneConfirm()
   const pathname = usePathname()
   if (isHidden || down || needsConfirm || HIDDEN_PATHS.includes(pathname)) return null
   return (
-    <div role="status" data-testid="bot-back-notice" className="border-b border-[#103928]/10 bg-[#D9FDD3] text-[#103928]">
+    <div role="status" data-testid="bot-back-notice" data-bot-back-notice="" className="border-b border-[#103928]/10 bg-[#D9FDD3] text-[#103928]">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 text-sm leading-snug">
         <WhatsappIcon className="size-5 shrink-0 text-[#1DAA61]" />
         <p className="min-w-0 flex-1">

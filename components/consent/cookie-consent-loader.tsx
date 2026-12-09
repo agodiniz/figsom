@@ -1,13 +1,12 @@
 "use client"
 
-import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
+import { CookieConsent } from "@/components/consent/cookie-consent"
 
-const CookieConsent = dynamic(
-  () => import("@/components/consent/cookie-consent").then((mod) => mod.CookieConsent),
-  { ssr: false },
-)
-
+/**
+ * O aviso vem no HTML do servidor: aparece na primeira pintura, em vez de surgir depois da hidratação (era o
+ * maior elemento da página e atrasava o LCP). Quem já respondeu não chega a vê-lo: ver lib/early-flags.ts.
+ */
 export function CookieConsentLoader() {
   const [openSignal, setOpenSignal] = useState(0)
 

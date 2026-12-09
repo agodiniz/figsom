@@ -80,6 +80,8 @@ if (posthogKey) {
       defaults: "2025-05-24",
       persistence: accepted ? "localStorage+cookie" : "memory",
       disable_session_recording: isLocal || !accepted,
+      // O site não usa pesquisas do PostHog: sem isto, o surveys.js (cerca de 50 KB) carrega em toda página.
+      disable_surveys: true,
       // Na própria máquina os erros são do desenvolvimento (módulo faltando no meio de uma edição, por exemplo) e
       // misturariam com os de quem usa o site.
       capture_exceptions: !isLocal,

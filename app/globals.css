@@ -157,6 +157,12 @@
   }
 }
 
+/* Avisos que vêm no HTML do servidor e somem antes da pintura para quem já respondeu ou fechou (lib/early-flags.ts). */
+html[data-consent] [data-cookie-banner],
+html[data-bot-back="off"] [data-bot-back-notice] {
+  display: none;
+}
+
 @keyframes figsom-wave {
   0%,
   100% {

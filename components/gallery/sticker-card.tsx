@@ -11,7 +11,7 @@ import { WhatsappSendButton } from "@/components/share/whatsapp-send-button"
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { formatClock } from "@/lib/format"
-import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
+import { MEDIA_RETRY_MS, mediaPath, mediaSrc, thumbSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { useBotRequest } from "@/components/credits/create-quota"
@@ -50,7 +50,7 @@ export function StickerCard({
   const [videoReady, setVideoReady] = useState(false)
   // Direto do Blob (CDN, sem passar pelo servidor); se falhar, tenta pelo /api/media.
   const source = viaProxy ? mediaPath(sticker.videoUrl) : mediaSrc(sticker.videoUrl)
-  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : mediaSrc(sticker.thumbnailUrl)
+  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : thumbSrc(sticker.thumbnailUrl, 384)
   const title = sticker.title || "Figurinha"
   const botDown = useBotDown()
   const botNumber = useBotNumber()

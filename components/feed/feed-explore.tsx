@@ -13,7 +13,7 @@ import { track, trackFeedDepth, trackFeedView } from "@/lib/analytics"
 import { FEED_VIEW_AFTER_MS } from "@/lib/feed-analytics"
 import { formatCount } from "@/lib/format"
 import { parseSearch } from "@/lib/search-link"
-import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
+import { MEDIA_RETRY_MS, mediaPath, mediaSrc, thumbSrc } from "@/lib/media-url"
 import { CoverFallback } from "@/components/stickers/cover-fallback"
 import { markSeen } from "@/lib/seen-stickers"
 import type { Sticker } from "@/lib/types"
@@ -285,7 +285,7 @@ export function FeedTile({
   const pressed = useRef<{ x: number; y: number } | null>(null)
   const longPressed = useRef(false)
   const title = sticker.title || "Figurinha"
-  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : mediaSrc(sticker.thumbnailUrl)
+  const poster = posterViaProxy ? mediaPath(sticker.thumbnailUrl) : thumbSrc(sticker.thumbnailUrl, 384)
   const playing = hover || inView
 
   useEffect(() => () => window.clearTimeout(timer.current), [])

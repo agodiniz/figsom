@@ -35,8 +35,11 @@ export function storageConfigured() {
   return Boolean(r2Config())
 }
 
-/** Vídeo e capa mudam só com --forcar no coletor: uma semana de cache no navegador basta. */
-const CACHE_CONTROL = "public, max-age=604800"
+/**
+ * Um ano no navegador: cada figurinha tem o próprio endereço (o id) e o arquivo não muda. A exceção é o --forcar do
+ * coletor, que regrava no mesmo endereço; quem já tinha a versão antiga em cache continua com ela.
+ */
+const CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 /** Grava em `path` (ex.: stickers/<id>.mp4), substituindo o que houver, e devolve a URL pública. */
 export async function putFile(path: string, body: Buffer, contentType: string): Promise<string> {

@@ -94,6 +94,7 @@ export function CookieConsent({ openSignal = 0 }: { openSignal?: number }) {
         <div
           ref={bannerRef}
           data-testid="cookie-banner"
+          data-cookie-banner=""
           className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white px-4 py-4 shadow-[0_-12px_40px_-24px_rgba(17,27,33,0.45)]"
           style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
         >

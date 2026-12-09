@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import { cacheLife } from "next/cache"
 import { CategoryLinks } from "@/components/seo/category-links"
 import { isCategory, type CategorySlug } from "@/lib/categories"
-import { mediaSrc } from "@/lib/media-url"
+import { thumbSrc } from "@/lib/media-url"
 import { CATEGORY_COPY, categoryPath, categoryStickers, INDEXABLE_CATEGORIES } from "@/lib/seo"
 
 export function generateStaticParams() {
@@ -65,7 +65,7 @@ export default async function CategoryPage({ params }: PageProps<"/figurinhas-co
                   <span className="relative block aspect-square overflow-hidden rounded-2xl bg-[#111B21]/10 group-focus-visible:ring-4 group-focus-visible:ring-[#25D366]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={mediaSrc(sticker.thumbnailUrl)}
+                      src={thumbSrc(sticker.thumbnailUrl, 384)}
                       alt={`Figurinha com áudio: ${name}`}
                       loading="lazy"
                       decoding="async"

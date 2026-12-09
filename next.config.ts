@@ -71,6 +71,21 @@ if (process.env.VERCEL === "1") {
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Capas das figurinhas em WebP e no tamanho da grade (thumbSrc em lib/media-url.ts). O arquivo não muda, então o
+  // resultado fica um ano em cache.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "*.r2.dev", pathname: "/**" }],
+    imageSizes: [256, 384],
+    deviceSizes: [640, 1080],
+    qualities: [75],
+    formats: ["image/webp"],
+    minimumCacheTTL: 31536000,
+  },
+  experimental: {
+    // CSS no <head> em vez de <link>: o Tailwind gera pouco CSS, e quem chega pela busca não tem nada em cache.
+    // Tira a folha de estilo do caminho que bloqueia a primeira pintura.
+    inlineCss: true,
+  },
   poweredByHeader: false,
   // O PostHog chama /ingest/... com barra no fim; sem isto o Next redirecionaria e quebraria o envio.
   skipTrailingSlashRedirect: true,
@@ -112,6 +127,8 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "x-vercel-enable-rewrite-caching", value: "1" },
           { key: "Vercel-CDN-Cache-Control", value: `max-age=${MEDIA_CDN_SECONDS}` },
+          // No navegador, um ano: a capa tem o id da figurinha no endereço e não muda (ver lib/storage.ts).
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
         ],
       },
       // Vídeo fica fora do cache: a Vercel devolveria a primeira resposta (um pedaço só) a qualquer Range.

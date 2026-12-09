@@ -58,7 +58,7 @@ export function HowItWorks() {
                 <span className="grid size-12 place-items-center rounded-full bg-[#E6FFDA] text-[#103928]">
                   <AnimatedIcon icon={step.icon} />
                 </span>
-                <span className="text-sm font-semibold text-[#111B21]/40">0{index + 1}</span>
+                <span className="text-sm font-semibold text-[#111B21]/65">0{index + 1}</span>
               </div>
               <h3 className="mt-6 text-2xl leading-tight font-bold tracking-tight">
                 {step.title[0]}

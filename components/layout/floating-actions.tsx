@@ -20,7 +20,12 @@ export function FloatingActions() {
   return (
     <div
       data-testid="floating-actions"
-      className="pointer-events-none fixed inset-x-0 z-30 flex items-center justify-end gap-3 px-4 max-lg:mb-20 sm:px-6"
+      // Escondido com visibility (não só opacidade) enquanto a página está no topo: assim o botão não conta como troca
+      // de layout quando o aviso de cookies muda o --cookie-offset.
+      className={cn(
+        "pointer-events-none fixed inset-x-0 z-30 flex items-center justify-end gap-3 px-4 transition-[visibility] duration-300 max-lg:mb-20 sm:px-6",
+        scrolled ? "visible" : "invisible",
+      )}
       style={{ bottom: "calc(max(1rem, env(safe-area-inset-bottom)) + var(--cookie-offset, 0px))" }}
     >
       <button

@@ -162,7 +162,7 @@ export const peekExtraButton =
 /** Dica embaixo da grade: uma para toque, outra para mouse. */
 export function WallHint({ touch, mouse }: { touch: string; mouse: string }) {
   return (
-    <p className="mt-3 text-center text-xs text-[#111B21]/50">
+    <p className="mt-3 text-center text-xs text-[#111B21]/70">
       <span className="[@media(hover:hover)]:hidden">{touch}</span>
       <span className="hidden [@media(hover:hover)]:inline">{mouse}</span>
     </p>

@@ -24,6 +24,7 @@ import { ServiceWorker } from "@/components/pwa/service-worker"
 import { Toaster } from "@/components/ui/sonner"
 import { ADS_ENABLED, ADSENSE_CLIENT } from "@/lib/ads"
 import { BRAND_NAME } from "@/lib/brand"
+import { EARLY_FLAGS_SCRIPT } from "@/lib/early-flags"
 import { INSTALL_CAPTURE_SCRIPT } from "@/lib/install"
 import { GOOGLE_SITE_VERIFICATION, SITE_URL } from "@/lib/site-url"
 import { STARTUP_IMAGES } from "@/lib/splash"
@@ -59,11 +60,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" data-theme="light" className={`${figtree.variable} h-full antialiased`}>
+    <html lang="pt-BR" data-theme="light" suppressHydrationWarning className={`${figtree.variable} h-full antialiased`}>
       {/* No <head>, e não no <body>: o PostHog insere os scripts dele antes do primeiro `body > script`,
           o que desalinha a hidratação deste script se ele estiver no body. */}
       <head>
         <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: EARLY_FLAGS_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
         {/* Antes de tudo: os botões do bot e o editor leem a cota sem conta no próprio render. */}

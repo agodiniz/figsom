@@ -18,6 +18,26 @@ export function mediaSrc(url: string) {
   return url
 }
 
+/** Larguras das capas pelo otimizador do Next: as mesmas de images.imageSizes em next.config.ts. */
+export type ThumbWidth = 256 | 384
+
+/**
+ * Capa em tamanho de grade: a do bucket R2 passa pelo otimizador de imagens do Next (/_next/image), que devolve
+ * WebP na largura pedida em vez do JPG de 512 px. Quem mostra também precisa ter um plano B no onError (mediaPath):
+ * outros endereços ficam como em mediaSrc.
+ */
+export function thumbSrc(url: string, width: ThumbWidth) {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol === "https:" && R2_DEV_HOST.test(parsed.hostname) && /\.jpe?g$/i.test(parsed.pathname)) {
+      return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`
+    }
+  } catch {
+    // Endereço inválido: segue o caminho de sempre.
+  }
+  return mediaSrc(url)
+}
+
 /** Espera antes de trocar para o /api/media quando a mídia falha: não multiplica pedidos num limite (429). */
 export const MEDIA_RETRY_MS = 1000
 

@@ -13,7 +13,7 @@ import {
   Wifi,
 } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
-import { mediaSrc } from "@/lib/media-url"
+import { mediaSrc, thumbSrc } from "@/lib/media-url"
 import { listStickers } from "@/lib/stickers"
 import type { Sticker } from "@/lib/types"
 
@@ -58,10 +58,10 @@ export function GroupChat({ stickers = [] }: { stickers?: Sticker[] }) {
         <div className="wa-wallpaper flex flex-col gap-1.5 px-3 pt-3 pb-36">
           <OutgoingSticker sticker={stickers[0]} time="21:14" />
           <Reaction align="end">😂 ❤️ 3</Reaction>
-          <Incoming name="Ana" color="#E5484D" time="21:15" reaction="🤣 3">
+          <Incoming name="Ana" color="#C4262B" time="21:15" reaction="🤣 3">
             Socorro, com som é outro nível
           </Incoming>
-          <Incoming name="Bia" color="#D6409F" time="21:16">
+          <Incoming name="Bia" color="#A8237A" time="21:16">
             Onde faz essas? 👀
           </Incoming>
         </div>
@@ -69,7 +69,7 @@ export function GroupChat({ stickers = [] }: { stickers?: Sticker[] }) {
         <footer className="wa-wallpaper flex items-center gap-1.5 px-2 pb-2">
           <div className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white px-3 text-[#54656F] shadow-sm">
             <Smile className="size-5 shrink-0" />
-            <span className="flex-1 truncate text-[15px] text-[#8696A0]">
+            <span className="flex-1 truncate text-[15px] text-[#5E6E78]">
               <span className="mr-0.5 inline-block h-4 w-px translate-y-0.5 bg-[#1DAA61]" />
               Mensagem
             </span>
@@ -142,7 +142,7 @@ function StickerMedia({ sticker, className }: { sticker?: Sticker; className: st
   return (
     <video
       src={mediaSrc(sticker.videoUrl)}
-      poster={mediaSrc(sticker.thumbnailUrl)}
+      poster={thumbSrc(sticker.thumbnailUrl, 256)}
       autoPlay
       muted
       loop
