@@ -194,8 +194,8 @@ export function feedOpenOrigin(search: string, referrer: string, host: string, a
   }
 }
 
-/** Como o modo Assistir abriu no /feed: rolando os cartões ou tocando num deles. */
-export const WATCH_OPEN_VIAS = ["rolagem", "toque"] as const
+/** Como o modo Assistir abriu no /feed: tocando na figurinha de um cartão (fora do play). */
+export const WATCH_OPEN_VIAS = ["toque"] as const
 export type WatchOpenVia = (typeof WATCH_OPEN_VIAS)[number]
 
 /** Abas da busca do Explorar e de onde uma #tag foi aberta (o `de` do link). */

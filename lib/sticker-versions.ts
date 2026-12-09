@@ -1,5 +1,10 @@
 export const WHATSAPP_STICKER_SECONDS = 5
-/** Duração usada no arquivo do WhatsApp: 5s exatos falham no app, então fica uma margem. */
+/** Trecho que o editor abre e deixa escolher (na velocidade normal): os 5s do WhatsApp. */
+export const EDITOR_CLIP_SECONDS = WHATSAPP_STICKER_SECONDS
+/**
+ * Duração do arquivo que vai para o WhatsApp: 5s exatos falham no app, então ele é cortado com uma margem. Um trecho
+ * de 5s no editor sai com a versão do site inteira e um arquivo separado de 4,9s para o WhatsApp.
+ */
 export const WHATSAPP_CLIP_SECONDS = 4.9
 
 export function whatsappClipSeconds(selectionSeconds: number) {

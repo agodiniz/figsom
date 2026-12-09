@@ -23,7 +23,8 @@ import { PUBLISHED_EVENT, publishForm, queueSticker, type StickerDraft } from "@
 import { armReadySignal } from "@/lib/ready-signal"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { useSealedMp4 } from "@/hooks/use-sealed-mp4"
-import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
+import { readMp4Info } from "@/lib/mp4"
+import { EDITOR_CLIP_SECONDS, needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
 import { formatSpeed, maxSelectionSeconds, outputSeconds, SPEEDS } from "@/lib/speed"
 import { authClient } from "@/lib/auth-client"
 import type { Visibility } from "@/lib/visibility"
@@ -86,7 +87,7 @@ function Editor() {
   const [reading, setReading] = useState(false)
   const [over, setOver] = useState(false)
   const [start, setStart] = useState(0)
-  const [end, setEnd] = useState(WHATSAPP_CLIP_SECONDS)
+  const [end, setEnd] = useState(EDITOR_CLIP_SECONDS)
   const [current, setCurrent] = useState(0)
   const [speed, setSpeed] = useState(1)
   const [zoom, setZoom] = useState(1)
@@ -197,7 +198,7 @@ function Editor() {
         return next
       })
       setStart(0)
-      setEnd(Math.min(WHATSAPP_CLIP_SECONDS, next.duration))
+      setEnd(Math.min(EDITOR_CLIP_SECONDS, next.duration))
       setSpeed(1)
       setZoom(1)
       setCenter({ x: next.width / 2, y: next.height / 2 })
@@ -248,7 +249,7 @@ function Editor() {
       }
       video.pause()
     }
-    // duration é o trecho do original; a figurinha dura duration / speed, no máximo os 4,9s do WhatsApp.
+    // duration é o trecho do original; a figurinha dura duration / speed, no máximo 5s (o arquivo do WhatsApp sai com 4,9s).
     const duration = Math.min(
       maxSelectionSeconds(speed, source.duration),
       Math.max(MIN_DURATION_SECONDS * speed, end - start),
@@ -285,7 +286,7 @@ function Editor() {
           const parked = parkVideo(video)
           try {
             const extension = recorded.type.includes("mp4") ? "mp4" : "webm"
-            blob = await transcodeToWhatsApp(recorded, `gravacao.${extension}`)
+            blob = await transcodeToWhatsApp(recorded, `gravacao.${extension}`, undefined, finalSeconds)
           } catch (transcodeError) {
             parked.restore()
             throw transcodeError
@@ -302,7 +303,10 @@ function Editor() {
       }
       const full = blob
       let whatsapp: Blob | null = full
-      if (needsSeparateWhatsappFile(finalSeconds)) {
+      // Decide pela duração de verdade do arquivo, não só pelo trecho escolhido: se ele saiu mais longo (gravação
+      // que atrasou), o servidor recusaria a versão do WhatsApp.
+      const realSeconds = readMp4Info(new Uint8Array(await full.arrayBuffer())).duration ?? finalSeconds
+      if (needsSeparateWhatsappFile(Math.max(finalSeconds, realSeconds))) {
         setStatus("Cortando os primeiros 5 segundos para o WhatsApp…")
         setProgress(0.92)
         try {

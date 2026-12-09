@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { FeedTabs, type FeedTab } from "@/components/feed/feed-tabs"
 import { FeedWatch } from "@/components/feed/feed-watch"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
+import { PauseIcon } from "@/components/icons/pause"
 import { PlayIcon } from "@/components/icons/play"
 import { SearchIcon } from "@/components/icons/search"
 import { CreatorLine } from "@/components/profile/creator-line"
@@ -14,18 +15,19 @@ import { useStickerPages } from "@/hooks/use-sticker-pages"
 import { categoryLabel } from "@/lib/categories"
 import { formatClock, formatCount } from "@/lib/format"
 import { MEDIA_RETRY_MS, mediaPath, mediaSrc } from "@/lib/media-url"
-import type { WatchOpenVia } from "@/lib/feed-analytics"
+import { trackFeed } from "@/lib/analytics"
+import type { FeedSurface } from "@/lib/feed-analytics"
 import { categoryTag, tagPath } from "@/lib/tags"
 import type { Sticker } from "@/lib/types"
 
-/** Rolou isso para baixo a partir do topo da lista: entra no modo Assistir, como o Instagram faz com os Reels. */
-const ENTER_WATCH_AFTER_PX = 48
+/** Avisa os outros cartões que este começou a tocar: só um toca por vez. */
+const CARD_PLAYING_EVENT = "figsom:cartao-tocando"
 
 /**
  * O feed, como a home do Instagram: abas "Para você" (de quem a conta segue primeiro, depois as sugestões) e
- * "Seguindo", e um cartão por figurinha com quem fez (a logo e figurinhascomaudio.app nas do coletor). Ao rolar, entra
- * no modo Assistir em tela cheia na figurinha que estava na tela, tocando com som. Fechar volta para os cartões, no
- * ponto em que parou; rolar de novo só entra outra vez depois de voltar ao topo (ou tocando num cartão).
+ * "Seguindo", e um cartão por figurinha com quem fez (a logo e figurinhascomaudio.app nas do coletor). O play toca a
+ * figurinha com som ali no cartão; tocar no resto da figurinha abre o modo Assistir em tela cheia nela. Fechar volta
+ * para os cartões, no ponto em que parou.
  */
 export function HomeFeed({
   tab,
@@ -44,10 +46,8 @@ export function HomeFeed({
     source: following ? { following: true } : null,
   })
   const [watchAt, setWatchAt] = useState<number | null>(null)
-  const [openVia, setOpenVia] = useState<WatchOpenVia>("toque")
   const pushed = useRef(false)
   const lastSeen = useRef<string | null>(null)
-  const armed = useRef(true)
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   // Links antigos (/feed#figurinha-<id>) vão para o endereço próprio da figurinha.
@@ -57,11 +57,11 @@ export function HomeFeed({
   }, [])
 
   const openWatch = useCallback(
-    (index: number, via: WatchOpenVia) => {
+    (index: number) => {
       const sticker = stickers[index]
       if (!sticker) return
-      armed.current = false
-      setOpenVia(via)
+      // O que tocava no cartão para: o modo Assistir toca por cima.
+      window.dispatchEvent(new CustomEvent(CARD_PLAYING_EVENT, { detail: null }))
       setWatchAt(index)
       lastSeen.current = sticker.id
       window.history.pushState(null, "", `/feed/${sticker.id}`)
@@ -97,31 +97,6 @@ export function HomeFeed({
     return () => window.removeEventListener("popstate", onPop)
   }, [watchAt, afterClose])
 
-  // Rolar a lista entra no modo Assistir na figurinha que está na tela. Depois de fechar, só volta a entrar sozinho
-  // quando a pessoa sobe até o topo: dá para olhar os cartões sem ser puxada de volta.
-  useEffect(() => {
-    if (watchAt !== null || stickers.length === 0) return
-    let from = window.scrollY
-    function onScroll() {
-      const y = window.scrollY
-      if (!armed.current) {
-        if (y < 8) armed.current = true
-        from = y
-        return
-      }
-      if (y - from < ENTER_WATCH_AFTER_PX) {
-        if (y < from) from = y
-        return
-      }
-      const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-feed-card]"))
-      const fold = window.innerHeight * 0.35
-      const index = cards.findIndex((card) => card.getBoundingClientRect().bottom > fold)
-      if (index >= 0) openWatch(index, "rolagem")
-    }
-    window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
-  }, [watchAt, stickers.length, openWatch])
-
   // Rolagem infinita dos cartões.
   useEffect(() => {
     const node = sentinelRef.current
@@ -143,7 +118,12 @@ export function HomeFeed({
       <ul className="mx-auto grid max-w-xl divide-y divide-[#111B21]/10" data-testid="home-feed">
         {stickers.map((sticker, index) => (
           <li key={sticker.id} className="py-5 first:pt-0">
-            <FeedCard sticker={sticker} onOpen={() => openWatch(index, "toque")} />
+            <FeedCard
+              sticker={sticker}
+              position={index + 1}
+              surface={following ? "seguindo" : "para_voce"}
+              onOpen={() => openWatch(index)}
+            />
           </li>
         ))}
       </ul>
@@ -180,7 +160,7 @@ export function HomeFeed({
           onClose={closeWatch}
           closeLabel="Fechar e voltar para o feed"
           surface={following ? "seguindo" : "para_voce"}
-          openVia={openVia}
+          openVia="toque"
           topCenter={<FeedTabs active={tab} tone="dark" />}
         />
       ) : null}
@@ -206,10 +186,77 @@ export function FeedHeader({ tab }: { tab: FeedTab }) {
   )
 }
 
-/** Cartão de uma figurinha no feed: quem fez, a capa quadrada (toque abre o modo Assistir), o nome e os números. */
-function FeedCard({ sticker, onOpen }: { sticker: Sticker; onOpen: () => void }) {
+/**
+ * Cartão de uma figurinha no feed: quem fez, a figurinha quadrada, o nome e os números. O botão de play toca com som
+ * ali mesmo (e pausa); tocar no resto da figurinha abre o modo Assistir em tela cheia. Um cartão toca por vez, e
+ * para quando sai da tela.
+ */
+function FeedCard({
+  sticker,
+  position,
+  surface,
+  onOpen,
+}: {
+  sticker: Sticker
+  position: number
+  surface: FeedSurface
+  onOpen: () => void
+}) {
   const [viaProxy, setViaProxy] = useState(false)
   const [broken, setBroken] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [started, setStarted] = useState(false)
+  const [videoViaProxy, setVideoViaProxy] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const counted = useRef(false)
+  const video = videoViaProxy ? mediaPath(sticker.videoUrl) : mediaSrc(sticker.videoUrl)
+
+  // Outro cartão começou a tocar (ou o modo Assistir abriu): este para.
+  useEffect(() => {
+    function onOther(event: Event) {
+      if ((event as CustomEvent<string | null>).detail === sticker.id) return
+      videoRef.current?.pause()
+    }
+    window.addEventListener(CARD_PLAYING_EVENT, onOther)
+    return () => window.removeEventListener(CARD_PLAYING_EVENT, onOther)
+  }, [sticker.id])
+
+  // Saiu da tela: para.
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box || !started || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(([entry]) => !entry.isIntersecting && videoRef.current?.pause(), {
+      threshold: 0.25,
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [started])
+
+  // O play precisa acontecer dentro do toque (o Safari do iPhone barra o som depois).
+  function togglePlay() {
+    const player = videoRef.current
+    if (!player) return
+    if (!player.paused) {
+      player.pause()
+      return
+    }
+    window.dispatchEvent(new CustomEvent(CARD_PLAYING_EVENT, { detail: sticker.id }))
+    setStarted(true)
+    player.muted = false
+    void player.play().catch(() => {
+      player.muted = true
+      void player.play().catch(() => undefined)
+    })
+    if (!counted.current) {
+      counted.current = true
+      trackFeed("feed_audio_tocado", sticker, { superficie: surface, posicao: position }, {
+        iniciado_por: "toque",
+        no_cartao: true,
+        duracao_audio: sticker.duration,
+      })
+    }
+  }
   const title = sticker.title || "Figurinha"
   const category = categoryLabel(sticker.category)
   const poster = viaProxy ? mediaPath(sticker.thumbnailUrl) : mediaSrc(sticker.thumbnailUrl)
@@ -233,12 +280,9 @@ function FeedCard({ sticker, onOpen }: { sticker: Sticker; onOpen: () => void })
           </span>
         </div>
       )}
-      <button
-        type="button"
-        data-card-open
-        onClick={onOpen}
-        aria-label={`Assistir ${title}`}
-        className="group relative -mx-4 block aspect-square overflow-hidden bg-[#111B21] outline-none focus-visible:ring-4 focus-visible:ring-[#25D366] sm:mx-0 sm:rounded-3xl"
+      <div
+        ref={boxRef}
+        className="relative -mx-4 aspect-square overflow-hidden bg-[#111B21] sm:mx-0 sm:rounded-3xl"
       >
         {broken ? (
           <CoverFallback className="absolute inset-0" logoClassName="size-20" />
@@ -250,18 +294,45 @@ function FeedCard({ sticker, onOpen }: { sticker: Sticker; onOpen: () => void })
             loading="lazy"
             decoding="async"
             onError={() => (viaProxy ? setBroken(true) : window.setTimeout(() => setViaProxy(true), MEDIA_RETRY_MS))}
-            className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            className="absolute inset-0 size-full object-cover"
           />
         )}
-        <span className="absolute inset-0 grid place-items-center">
-          <span className="grid size-16 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm">
-            <AnimatedIcon icon={PlayIcon} size={30} />
-          </span>
-        </span>
-        <span className="absolute right-3 bottom-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white tabular-nums">
+        <video
+          ref={videoRef}
+          src={started ? video : undefined}
+          playsInline
+          loop
+          preload="none"
+          aria-hidden="true"
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onError={() => (videoViaProxy ? undefined : setVideoViaProxy(true))}
+          className={`absolute inset-0 size-full object-cover transition-opacity ${started ? "opacity-100" : "opacity-0"}`}
+        />
+        {/* A figurinha inteira abre o modo Assistir; o play, por cima, toca aqui. */}
+        <button
+          type="button"
+          data-card-open
+          onClick={onOpen}
+          aria-label={`Abrir ${title} em tela cheia`}
+          className="absolute inset-0 outline-none focus-visible:ring-4 focus-visible:ring-[#25D366] focus-visible:ring-inset sm:rounded-3xl"
+        />
+        <button
+          type="button"
+          onClick={togglePlay}
+          aria-label={playing ? `Pausar ${title}` : `Ouvir ${title} aqui`}
+          aria-pressed={playing}
+          data-testid="card-play"
+          className={`absolute top-1/2 left-1/2 grid size-16 -translate-x-1/2 -translate-y-1/2 touch-manipulation place-items-center rounded-full bg-black/45 text-white outline-none backdrop-blur-sm transition-opacity focus-visible:ring-4 focus-visible:ring-[#25D366] ${
+            playing ? "opacity-0 hover:opacity-100 focus-visible:opacity-100" : "opacity-100"
+          }`}
+        >
+          <AnimatedIcon key={String(playing)} icon={playing ? PauseIcon : PlayIcon} size={30} />
+        </button>
+        <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white tabular-nums">
           {formatClock(sticker.duration)}
         </span>
-      </button>
+      </div>
       <div className="px-1">
         <h2 className="line-clamp-2 text-base leading-snug font-bold">{title}</h2>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#111B21]/60">

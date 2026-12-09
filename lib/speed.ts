@@ -1,4 +1,4 @@
-import { WHATSAPP_CLIP_SECONDS } from "./sticker-versions"
+import { EDITOR_CLIP_SECONDS } from "./sticker-versions"
 
 /** Velocidades que o editor oferece. 1 é o vídeo original. */
 export const SPEEDS = [1, 1.25, 1.5, 2, 3] as const
@@ -6,10 +6,10 @@ export type Speed = (typeof SPEEDS)[number]
 
 /**
  * Quanto do vídeo original cabe numa figurinha de até 5s (o limite do WhatsApp) nessa velocidade:
- * a 2x dá para escolher 9,8s do original, que viram 4,9s.
+ * a 2x dá para escolher 10s do original, que viram 5s.
  */
 export function maxSelectionSeconds(speed: number, videoDuration: number) {
-  return Math.min(videoDuration, WHATSAPP_CLIP_SECONDS * speed)
+  return Math.min(videoDuration, EDITOR_CLIP_SECONDS * speed)
 }
 
 /** Duração da figurinha pronta: o trecho escolhido dividido pela velocidade. */

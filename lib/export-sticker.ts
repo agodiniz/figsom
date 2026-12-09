@@ -33,8 +33,12 @@ async function loadSingleThread() {
   return ffmpeg
 }
 
-export async function transcodeToWhatsApp(input: Blob, name: string, crop?: Crop) {
-  return enqueue(() => transcode(input, name, crop))
+/**
+ * Converte uma gravação para o formato do WhatsApp. `seconds` corta no tamanho do trecho: a gravação da prévia
+ * (iPhone) roda em tempo real e pode passar do trecho quando o vídeo demora a começar ou trava no meio.
+ */
+export async function transcodeToWhatsApp(input: Blob, name: string, crop?: Crop, seconds?: number) {
+  return enqueue(() => transcode(input, name, crop, seconds))
 }
 
 export async function clipEncoded(blob: Blob, seconds: number) {

@@ -39,10 +39,12 @@ test("selections past 4.9s need a separate WhatsApp file", () => {
 })
 
 test("speed lets the selection grow but keeps the sticker within WhatsApp's 5s", () => {
-  assert.equal(maxSelectionSeconds(1, 30), 4.9)
-  assert.equal(maxSelectionSeconds(2, 30), 9.8)
+  assert.equal(maxSelectionSeconds(1, 30), 5)
+  assert.equal(maxSelectionSeconds(2, 30), 10)
   assert.equal(maxSelectionSeconds(3, 6), 6)
-  assert.ok(outputSeconds(maxSelectionSeconds(3, 30), 3) <= 4.9 + 1e-9)
+  assert.ok(outputSeconds(maxSelectionSeconds(3, 30), 3) <= 5 + 1e-9)
+  // Um trecho de 5s ainda leva um arquivo separado de 4,9s para o WhatsApp.
+  assert.equal(needsSeparateWhatsappFile(outputSeconds(10, 2)), true)
   assert.equal(needsSeparateWhatsappFile(outputSeconds(9.8, 2)), false)
   assert.equal(formatSpeed(1.25), "1,25x")
 })

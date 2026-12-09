@@ -121,8 +121,8 @@ Nenhum evento leva o texto de um comentário, de uma denúncia ou de uma busca. 
 | `feed_aberto` | O /feed, o /explorar ou o /feed/\<id> abriu. Uma vez por visita: buscar não conta outra | `superficie` (`para_voce` no /feed, `mosaico` no /explorar, `pagina_figurinha`), `origem` (`compartilhamento`, `bot`, `home`, `site`, `externo`, `direto`), `com_busca`. Não tem as comuns | Navegador |
 | `feed_figurinha_vista` | 1 s na tela: capa ao menos 60% visível no mosaico, ou a tela atual no modo Assistir. Uma vez por figurinha e superfície na sessão do navegador (`sessionStorage`): ver a capa e depois assistir são duas vistas | — | Navegador |
 | `feed_figurinha_tempo` | A figurinha saiu da tela no modo Assistir, a aba ficou escondida ou a página fechou (sendBeacon). Menos de 1 s na tela não manda | `segundos_visivel`, `segundos_audio`, `audio_completo` (deu a volta com som), `repeticoes` (voltas do loop), `duracao_audio` | Navegador |
-| `feed_audio_tocado` | O primeiro play com som de cada vez que a figurinha fica na tela do modo Assistir | `iniciado_por` (`toque`, `autoplay`: o som da sessão já estava ligado), `duracao_audio` | Navegador |
-| `feed_figurinha_aberta` | O modo Assistir abriu numa figurinha | `origem` (`feed` do mosaico do /explorar, `para_voce` e `seguindo` do /feed, `link`, `compartilhamento`, `home`, `pacote`, `minhas`, `perfil`), `canal` quando veio de compartilhamento, `via` no /feed (`rolagem`: entrou sozinho ao rolar os cartões; `toque`: tocou num cartão) | Navegador |
+| `feed_audio_tocado` | O primeiro play com som de cada vez que a figurinha fica na tela do modo Assistir, ou o primeiro toque no play de um cartão do /feed | `iniciado_por` (`toque`, `autoplay`: o som da sessão já estava ligado), `duracao_audio`, `no_cartao` (`true`: tocou no cartão do /feed, sem abrir a tela cheia) | Navegador |
+| `feed_figurinha_aberta` | O modo Assistir abriu numa figurinha | `origem` (`feed` do mosaico do /explorar, `para_voce` e `seguindo` do /feed, `link`, `compartilhamento`, `home`, `pacote`, `minhas`, `perfil`), `canal` quando veio de compartilhamento, `via` no /feed (`toque`: tocou na figurinha de um cartão, fora do play) | Navegador |
 | `feed_aba_trocada` | Trocou entre "Para você" e "Seguindo" no /feed | `aba` (para onde: `para_voce`, `seguindo`), `de_aba`, `no_assistir` (trocou pelas abas do modo Assistir). Não tem as comuns | Navegador |
 | `feed_rolado` | A cada 10 posições novas, no mosaico e no modo Assistir | `superficie`, `profundidade` (10, 20...). Não tem as comuns | Navegador |
 
@@ -182,7 +182,7 @@ Com o feed novo (dez/2026), o `/feed` virou a lista "Para você" / "Seguindo" e 
 
 | Insight | Como |
 | --- | --- |
-| Entrada no Assistir pelo /feed | Tendência de `feed_figurinha_aberta` com `origem` em `para_voce`, `seguindo`, quebrado por `via` (`rolagem`, `toque`) |
+| Cartão: tocar ali ou abrir em tela cheia | `feed_audio_tocado` com `no_cartao = true` contra `feed_figurinha_aberta` com `origem` em `para_voce`, `seguindo` |
 | De quem segue vs. sugestões | `feed_figurinha_vista` e `feed_figurinha_tempo` (média de `segundos_audio`) com `superficie = para_voce`, quebrados por `segue_autor` |
 | Casa vs. comunidade | `feed_figurinha_vista`, `feed_audio_tocado`, `feed_reacao_adicionada` e `feed_figurinha_usada` quebrados por `autor_tipo` (`casa`, `perfil`, `anonimo`) |
 | Troca de abas | Tendência de `feed_aba_trocada` quebrada por `aba` e `no_assistir` |
