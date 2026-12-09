@@ -4,7 +4,8 @@
  */
 import { AwsClient } from "aws4fetch"
 
-const CACHE_CONTROL = "public, max-age=604800"
+/** Igual a lib/storage.ts: um ano. Cache curto derruba a nota do PageSpeed ("use um cache eficiente"). */
+const CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 export function r2Config() {
   const accountId = process.env.R2_ACCOUNT_ID?.trim()

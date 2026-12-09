@@ -6,7 +6,10 @@ import {
   CATEGORIAS,
   REPO_DIR,
   alvoSegundos,
+  categoriaPorAssunto,
   montarConcat,
+  prepararSeo,
+  tituloSeo,
   parseWebpmuxInfo,
 } from "../lib.mjs"
 
@@ -59,4 +62,49 @@ test("as categorias do coletor são as da galeria", () => {
     assert.match(source, new RegExp(`slug: "${slug}"`))
   }
   assert.equal(CATEGORIAS.length, 10)
+})
+
+test("o nome perde o 🔊 do começo e a palavra cortada no fim", () => {
+  assert.equal(tituloSeo("🔊 Eles estão deixando a gente sonhar"), "Eles estão deixando a gente sonhar")
+  assert.equal(
+    tituloSeo("🔊 Um genjutsu desse nível não funciona em mim. você não tem ódio suficiente. voc", [
+      "um genjutsu desse nível não funciona em mim. você não tem ódio suficiente. você",
+    ]),
+    "Um genjutsu desse nível não funciona em mim. você não tem ódio suficiente.",
+  )
+  // A etiqueta continua com espaço depois do título: o corte caiu entre palavras, nada sai.
+  assert.equal(tituloSeo("🔊 Vai admite", ["vai admite ainda"]), "Vai admite")
+})
+
+test("nome genérico ou curto cai para a etiqueta, ou fica sem nome", () => {
+  assert.equal(tituloSeo("🔊 Figurinha", ["Gemidão do zap"]), "Gemidão do zap")
+  assert.equal(tituloSeo("🔊 Figurinha", []), null)
+  assert.equal(tituloSeo("🔊 Oh", ["oh"]), null)
+  assert.equal(tituloSeo(null, undefined), null)
+})
+
+test("nome longo é cortado em 80 caracteres sem partir palavra", () => {
+  const titulo = tituloSeo(`🔊 ${"palavra ".repeat(20)}`)
+  assert.ok(Array.from(titulo).length <= 80)
+  assert.ok(titulo.endsWith("palavra"))
+})
+
+test("a categoria sai do assunto, das etiquetas antes do título", () => {
+  assert.equal(categoriaPorAssunto("Um genjutsu desse nível", ["Itachi Uchiha", "Naruto"]), "desenhos")
+  assert.equal(categoriaPorAssunto("Gol do Mengão", ["futebol"]), "futebol")
+  assert.equal(categoriaPorAssunto("Bom dia, grupo!", []), "bom-dia")
+  assert.equal(categoriaPorAssunto("Olha o gato", ["cachorro"]), "animais")
+  assert.equal(categoriaPorAssunto("Que susto", ["meme"]), "memes")
+  // "gol" não casa dentro de "golpe".
+  assert.equal(categoriaPorAssunto("Foi golpe", []), "outros")
+  assert.equal(categoriaPorAssunto("Foi golpe", [], "memes"), "memes")
+})
+
+test("prepararSeo guarda o título original e pode rodar de novo", () => {
+  const item = { id: "1", title: "🔊 Figurinha", tags: ["Gemidão do zap", "meme"] }
+  prepararSeo(item)
+  prepararSeo(item)
+  assert.equal(item.tituloOriginal, "🔊 Figurinha")
+  assert.equal(item.title, "Gemidão do zap")
+  assert.equal(item.category, "memes")
 })

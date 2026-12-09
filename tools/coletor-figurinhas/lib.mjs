@@ -65,9 +65,10 @@ export function pausaDe(argv) {
   return n
 }
 
-export function categoriaDe(argv, { obrigatorio = false } = {}) {
+export function categoriaDe(argv, { obrigatorio = false, padrao = "outros" } = {}) {
   const raw = opcao(argv, "--categoria")
-  const slug = raw == null || raw === "" ? "outros" : raw
+  if ((raw == null || raw === "") && padrao === null && !obrigatorio) return null
+  const slug = raw == null || raw === "" ? padrao : raw
   if (!CATEGORIAS.includes(slug)) {
     throw new Error(`Categoria desconhecida: ${slug}. Use uma de: ${CATEGORIAS.join(", ")}.`)
   }
@@ -114,6 +115,139 @@ export function tituloLimpo(input) {
   const cleaned = input.replace(/[\u0000-\u001F\u007F]/g, "").replace(/[<>]/g, "").trim()
   if (!cleaned) return null
   return Array.from(cleaned).slice(0, 80).join("")
+}
+
+/** Mesmas regras de lib/sanitize.ts: sem nome de pelo menos 3 letras a página da figurinha fica fora do Google. */
+export const TITULO_MIN = 3
+export const TITULO_MAX = 80
+
+/** Títulos que não dizem nada: viram 50 páginas com o mesmo nome no Google. */
+const TITULOS_GENERICOS = new Set(["figurinha", "figurinhas", "sticker", "stickers", "audio", "som", "meme", "video"])
+
+/** Minúsculas e sem acento, para comparar textos. */
+export function normalizar(texto) {
+  return String(texto ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function cortarNaPalavra(texto, max) {
+  const chars = Array.from(texto)
+  if (chars.length <= max) return texto
+  const corte = chars.slice(0, max).join("")
+  const espaco = corte.lastIndexOf(" ")
+  return espaco > max / 2 ? corte.slice(0, espaco) : corte
+}
+
+/**
+ * Nome da figurinha para o site e para o Google. Tira o "🔊" e outros símbolos do começo, que a LoveCell põe em
+ * todo título, e a palavra cortada no fim: a página de origem corta o título em 80 caracteres no meio da palavra
+ * ("…ódio suficiente. voc"), e a etiqueta com a frase completa mostra onde foi o corte. Sem título que preste,
+ * usa a primeira etiqueta com cara de nome. Devolve null quando nada serve: a figurinha não é publicada.
+ */
+export function tituloSeo(titulo, tags = []) {
+  let texto = typeof titulo === "string" ? titulo.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/[<>]/g, "") : ""
+  texto = texto.replace(/^[^\p{L}\p{N}"“'(¿¡]+/u, "").replace(/\s+/g, " ").trim()
+  if (TITULOS_GENERICOS.has(normalizar(texto))) texto = ""
+
+  const base = normalizar(texto)
+  if (base) {
+    const completa = (tags ?? []).map(normalizar).find((tag) => tag.length > base.length && tag.startsWith(base))
+    if (completa && completa[base.length] !== " ") {
+      const espaco = texto.lastIndexOf(" ")
+      if (espaco > 0) texto = texto.slice(0, espaco)
+    }
+  }
+  texto = cortarNaPalavra(texto, TITULO_MAX).replace(/[\s,;:–—-]+$/u, "").trim()
+
+  if (Array.from(texto).length >= TITULO_MIN) return texto
+  for (const tag of tags ?? []) {
+    const candidata = tituloSeo(tag, [])
+    if (candidata) return candidata
+  }
+  return null
+}
+
+/**
+ * Categoria pelo assunto, para a figurinha cair na página certa de /figurinhas-com-audio/<slug> em vez de tudo em
+ * "outros". Vai da mais específica para a mais geral. Olha primeiro as etiquetas e só depois o título, que é a fala
+ * do áudio e engana mais.
+ */
+export const REGRAS_CATEGORIA = [
+  ["bom-dia", ["bom dia", "boa tarde", "boa noite", "bom diaa", "sextou", "bom final de semana"]],
+  [
+    "futebol",
+    [
+      "futebol", "torcida", "torcedor", "flamengo", "corinthians", "palmeiras", "vasco", "gremio", "cruzeiro",
+      "botafogo", "fluminense", "santos fc", "sao paulo fc", "gol", "bola", "mundial de clubes", "blue lock", "golaco", "neymar", "ronaldinho", "messi",
+      "cristiano ronaldo", "cr7", "narrador", "narracao", "galvao bueno", "copa do mundo", "selecao brasileira",
+    ],
+  ],
+  [
+    "desenhos",
+    [
+      "anime", "desenho", "desenho animado", "animacao", "naruto", "itachi", "akatsuki", "sasuke", "pica-pau",
+      "pica pau", "south park", "cartman", "bob esponja", "simpsons", "dragon ball", "goku", "one piece", "pokemon",
+      "scooby", "chaves", "chapolin", "turma da monica", "shrek", "cartoon",
+    ],
+  ],
+  ["filmes-series", ["filme", "serie", "novela", "novela brasileira", "netflix", "cinema", "bbb", "reality show"]],
+  [
+    "musica",
+    [
+      "musica", "funk", "sertanejo", "pagode", "forro", "rap", "trap", "piseiro", "cantor", "cantora", "refrao",
+      "clipe",
+    ],
+  ],
+  [
+    "animais",
+    ["animal", "animais", "cachorro", "cachorrinho", "gato", "gatinho", "cao", "pato", "cavalo", "vaca", "macaco",
+      "bicho", "papagaio", "galinha", "capivara", "pet"],
+  ],
+  [
+    "amor",
+    ["amor", "romance", "declaracao de amor", "paixao", "namorado", "namorada", "namoro", "saudade", "te amo",
+      "crush", "desilusao amorosa", "casal"],
+  ],
+  [
+    "reacoes",
+    ["reacao", "reacao engracada", "reacao exagerada", "surpresa", "risada", "indignacao", "raiva", "deboche",
+      "ironia", "irritacao", "desespero", "susto", "choro", "vergonha", "tristeza", "desconfianca", "provocacao"],
+  ],
+  ["memes", ["meme", "meme brasileiro", "humor", "zoeira", "viral", "audio viral", "bordao", "comedia", "engracado"]],
+]
+
+const PADROES_CATEGORIA = REGRAS_CATEGORIA.map(([slug, palavras]) => [
+  slug,
+  new RegExp(`(^|[^\\p{L}\\p{N}])(${palavras.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?=$|[^\\p{L}\\p{N}])`, "u"),
+])
+
+export function categoriaPorAssunto(titulo, tags = [], padrao = "outros") {
+  for (const texto of [(tags ?? []).map(normalizar).join(" | "), normalizar(titulo)]) {
+    if (!texto) continue
+    for (const [slug, regra] of PADROES_CATEGORIA) {
+      if (regra.test(texto)) return slug
+    }
+  }
+  return padrao
+}
+
+/** Sem assunto reconhecido, a figurinha da LoveCell é fala de meme: vai para "memes", a busca mais procurada. */
+export const CATEGORIA_SEM_ASSUNTO = "memes"
+
+/**
+ * Prepara o item do manifest para o SEO: o nome limpo vai para `title` (o original fica em `tituloOriginal`) e a
+ * categoria pelo assunto vai para `category` ("memes" quando não reconhece o assunto). Pode rodar de novo: parte sempre do título original.
+ */
+export function prepararSeo(item) {
+  if (!item || item.erro) return item
+  if (item.tituloOriginal === undefined) item.tituloOriginal = item.title ?? null
+  item.title = tituloSeo(item.tituloOriginal, item.tags)
+  item.category = categoriaPorAssunto(item.tituloOriginal, item.tags, CATEGORIA_SEM_ASSUNTO)
+  return item
 }
 
 export function dormir(ms) {

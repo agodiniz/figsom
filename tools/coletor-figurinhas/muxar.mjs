@@ -22,6 +22,7 @@ import {
   limiteDe,
   montarConcat,
   parseWebpmuxInfo,
+  prepararSeo,
   saidaDir,
 } from "./lib.mjs"
 
@@ -45,6 +46,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
 
 async function muxarTudo() {
   const manifest = carregarManifest(dir)
+  // Itens coletados antes das regras de SEO ganham nome limpo e categoria aqui, sem precisar coletar de novo.
+  for (const item of manifest.itens) prepararSeo(item)
+  gravarManifest(dir, manifest)
   const pendentes = manifest.itens.filter((item) => item.webp && item.audio && !item.video)
   const lote = limite == null ? pendentes : pendentes.slice(0, limite)
   console.log(`Mux: ${lote.length} figurinhas.`)

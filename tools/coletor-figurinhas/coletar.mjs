@@ -20,6 +20,7 @@ import {
   gravarManifest,
   limiteDe,
   pausaDe,
+  prepararSeo,
   saidaDir,
   sha256,
   sourceUrlDe,
@@ -87,12 +88,12 @@ try {
   let falhas = 0
   for (const id of lote) {
     try {
-      const item = await comTentativas(() => baixarUm(page, dir, id), 4)
+      const item = prepararSeo(await comTentativas(() => baixarUm(page, dir, id), 4))
       porId.set(id, item)
       salvar()
       ok += 1
       console.log(
-        `ok ${id} ${item.title ?? ""} webp=${item.webpBytes} áudio=${item.audioBytes} h=${item.audioHash ?? "não"}`,
+        `ok ${id} [${item.category}] ${item.title ?? "(sem nome, fora do Google)"} webp=${item.webpBytes} áudio=${item.audioBytes} h=${item.audioHash ?? "não"}`,
       )
     } catch (error) {
       falhas += 1

@@ -28,7 +28,7 @@ Na pasta `tools/coletor-figurinhas`:
 ```bash
 node coletar.mjs
 node muxar.mjs
-node publicar.mjs --categoria outros
+node publicar.mjs
 ```
 
 Amostra de 5, sem enviar nada:
@@ -36,7 +36,7 @@ Amostra de 5, sem enviar nada:
 ```bash
 node coletar.mjs --limite 5
 node muxar.mjs --limite 5
-node publicar.mjs --dry-run --limite 5 --categoria outros
+node publicar.mjs --dry-run --limite 5
 ```
 
 | Flag | Efeito |
@@ -44,7 +44,8 @@ node publicar.mjs --dry-run --limite 5 --categoria outros
 | `--limite N` | Na coleta, baixa no máximo N páginas que ainda não estão em `saida/`. No mux e na publicação, processa no máximo N. A primeira coleta rola a lista até o fim. |
 | `--relistar` | Rola a lista de novo, em vez de continuar com os ids já salvos. |
 | `--pausa ms` | Espera entre páginas. Padrão: 1200. |
-| `--categoria` | Slug da galeria. Padrão: `outros`. Os slugs são os de `lib/categories.ts`. |
+| `--categoria` | Só na publicação. Põe todas nesse slug (os de `lib/categories.ts`). Sem ela, cada figurinha vai para a categoria do assunto. |
+| `--metadados` | Só na publicação. Não sobe arquivo: acerta nome e categoria das que já estão no banco. |
 | `--dry-run` | Só na publicação. Mostra o que entraria e não sobe arquivo nem grava no banco. |
 | `--forcar` | Só na publicação. Reenvia também as que já têm `publicadoEm` no manifest. Sem ela, essas são puladas. |
 | `--headless` | Firefox sem janela. A Cloudflare costuma bloquear. O padrão é com janela. |
@@ -54,6 +55,24 @@ node publicar.mjs --dry-run --limite 5 --categoria outros
 `saida/` fica de fora do git. Pode apagar e rodar de novo.
 
 Rodar `coletar.mjs` outra vez não baixa de novo o que já tem WebP e áudio. `publicar.mjs` pula o que já tem `publicadoEm` no manifest, porque no Vercel Blob cada arquivo enviado gastava uma operação avançada (o Hobby dá 2 mil por mês e são 3 por figurinha). Também não insere de novo a mesma `sourceUrl` (`/figurinhas/<id>`).
+
+## SEO
+
+As três etapas passam cada item por `prepararSeo` (`lib.mjs`). A coleta faz isso nas novas, o mux nas que já estavam em `saida/` e a publicação confere de novo antes de gravar. Não precisa de flag.
+
+- **Nome.** Sai o "🔊" que a LoveCell põe no começo. Sai também a palavra cortada no fim: a página de origem corta o título em 80 caracteres no meio da palavra, e a etiqueta com a frase completa mostra o corte. Títulos genéricos ("Figurinha", "Oh") trocam pela primeira etiqueta que sirva. Sem nenhuma, a figurinha entra sem nome: fica no feed, mas o site a deixa fora do sitemap e do Google (`lib/seo.ts`). O título como veio fica em `tituloOriginal` no manifest.
+- **Categoria.** Sai do assunto, pelas palavras de `REGRAS_CATEGORIA`. Olha as etiquetas antes do título, que é a fala do áudio. Sem assunto reconhecido, vai para `memes`. É assim que as páginas `/figurinhas-com-audio/<categoria>` se enchem.
+- **No banco.** A categoria que já estiver diferente de `outros` não é trocada, porque alguém pode ter mudado à mão. Com `--categoria`, troca.
+- **Cache.** Os arquivos sobem com cache de um ano, igual aos do site.
+
+No fim, a publicação mostra quantas entram no Google e quantas foram para cada categoria. O sitemap lê o banco a cada acesso, e as páginas de categoria se renovam em até 1 hora.
+
+Para acertar as que foram publicadas antes dessas regras (todas em `outros` e com "🔊" no nome):
+
+```bash
+node publicar.mjs --dry-run --metadados
+node publicar.mjs --metadados
+```
 
 ## Formato
 
