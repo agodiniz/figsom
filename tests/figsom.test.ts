@@ -6,6 +6,7 @@ import { readMp4Info } from "../lib/mp4.ts"
 import { isPublicMediaUrl, mediaSrc } from "../lib/media-url.ts"
 import { clientKey, rateLimit, resetRateLimits } from "../lib/rate-limit.ts"
 import { validateSourceFile } from "../lib/source-file.ts"
+import { atempoChain, formatSpeed, maxSelectionSeconds, outputSeconds } from "../lib/speed.ts"
 import { needsSeparateWhatsappFile, whatsappClipSeconds } from "../lib/sticker-versions.ts"
 import { validateSticker } from "../lib/validate-sticker.ts"
 import { whatsappVideoFlags } from "../lib/whatsapp-encode.ts"
@@ -35,6 +36,21 @@ test("selections past 4.9s need a separate WhatsApp file", () => {
   assert.equal(needsSeparateWhatsappFile(5), true)
   assert.equal(whatsappClipSeconds(8), 4.9)
   assert.equal(whatsappClipSeconds(3.2), 3.2)
+})
+
+test("speed lets the selection grow but keeps the sticker within WhatsApp's 5s", () => {
+  assert.equal(maxSelectionSeconds(1, 30), 4.9)
+  assert.equal(maxSelectionSeconds(2, 30), 9.8)
+  assert.equal(maxSelectionSeconds(3, 6), 6)
+  assert.ok(outputSeconds(maxSelectionSeconds(3, 30), 3) <= 4.9 + 1e-9)
+  assert.equal(needsSeparateWhatsappFile(outputSeconds(9.8, 2)), false)
+  assert.equal(formatSpeed(1.25), "1,25x")
+})
+
+test("atempo chain never asks a single filter for more than 2x", () => {
+  assert.equal(atempoChain(1.5), "atempo=1.5")
+  assert.equal(atempoChain(2), "atempo=2")
+  assert.equal(atempoChain(3), "atempo=2,atempo=1.5")
 })
 
 test("crop stays on even pixels", () => {

@@ -11,7 +11,7 @@ import { DownloadIcon } from "@/components/icons/download"
 import { Spinner } from "@/components/icons/spinner"
 import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
 import { UploadIcon } from "@/components/icons/upload"
-import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
+import { MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
 import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
 import { isValidTitle, sanitizeTitle, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH, TITLE_REQUIRED_MESSAGE } from "@/lib/sanitize"
@@ -24,6 +24,7 @@ import { armReadySignal } from "@/lib/ready-signal"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { useSealedMp4 } from "@/hooks/use-sealed-mp4"
 import { needsSeparateWhatsappFile, WHATSAPP_CLIP_SECONDS } from "@/lib/sticker-versions"
+import { formatSpeed, maxSelectionSeconds, outputSeconds, SPEEDS } from "@/lib/speed"
 import { authClient } from "@/lib/auth-client"
 import type { Visibility } from "@/lib/visibility"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
@@ -87,6 +88,7 @@ function Editor() {
   const [start, setStart] = useState(0)
   const [end, setEnd] = useState(WHATSAPP_CLIP_SECONDS)
   const [current, setCurrent] = useState(0)
+  const [speed, setSpeed] = useState(1)
   const [zoom, setZoom] = useState(1)
   const [center, setCenter] = useState({ x: 0, y: 0 })
   const [muted, setMuted] = useState(true)
@@ -136,6 +138,14 @@ function Editor() {
     video.addEventListener("timeupdate", onTime)
     return () => video.removeEventListener("timeupdate", onTime)
   }, [end, phase, start])
+
+  // A prévia toca na velocidade escolhida, para ouvir como a figurinha vai ficar.
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || phase !== "edit") return
+    video.preservesPitch = true
+    video.playbackRate = speed
+  }, [phase, speed, source])
 
   // Figurinha pronta: volta para o topo do resultado, onde estão o vídeo e o status da publicação.
   useEffect(() => {
@@ -188,6 +198,7 @@ function Editor() {
       })
       setStart(0)
       setEnd(Math.min(WHATSAPP_CLIP_SECONDS, next.duration))
+      setSpeed(1)
       setZoom(1)
       setCenter({ x: next.width / 2, y: next.height / 2 })
       setMuted(false)
@@ -237,7 +248,12 @@ function Editor() {
       }
       video.pause()
     }
-    const duration = Math.min(MAX_DURATION_SECONDS, Math.max(MIN_DURATION_SECONDS, end - start))
+    // duration é o trecho do original; a figurinha dura duration / speed, no máximo os 4,9s do WhatsApp.
+    const duration = Math.min(
+      maxSelectionSeconds(speed, source.duration),
+      Math.max(MIN_DURATION_SECONDS * speed, end - start),
+    )
+    const finalSeconds = outputSeconds(duration, speed)
     const crop = computeCrop(source.width, source.height, zoom, center.x, center.y)
     setPhase("exporting")
     setProgress(0)
@@ -260,6 +276,7 @@ function Editor() {
             crop,
             start,
             duration,
+            speed,
             onProgress: setProgress,
           })
           capturingRef.current = false
@@ -277,15 +294,15 @@ function Editor() {
           capturingRef.current = false
           console.error(captureError)
           setStatus("A gravação da prévia falhou. Tentando converter o arquivo…")
-          blob = await exportSourceFile(source.file, start, duration, crop)
+          blob = await exportSourceFile(source.file, start, duration, crop, speed)
         }
       } else {
         setStatus("Exportando no seu celular…")
-        blob = await exportSourceFile(source.file, start, duration, crop)
+        blob = await exportSourceFile(source.file, start, duration, crop, speed)
       }
       const full = blob
       let whatsapp: Blob | null = full
-      if (needsSeparateWhatsappFile(duration)) {
+      if (needsSeparateWhatsappFile(finalSeconds)) {
         setStatus("Cortando os primeiros 5 segundos para o WhatsApp…")
         setProgress(0.92)
         try {
@@ -319,7 +336,8 @@ function Editor() {
       ready.play()
       track("figurinha_criada", {
         origem: videoOrigin(originLink),
-        duracao: Math.round(duration * 10) / 10,
+        duracao: Math.round(finalSeconds * 10) / 10,
+        velocidade: speed,
         logado,
         // A escolhida na hora de exportar: pública vai para o feed (feed_figurinha_publicada sai do servidor).
         visibilidade: visibility,
@@ -611,6 +629,8 @@ function Editor() {
           start={start}
           end={end}
           current={current}
+          maxSelection={maxSelectionSeconds(speed, source.duration)}
+          speed={speed}
           enableFrames={!heavy}
           onChange={(nextStart, nextEnd) => {
             setStart(nextStart)
@@ -621,12 +641,46 @@ function Editor() {
             }
           }}
         />
-        {needsSeparateWhatsappFile(end - start) ? (
-          <p data-testid="whatsapp-hint" className="rounded-2xl bg-[#E6FFDA] px-3 py-2 text-sm leading-relaxed text-[#111B21]">
-            No WhatsApp, figurinha com som toca no máximo 5 segundos. A que chega pelo nosso número usa os primeiros
-            5s, vídeo e som juntos. No feed, o trecho inteiro continua.
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Velocidade</legend>
+          <div className="grid grid-cols-5 gap-2" data-testid="speed-picker">
+            {SPEEDS.map((option) => {
+              const selected = speed === option
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={phase === "exporting"}
+                  onClick={() => {
+                    // Mantém o início e ajusta o fim ao novo limite: 5s de figurinha nessa velocidade.
+                    const limit = maxSelectionSeconds(option, source.duration)
+                    const minimum = Math.min(MIN_DURATION_SECONDS * option, source.duration)
+                    const span = Math.min(limit, Math.max(minimum, end - start))
+                    const nextStart = Math.max(0, Math.min(start, source.duration - span))
+                    setSpeed(option)
+                    setStart(nextStart)
+                    setEnd(nextStart + span)
+                    const video = videoRef.current
+                    if (video && (video.currentTime < nextStart || video.currentTime > nextStart + span)) {
+                      video.currentTime = nextStart
+                    }
+                  }}
+                  className={`h-11 touch-manipulation rounded-2xl border text-sm font-semibold transition-colors ${
+                    selected
+                      ? "border-[#25D366]/50 bg-[#E6FFDA] text-[#103928]"
+                      : "border-[#111B21]/15 bg-white text-[#111B21] hover:border-[#008069]/50"
+                  }`}
+                >
+                  {formatSpeed(option)}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-[#111B21]/60">
+            Acelerar cabe mais do vídeo nos 5 segundos que o WhatsApp toca: a 2x dá para escolher até 9,8s.
           </p>
-        ) : null}
+        </fieldset>
         <div className="grid gap-2">
           <Label htmlFor="titulo">Nome da figurinha</Label>
           <Input
@@ -718,8 +772,8 @@ function Editor() {
         <p className="text-sm leading-relaxed text-[#111B21]/70">
           O corte acontece neste aparelho e o vídeo original não fica salvo.{" "}
           {isPrivate
-            ? "Ao exportar, a figurinha fica fora do feed e da busca. No WhatsApp, ela chega com no máximo 5 segundos."
-            : "Ao exportar, a figurinha entra no feed pública, com o trecho inteiro (até 8 segundos). No WhatsApp, ela chega com no máximo 5 segundos."}{" "}
+            ? "Ao exportar, a figurinha fica fora do feed e da busca. Ela tem até 5 segundos, o limite do WhatsApp."
+            : "Ao exportar, a figurinha entra no feed pública, com até 5 segundos, o mesmo que chega no WhatsApp."}{" "}
           {sessionPending ? null : keepHint}
         </p>
         <div className="hidden lg:block">

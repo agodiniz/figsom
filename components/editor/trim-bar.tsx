@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { MAX_DURATION_SECONDS, MIN_DURATION_SECONDS } from "@/lib/constants"
+import { MIN_DURATION_SECONDS } from "@/lib/constants"
 import { clamp } from "@/lib/crop"
 import { formatSeconds } from "@/lib/format"
 
@@ -13,6 +13,8 @@ export function TrimBar({
   start,
   end,
   current,
+  maxSelection,
+  speed = 1,
   onChange,
   enableFrames = true,
 }: {
@@ -21,14 +23,18 @@ export function TrimBar({
   start: number
   end: number
   current: number
+  /** Quanto do vídeo original dá para escolher: 5s do WhatsApp vezes a velocidade. */
+  maxSelection: number
+  /** Velocidade da figurinha: o contador mostra quanto ela vai durar depois de acelerada. */
+  speed?: number
   onChange: (start: number, end: number) => void
   enableFrames?: boolean
 }) {
   const trackRef = useRef<HTMLDivElement>(null)
   const filmRef = useRef<HTMLVideoElement>(null)
   const [frames, setFrames] = useState<string[]>([])
-  const minSpan = Math.min(MIN_DURATION_SECONDS, duration)
-  const maxSpan = Math.min(MAX_DURATION_SECONDS, duration)
+  const minSpan = Math.min(MIN_DURATION_SECONDS * speed, duration)
+  const maxSpan = Math.min(maxSelection, duration)
 
   useEffect(() => {
     if (!enableFrames) return
@@ -118,7 +124,7 @@ export function TrimBar({
       <div className="mb-2 flex items-center justify-between gap-3 text-sm">
         <span className="font-medium">Trecho</span>
         <span className="text-[#111B21]/65">
-          {formatSeconds(end - start)} de {formatSeconds(maxSpan)}
+          {formatSeconds((end - start) / speed)} de {formatSeconds(maxSpan / speed)}
         </span>
       </div>
       <div ref={trackRef} data-testid="trim-bar" className="relative h-16 touch-none">
@@ -176,7 +182,7 @@ export function TrimBar({
       </div>
       <div className="mt-2 flex justify-between text-xs text-[#111B21]/55">
         <span>{formatSeconds(start)}</span>
-        <span>Máximo de 8 segundos</span>
+        <span>Máximo de 5 segundos</span>
         <span>{formatSeconds(end)}</span>
       </div>
     </div>

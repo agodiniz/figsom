@@ -19,9 +19,12 @@ export async function captureTrim(options: {
   video: HTMLVideoElement
   crop: Crop
   start: number
+  /** Trecho do original, em segundos; a gravação dura duration / speed. */
   duration: number
+  speed?: number
   onProgress?: (value: number) => void
 }) {
+  const speed = options.speed ?? 1
   if (!canCapturePreview()) {
     throw new Error("Este navegador não grava a prévia.")
   }
@@ -53,6 +56,9 @@ export async function captureTrim(options: {
 
   options.video.pause()
   await waitUntil(options.video, options.start)
+  // A prévia grava em tempo real: tocando acelerado, o arquivo já sai acelerado, com o tom preservado.
+  options.video.playbackRate = speed
+  options.video.preservesPitch = true
   await options.video.play()
   recorder.start(200)
 
@@ -73,7 +79,7 @@ export async function captureTrim(options: {
       )
       const progress = (options.video.currentTime - options.start) / options.duration
       options.onProgress?.(Math.max(0, Math.min(1, progress)))
-      const stalled = performance.now() - started > (options.duration + 3) * 1000
+      const stalled = performance.now() - started > (options.duration / speed + 3) * 1000
       if (options.video.currentTime >= end - 0.05 || options.video.ended || stalled) {
         resolve()
         return
