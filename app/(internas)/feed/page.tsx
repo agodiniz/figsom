@@ -5,8 +5,11 @@ import { GallerySection, type GallerySearchParams } from "@/components/gallery/g
 import { GallerySkeleton } from "@/components/gallery/gallery-state"
 
 export const metadata: Metadata = {
-  title: "Feed · Figurinhas com áudio",
-  description: "Figurinhas com som para ouvir, receber no WhatsApp ou salvar num pacote.",
+  title: "Figurinhas com áudio para WhatsApp · Feed",
+  description:
+    "Milhares de figurinhas com som para WhatsApp: memes, reações, bom dia, futebol e muito mais. Ouça e receba grátis no seu WhatsApp.",
+  // A busca (?q=) não vira página própria no Google: todas apontam para o feed.
+  alternates: { canonical: "/feed" },
 }
 
 export default function FeedPage({ searchParams }: { searchParams: GallerySearchParams }) {

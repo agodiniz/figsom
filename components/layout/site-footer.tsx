@@ -3,6 +3,7 @@ import { Logo } from "@/components/brand/logo"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { InstallButton } from "@/components/install/install-button"
+import { CategoryLinks } from "@/components/seo/category-links"
 import { Button } from "@/components/ui/button"
 import { creditsHref } from "@/lib/bot-attribution"
 
@@ -32,6 +33,14 @@ export function SiteFooter() {
             </Link>
           </Button>
         </div>
+        <nav aria-labelledby="rodape-temas" className="border-t border-white/15 pt-5">
+          <p id="rodape-temas" className="mb-3 text-sm font-semibold">
+            <Link href="/figurinhas-com-audio" className="underline-offset-4 hover:underline">
+              Figurinhas com áudio por tema
+            </Link>
+          </p>
+          <CategoryLinks tone="dark" />
+        </nav>
         <nav className="flex flex-col gap-2 border-t border-white/15 pt-5 sm:flex-row sm:flex-wrap sm:gap-x-6">
           <Link href="/termos" className="text-sm font-medium text-white underline-offset-4 hover:underline">
             Termos de Uso

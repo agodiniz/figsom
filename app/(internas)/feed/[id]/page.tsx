@@ -5,6 +5,8 @@ import { FeedOpened } from "@/components/feed/feed-opened"
 import { FeedWatchPage } from "@/components/feed/feed-watch-page"
 import { getPublicSticker, listStickers } from "@/lib/stickers"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
+import { isIndexableSticker, jsonLdScript, stickerDescription, stickerJsonLd } from "@/lib/seo"
+import { SITE_URL } from "@/lib/site-url"
 
 // Rota dinâmica: o cabeçalho lê o caminho, então ela renderiza na hora do pedido (como /pacotes/[id]).
 export const instant = false
@@ -16,12 +18,14 @@ export async function generateMetadata({ params }: PageProps<"/feed/[id]">): Pro
   const { id } = await params
   const sticker = STICKER_ID.test(id) ? await getPublicSticker(id) : null
   if (!sticker) return { title: "Figurinha não encontrada · Figurinhas com áudio", robots: { index: false } }
-  const title = sticker.title || "Figurinha com áudio"
-  const description = "Figurinha com som para ouvir, receber no WhatsApp ou salvar num pacote."
+  const title = sticker.title?.trim() || "Figurinha com áudio"
+  const description = stickerDescription(sticker)
   return {
-    title: `${title} · Figurinhas com áudio`,
+    title: `${title} · Figurinha com áudio para WhatsApp`,
     description,
     alternates: { canonical: `/feed/${sticker.id}` },
+    // Sem nome, a página não tem o que mostrar na busca: fica fora do índice, mas os links dela seguem valendo.
+    ...(isIndexableSticker(sticker) ? {} : { robots: { index: false, follow: true } }),
     // A capa quadrada aparece na prévia do link no WhatsApp.
     openGraph: { title, description, images: [{ url: sticker.thumbnailUrl, width: 512, height: 512, alt: title }] },
     twitter: { card: "summary", title, description, images: [sticker.thumbnailUrl] },
@@ -53,5 +57,14 @@ async function StickerWatch({ params }: { params: Promise<{ id: string }> }) {
   ])
   if (!sticker) notFound()
   const rest = page.stickers.filter((item) => item.id !== sticker.id)
-  return <FeedWatchPage stickers={[sticker, ...rest]} nextCursor={page.nextCursor} />
+  return (
+    <>
+      {/* Dados estruturados de vídeo (schema.org VideoObject) para os resultados de vídeo do Google. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(stickerJsonLd(sticker, `${SITE_URL}/feed/${sticker.id}`)) }}
+      />
+      <FeedWatchPage stickers={[sticker, ...rest]} nextCursor={page.nextCursor} />
+    </>
+  )
 }

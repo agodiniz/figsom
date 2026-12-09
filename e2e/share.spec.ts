@@ -6,6 +6,7 @@ async function exportSticker(page: Page, visibility?: "Privada") {
   await page.getByRole("button", { name: "Só o essencial" }).click()
   await page.getByTestId("video-input").setInputFiles("e2e/fixtures/sample.mp4")
   await page.getByTestId("crop-stage").waitFor()
+  await page.getByLabel("Nome da figurinha").fill("Figurinha de teste")
   await page.getByTestId("category-picker").getByRole("button", { name: "Memes" }).click()
   if (visibility) await page.getByTestId("visibility-picker").getByRole("button", { name: visibility }).click()
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()

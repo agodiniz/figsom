@@ -4,12 +4,18 @@ import { mockPublish } from "./helpers"
 
 const SAMPLE = "e2e/fixtures/sample.mp4"
 
-test("categoria é obrigatória, vai na publicação e o editor volta vazio", async ({ page }) => {
+test("nome e categoria são obrigatórios, vão na publicação e o editor volta vazio", async ({ page }) => {
   const sent = await mockPublish(page)
   await page.goto("/criar")
   await page.getByRole("button", { name: "Só o essencial" }).click()
   await page.getByTestId("video-input").setInputFiles(SAMPLE)
   await page.getByTestId("crop-stage").waitFor()
+
+  await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
+  await expect(page.getByText("Dê um nome à figurinha (pelo menos 3 letras).")).toBeVisible()
+  await expect(page.getByLabel("Nome da figurinha")).toBeFocused()
+  await page.getByLabel("Nome da figurinha").fill("Gol de placa")
+  await expect(page.getByText("Dê um nome à figurinha (pelo menos 3 letras).")).toHaveCount(0)
 
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
   await expect(page.getByText("Escolha uma categoria para a figurinha.")).toBeVisible()
@@ -22,6 +28,7 @@ test("categoria é obrigatória, vai na publicação e o editor volta vazio", as
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
   await expect(page.getByRole("button", { name: "Fazer outra" })).toBeVisible({ timeout: 150_000 })
   await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]?.title).toBe("Gol de placa")
   expect(sent[0]?.category).toBe("futebol")
   expect(sent[0]?.visibility).toBe("publica")
 

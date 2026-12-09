@@ -9,7 +9,7 @@ import { deleteFile, putFile, storageConfigured } from "@/lib/storage"
 import { blockBots } from "@/lib/bot-check"
 import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log"
 import { limitRequest } from "@/lib/shared-rate-limit"
-import { safeErrorMessage, sanitizeTitle } from "@/lib/sanitize"
+import { isValidTitle, safeErrorMessage, sanitizeTitle, TITLE_REQUIRED_MESSAGE } from "@/lib/sanitize"
 import { isCategory } from "@/lib/categories"
 import { normalizeLink, searchFilters } from "@/lib/search-link"
 import { parseVideoLink } from "@/lib/whatsapp-bot"
@@ -170,6 +170,9 @@ export async function POST(request: Request) {
   }
 
   const title = sanitizeTitle(form.get("title"))
+  if (!isValidTitle(title)) {
+    return NextResponse.json({ error: TITLE_REQUIRED_MESSAGE }, { status: 400 })
+  }
   const category = form.get("category")
   if (!isCategory(category)) {
     return NextResponse.json(

@@ -51,6 +51,8 @@ test("mobile shell, cookies, legal pages and editor", async ({ page }, testInfo)
   await expect(page.getByTestId("whatsapp-hint")).toContainText("5")
   await shot("editor")
 
+  await page.getByLabel("Nome da figurinha").fill("Figurinha de teste")
+
   await page.getByTestId("category-picker").getByRole("button", { name: "Memes" }).click()
   await page.getByRole("button", { name: "Exportar figurinha" }).click()
   const done = page.getByRole("button", { name: "Fazer outra" })

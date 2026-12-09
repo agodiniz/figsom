@@ -3,8 +3,10 @@ import { TrackCriar } from "@/components/analytics/track-criar"
 import { VideoEditor } from "@/components/editor/video-editor"
 
 export const metadata: Metadata = {
-  title: "Criar figurinha · Figurinhas com áudio",
-  description: "Escolha o trecho de um vídeo ou link e receba a figurinha com som no WhatsApp.",
+  title: "Criar figurinha com áudio para WhatsApp grátis · Figurinhas com áudio",
+  description:
+    "Transforme um vídeo do celular, do TikTok ou do Instagram em figurinha com som para WhatsApp. Escolha o trecho e receba grátis no seu número.",
+  alternates: { canonical: "/criar" },
 }
 
 export default function CriarPage() {

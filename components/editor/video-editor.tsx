@@ -14,6 +14,7 @@ import { UploadIcon } from "@/components/icons/upload"
 import { MAX_DURATION_SECONDS, MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
 import { CATEGORIES } from "@/lib/categories"
 import { computeCrop } from "@/lib/crop"
+import { isValidTitle, sanitizeTitle, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH, TITLE_REQUIRED_MESSAGE } from "@/lib/sanitize"
 import { exportPlan, isIOSDevice, sniffVideoCodec } from "@/lib/export-plan"
 import { clipEncoded, exportSourceFile, sealEncoded, transcodeToWhatsApp } from "@/lib/export-sticker"
 import { MP4_SEAL } from "@/lib/mp4-seal"
@@ -90,6 +91,7 @@ function Editor() {
   const [center, setCenter] = useState({ x: 0, y: 0 })
   const [muted, setMuted] = useState(true)
   const [title, setTitle] = useState("")
+  const [titleMissing, setTitleMissing] = useState(false)
   const [category, setCategory] = useState<string | null>(null)
   const [categoryMissing, setCategoryMissing] = useState(false)
   const [visibility, setVisibility] = useState<Visibility>("publica")
@@ -101,6 +103,7 @@ function Editor() {
     track("figurinha_falhou", { erro, origem, logado })
   }
   const categoryRef = useRef<HTMLFieldSetElement>(null)
+  const titleRef = useRef<HTMLInputElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const doneRef = useRef<HTMLElement>(null)
   const publishArgs = useRef<[string, Blob, Blob | null, Blob | null] | null>(null)
@@ -189,6 +192,7 @@ function Editor() {
       setCenter({ x: next.width / 2, y: next.height / 2 })
       setMuted(false)
       setTitle("")
+      setTitleMissing(false)
       setCategory(null)
       setCategoryMissing(false)
       setVisibility("publica")
@@ -208,6 +212,12 @@ function Editor() {
 
   async function onExport() {
     if (!source) return
+    if (!isValidTitle(sanitizeTitle(title))) {
+      setTitleMissing(true)
+      titleRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+      titleRef.current?.focus({ preventScroll: true })
+      return
+    }
     if (!category) {
       setCategoryMissing(true)
       categoryRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
@@ -618,16 +628,31 @@ function Editor() {
           </p>
         ) : null}
         <div className="grid gap-2">
-          <Label htmlFor="titulo">Nome (opcional)</Label>
+          <Label htmlFor="titulo">Nome da figurinha</Label>
           <Input
+            ref={titleRef}
             id="titulo"
             value={title}
-            maxLength={80}
+            required
+            minLength={TITLE_MIN_LENGTH}
+            maxLength={TITLE_MAX_LENGTH}
             placeholder="Ex.: risada da tia"
             className="h-12 text-base"
-            onChange={(event) => setTitle(event.target.value)}
+            aria-invalid={titleMissing || undefined}
+            aria-describedby={titleMissing ? "titulo-erro titulo-dica" : "titulo-dica"}
+            onChange={(event) => {
+              setTitle(event.target.value)
+              if (titleMissing && isValidTitle(sanitizeTitle(event.target.value))) setTitleMissing(false)
+            }}
           />
-          <p className="text-xs text-[#111B21]/60">É pelo nome que as pessoas acham a figurinha na busca.</p>
+          {titleMissing ? (
+            <p id="titulo-erro" role="alert" className="text-sm font-medium text-[#9b1c1c]">
+              {TITLE_REQUIRED_MESSAGE}
+            </p>
+          ) : null}
+          <p id="titulo-dica" className="text-xs text-[#111B21]/60">
+            Escreva o que ela diz ou mostra. É pelo nome que as pessoas acham a figurinha na busca e no Google.
+          </p>
         </div>
         <fieldset
           ref={categoryRef}
