@@ -269,6 +269,35 @@ export function botBackEmail(user: { name?: string | null }, input: { siteUrl: s
   })
 }
 
+/**
+ * Aviso único da nova versão (rede social de figurinhas) para quem tem conta e ainda não ativou o perfil. Conta as
+ * novidades e convida a escolher o @apelido. Perfil é opcional: o e-mail diz que dá para continuar anônimo.
+ */
+export function profileInviteEmail(user: { name?: string | null }, input: { siteUrl: string }) {
+  const item = (title: string, text: string) =>
+    `<span style="display:block;margin:0 0 10px">• <strong>${title}</strong> ${text}</span>`
+  return render("Novidade: agora dá para seguir quem faz figurinha", {
+    title: "Viramos uma rede social de figurinhas",
+    paragraphs: [
+      `Olá, ${escapeHtml(firstName(user.name))}!`,
+      "O Figurinhas com áudio mudou. Além de criar figurinhas e mandar no WhatsApp, agora você descobre figurinhas novas, segue quem cria e conversa com outras pessoas no site.",
+      [
+        item("Feed “Para você”:", "figurinhas escolhidas pelo seu gosto, com o som tocando enquanto você rola."),
+        item("Aba “Seguindo”:", "só as figurinhas de quem você segue."),
+        item("Explorar:", "o que está em alta agora e atalhos por categoria."),
+        item("Reações e comentários:", "diga o que achou de cada figurinha."),
+        item("Mandar para amigos:", "envie uma figurinha direto para quem você segue e te segue de volta."),
+        item("Avisos:", "saiba quando alguém te segue, reage, comenta ou te manda uma figurinha."),
+      ].join("\n"),
+      "Para aparecer no site, ser seguido e ter suas figurinhas públicas com o seu nome, ative seu perfil: é só escolher um <strong>@apelido</strong>. Foto, capa e bio são opcionais. Leva menos de um minuto.",
+      "Se preferir ficar anônimo, tudo bem: sua conta, seus créditos e suas figurinhas continuam do mesmo jeito.",
+    ],
+    action: { label: "Ativar meu perfil", url: `${input.siteUrl}/perfil/editar` },
+    footer:
+      "Você recebeu este e-mail porque tem conta no Figurinhas com áudio. É um aviso único sobre a nova versão; não mandamos propaganda por aqui.",
+  })
+}
+
 async function deliver(to: string, email: EmailContent) {
   await send({ to, ...email, replyTo: supportAddress() ?? undefined })
 }
@@ -311,10 +340,16 @@ export async function sendTemplateSamples(to: string, siteUrl: string) {
     resetPasswordEmail({ name: "Teste" }, `${siteUrl}/redefinir-senha?token=exemplo`),
     botBackEmail({ name: "Teste" }, { siteUrl, needsActivation: true }),
     botBackEmail({ name: "Teste" }, { siteUrl, needsActivation: false }),
+    profileInviteEmail({ name: "Teste" }, { siteUrl }),
   ]
   for (const email of samples) {
     if (!(await sharedRateLimit("email-day", dailyLimit(), DAY)).ok) throw new EmailError("Teto diário de e-mails do site atingido.")
     await deliver(to, { ...email, subject: `[Teste] ${email.subject}` })
   }
   return samples.length
+}
+
+export async function sendProfileInviteEmail(user: { email: string; name?: string | null }, input: { siteUrl: string }) {
+  await allowSend(user.email)
+  await deliver(user.email, profileInviteEmail(user, input))
 }
