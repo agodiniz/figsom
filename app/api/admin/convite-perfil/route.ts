@@ -8,8 +8,8 @@ import { pendingProfileInvites, sendProfileInvites } from "@/lib/profile-invite"
 export const maxDuration = 60
 
 const noStore = { "Cache-Control": "no-store" }
-/** Por chamada, para caber nos 60 s com a pausa de 2 s entre e-mails. Chame de novo até `pending` chegar a zero. */
-const BATCH = 20
+/** Por chamada: cada e-mail leva uns 4 s (2 s de pausa + o Gmail), então 8 cabem com folga nos 60 s. Chame de novo até `pending` chegar a zero. */
+const BATCH = 8
 const SITE = "https://figurinhascomaudio.vercel.app"
 
 /** Chave de uso único: o hash dela fica em bot_notices (bucket ADMIN_BUCKET), gravado na mão por quem cuida do site. */
