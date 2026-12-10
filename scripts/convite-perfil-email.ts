@@ -6,7 +6,7 @@
  *
  * Manda daqui só com SMTP_USER/SMTP_PASSWORD (ou Resend) no .env. Na Vercel essas variáveis são "sensíveis" e não
  * descem para o computador; lá o envio é pela rota /api/admin/convite-perfil.
- * Site: --site=https://... (padrão BETTER_AUTH_URL ou figurinhascomaudio.app).
+ * Site: --site=https://... (padrão BETTER_AUTH_URL ou figurinhascomaudio.vercel.app).
  */
 import { getSql } from "../lib/db"
 import { maskEmail, pendingProfileInvites, sendProfileInvites } from "../lib/profile-invite"
@@ -16,7 +16,7 @@ const send = args.includes("--enviar")
 const site = (
   args.find((arg) => arg.startsWith("--site="))?.slice("--site=".length) ||
   process.env.BETTER_AUTH_URL ||
-  "https://figurinhascomaudio.app"
+  "https://figurinhascomaudio.vercel.app"
 ).replace(/\/+$/, "")
 
 async function main() {

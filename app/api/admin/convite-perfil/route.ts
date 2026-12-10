@@ -10,7 +10,7 @@ export const maxDuration = 60
 const noStore = { "Cache-Control": "no-store" }
 /** Por chamada, para caber nos 60 s com a pausa de 2 s entre e-mails. Chame de novo até `pending` chegar a zero. */
 const BATCH = 20
-const SITE = "https://figurinhascomaudio.app"
+const SITE = "https://figurinhascomaudio.vercel.app"
 
 /** Chave de uso único: o hash dela fica em bot_notices (bucket ADMIN_BUCKET), gravado na mão por quem cuida do site. */
 const ADMIN_BUCKET = "admin:convite-perfil"
