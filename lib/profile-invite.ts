@@ -6,8 +6,8 @@ import { safeErrorMessage } from "@/lib/sanitize"
 /**
  * Convite único para ativar o perfil (lib/email.ts, profileInviteEmail): vai para quem tem e-mail confirmado e ainda
  * não tem perfil. Cada envio fica em bot_notices (BUCKET, hash do id da conta), então rodar de novo manda só para
- * quem faltou. Usado por scripts/convite-perfil-email.ts e pela rota /api/admin/convite-perfil (que roda na Vercel,
- * onde estão as credenciais do Gmail).
+ * quem faltou. Usado por scripts/convite-perfil-email.ts. O envio de dezembro/2026 saiu por uma rota temporária na
+ * Vercel (onde estão as credenciais do Gmail), já removida; veja o histórico do git (commit 15620df).
  */
 export const PROFILE_INVITE_BUCKET = "email:convite-perfil-2026-12"
 /** Uma mensagem a cada 2 segundos: o Gmail desconfia de rajada. */

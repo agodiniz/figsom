@@ -5,7 +5,7 @@
  *   npx tsx --env-file=.env scripts/convite-perfil-email.ts --enviar        # manda de verdade
  *
  * Manda daqui só com SMTP_USER/SMTP_PASSWORD (ou Resend) no .env. Na Vercel essas variáveis são "sensíveis" e não
- * descem para o computador; lá o envio é pela rota /api/admin/convite-perfil.
+ * descem para o computador (o envio de dezembro/2026 saiu por uma rota temporária, já removida: commit 15620df).
  * Site: --site=https://... (padrão BETTER_AUTH_URL ou figurinhascomaudio.vercel.app).
  */
 import { getSql } from "../lib/db"
