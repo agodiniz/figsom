@@ -35,7 +35,7 @@ export async function captureTrim(options: {
   if (!context) throw new Error("Não consegui preparar a tela de gravação.")
 
   const canvasStream = canvas.captureStream(24)
-  const tracks = [...canvasStream.getVideoTracks()]
+  const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()]
   const audio = audioTracksFor(options.video)
   if (audio) tracks.push(...audio)
 

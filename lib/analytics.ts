@@ -41,7 +41,23 @@ export type ClientEvent =
   | "oferta_creditos_mostrada"
   | "oferta_creditos_clicada"
   | "oferta_creditos_ignorada"
+  | EditorClientEvent
   | FeedClientEvent
+
+/** Eventos do editor v4 (components/editor/video-editor.tsx). */
+export type EditorClientEvent =
+  | "editor_aberto"
+  | "trecho_alterado"
+  | "velocidade_escolhida"
+  | "zoom_alterado"
+  | "capa_trocada"
+  | "dados_erro"
+  | "exportar_iniciado"
+  | "exportar_falhou"
+  | "publicacao_concluida"
+  | "publicacao_falhou"
+  | "editor_descartado"
+  | "editor_desempenho"
 
 /** Eventos do feed que saem do navegador (os que gravam no banco saem do servidor). docs/eventos-posthog.md, Feed. */
 export type FeedClientEvent =

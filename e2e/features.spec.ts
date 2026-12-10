@@ -10,6 +10,10 @@ test("nome e categoria são obrigatórios, vão na publicação e o editor volta
   await page.getByRole("button", { name: "Só o essencial" }).click()
   await page.getByTestId("video-input").setInputFiles(SAMPLE)
   await page.getByTestId("crop-stage").waitFor()
+  await expect(page.getByRole("heading", { name: "Editar · 1 de 2" })).toBeVisible()
+  await page.getByTestId("continue-editor").click()
+  await expect(page.getByRole("heading", { name: "Dados · 2 de 2" })).toBeVisible()
+  await expect(page.getByText("Falta: nome e categoria")).toBeVisible()
 
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
   await expect(page.getByText("Dê um nome à figurinha (pelo menos 3 letras).")).toBeVisible()
@@ -19,12 +23,12 @@ test("nome e categoria são obrigatórios, vão na publicação e o editor volta
 
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
   await expect(page.getByText("Escolha uma categoria para a figurinha.")).toBeVisible()
-  await expect(page.getByTestId("crop-stage")).toBeVisible()
 
   const futebol = page.getByTestId("category-picker").getByRole("button", { name: "Futebol" })
   await futebol.click()
   await expect(futebol).toHaveAttribute("aria-pressed", "true")
   await expect(page.getByText("Escolha uma categoria para a figurinha.")).toHaveCount(0)
+  await expect(page.getByText("Tudo pronto para exportar")).toBeVisible()
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()
   await expect(page.getByRole("button", { name: "Fazer outra" })).toBeVisible({ timeout: 150_000 })
   await expect.poll(() => sent.length).toBe(1)
@@ -38,6 +42,45 @@ test("nome e categoria são obrigatórios, vão na publicação e o editor volta
   await page.waitForURL("**/criar")
   await expect(page.getByTestId("video-input")).toBeAttached()
   await expect(page.getByRole("button", { name: "Fazer outra" })).toHaveCount(0)
+})
+
+test("passo 1: tira, velocidade, posição e sair do editor", async ({ page }) => {
+  await page.goto("/criar")
+  await page.getByRole("button", { name: "Só o essencial" }).click()
+  await page.getByTestId("video-input").setInputFiles(SAMPLE)
+  await page.getByTestId("crop-stage").waitFor()
+
+  // A tira rola 0,1 s por seta; as alças encurtam, nunca passam de 5 s.
+  const strip = page.getByRole("slider", { name: "Trecho do vídeo" })
+  const end = page.getByRole("button", { name: "Fim do recorte" })
+  for (let step = 0; step < 3; step++) await end.press("ArrowLeft")
+  await expect(strip).toHaveAttribute("aria-valuetext", "0,0s a 4,7s")
+
+  // Velocidade: ✕ descarta, ✓ confirma.
+  await page.getByRole("button", { name: "Velocidade" }).click()
+  await page.getByTestId("speed-picker").getByRole("button", { name: "2x" }).click()
+  await page.getByRole("button", { name: "Descartar mudança" }).click()
+  await expect(page.getByRole("button", { name: "Velocidade" })).not.toContainText("2x")
+  await page.getByRole("button", { name: "Velocidade" }).click()
+  await page.getByTestId("speed-picker").getByRole("button", { name: "2x" }).click()
+  await page.getByRole("button", { name: "Confirmar" }).click()
+  await expect(page.getByRole("button", { name: /Velocidade/ })).toContainText("2x")
+
+  // Posição: + aproxima, ✕ volta ao zoom de antes.
+  await page.getByRole("button", { name: "Posição" }).click()
+  await page.getByRole("button", { name: "Aproximar" }).click()
+  await expect(page.getByRole("dialog", { name: "Posição e zoom" })).toContainText("1,3×")
+  await page.getByRole("button", { name: "Descartar mudança" }).click()
+  await expect(page.getByRole("button", { name: /Posição/ })).not.toContainText("×")
+
+  // Sair pergunta antes de descartar.
+  await page.getByRole("button", { name: "Sair do editor" }).click()
+  await expect(page.getByText("Descartar esta figurinha?")).toBeVisible()
+  await page.getByRole("button", { name: "Continuar editando" }).click()
+  await expect(page.getByTestId("crop-stage")).toBeVisible()
+  await page.getByRole("button", { name: "Sair do editor" }).click()
+  await page.getByRole("button", { name: "Descartar", exact: true }).click()
+  await expect(page.getByTestId("video-input")).toBeAttached()
 })
 
 test("busca pelo nome ou pelo link fica na URL", async ({ page }) => {
@@ -120,6 +163,7 @@ test("link de vídeo abre no mesmo editor de corte e enquadramento", async ({ pa
   await page.getByTestId("link-submit").click()
   await expect(page.getByTestId("crop-stage")).toBeVisible()
   expect(asked).toBe("https://instagram.com/reel/C1a2b3/")
+  await page.getByTestId("continue-editor").click()
   await expect(page.getByTestId("category-picker")).toBeVisible()
 })
 

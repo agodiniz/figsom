@@ -73,6 +73,7 @@ test("sem internet: abre as p√°ginas, cria a figurinha e publica quando a conex√
   await page.reload()
   await page.getByTestId("video-input").setInputFiles("e2e/fixtures/sample.mp4")
   await page.getByTestId("crop-stage").waitFor()
+  await page.getByTestId("continue-editor").click()
   await page.getByLabel("Nome da figurinha").fill("Figurinha de teste")
   await page.getByTestId("category-picker").getByRole("button", { name: "Futebol" }).click()
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()

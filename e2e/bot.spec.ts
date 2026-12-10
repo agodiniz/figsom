@@ -22,6 +22,7 @@ test("bot fora do ar: avisa, troca o envio por baixar e volta sozinho", async ({
   await page.goto("/criar")
   await page.getByTestId("video-input").setInputFiles("e2e/fixtures/sample.mp4")
   await page.getByTestId("crop-stage").waitFor()
+  await page.getByTestId("continue-editor").click()
   await page.getByLabel("Nome da figurinha").fill("Figurinha de teste")
   await page.getByTestId("category-picker").getByRole("button", { name: "Memes" }).click()
   await page.getByRole("button", { name: "Exportar figurinha" }).first().click()

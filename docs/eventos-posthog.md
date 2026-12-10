@@ -28,7 +28,7 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas 
 | `criar_aberto` | `/criar` abriu e a sessão já foi lida | `logado` | Navegador |
 | `link_enviado` | A pessoa mandou um link de vídeo que a plataforma aceita e a busca começou | `plataforma` (`tiktok`, `instagram`, `youtube`), `logado` | Navegador |
 | `link_falhou` | O link não entrou: inválido, plataforma pausada, sem rede, resposta ruim ou conexão caiu | `plataforma`, `erro` (`invalido`, `pausado`, `offline`, `resposta`, `conexao`), `logado` | Navegador |
-| `figurinha_criada` | O MP4 da figurinha ficou pronto neste aparelho | `origem` (`tiktok`, `instagram`, `youtube`, `link`, `arquivo`), `duracao`, `logado`, `visibilidade` (`publica`, `privada`) | Navegador |
+| `figurinha_criada` | O MP4 da figurinha ficou pronto neste aparelho | `origem` (`tiktok`, `instagram`, `youtube`, `link`, `arquivo`), `duracao`, `velocidade`, `logado`, `visibilidade` (`publica`, `privada`), `rota` (`webcodecs`, `capture`, `ffmpeg`), `tempo_exportacao_ms` | Navegador |
 | `figurinha_falhou` | Não deu para chegar nesse MP4 | `erro` (`arquivo`, `curto`, `leitura`, `exportacao`), `origem`, `logado` | Navegador |
 | `mp4_baixado` | Toque em baixar, criar no WhatsApp ou enviar como vídeo | `botao` (`baixar`, `criar_figurinha`, `enviar_video`), `com_selo` | Navegador |
 | `bot_pedido_aberto` | Toque em "Receber no WhatsApp" / "Receber com som" (abre o WhatsApp) | `lugar` (`criar`, `galeria`), `com_selo` | Navegador |
@@ -48,6 +48,25 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas 
 - Do site: `menu`, `home`, `carteira`, `saldo_baixo`, `rodape`, `pix_pendente`. Sem origem conhecida: `site`.
 
 O `$pageview` dessa URL leva o UTM, então o clique do aviso sem selo aparece mesmo se o evento nosso se perder.
+
+## Editor (v4)
+
+| Evento | Quando | Propriedades | Lado |
+| --- | --- | --- | --- |
+| `editor_aberto` | O vídeo foi lido e o passo 1 abriu | `origem`, `duracao` (do vídeo) | Navegador |
+| `trecho_alterado` | A pessoa parou de mexer na tira por 1,5 s | `inicio`, `duracao` (do original) | Navegador |
+| `velocidade_escolhida` | ✓ no painel Velocidade com outra velocidade | `velocidade` | Navegador |
+| `zoom_alterado` | A pessoa parou de mexer no zoom por 1,5 s | `zoom` | Navegador |
+| `capa_trocada` | ✓ no painel Capa, ou imagem enviada | `tipo` (`quadro`, `imagem`) | Navegador |
+| `dados_erro` | Exportar com nome curto ou sem categoria | `campo` (`nome`, `categoria`) | Navegador |
+| `exportar_iniciado` | Exportar com tudo válido | `duracao` (da figurinha), `velocidade` | Navegador |
+| `exportar_falhou` | O aparelho não gerou o arquivo | `velocidade`, `erro` (texto mostrado, até 80 letras) | Navegador |
+| `publicacao_concluida` | O servidor aceitou a figurinha | `privacidade` | Navegador |
+| `publicacao_falhou` | Capa, servidor ou rede falharam | `privacidade`, `motivo` (`capa`, `capa_pesada`, `sem_conexao` ou o status HTTP) | Navegador |
+| `editor_descartado` | Descartar no diálogo "Descartar esta figurinha?" | `passo` (1 ou 2) | Navegador |
+| `editor_desempenho` | Fim de uma sessão do editor (exportou, descartou, vídeo novo ou saiu) | `motivo`, `segundos`, `quadros_longos`, `quadros_longos_por_minuto`, `bloqueio_ms`, `pior_quadro_ms`, `medicao` (`long-animation-frame`, `longtask`, `sem_suporte`), `memoria_gb`, `nucleos`, `origem`, `largura`, `altura` | Navegador |
+
+`editor_desempenho` com `$device`/`$os` do PostHog mostra quais celulares engasgam: muitos `quadros_longos_por_minuto` ou `pior_quadro_ms` acima de 200 é travamento que a pessoa sente.
 
 ## Conta
 
