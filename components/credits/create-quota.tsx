@@ -49,7 +49,8 @@ export function useCreateQuota() {
   const quota = createQuota({ pending: isPending, userId: data?.user.id ?? null }, status)
   const reason = flagOn ? offerReason(quota, requests, config.guestPerDay) : null
   const pack = offerPackage(status)
-  return { quota, reason, flagOn, pack, config, signedIn: Boolean(data?.user) }
+  const balance = status && data?.user && status.userId === data.user.id ? status.balance : 0
+  return { quota, reason, flagOn, pack, config, balance, signedIn: Boolean(data?.user) }
 }
 
 /** Manda o evento uma vez por montagem, quando `when` fica verdadeiro. */
@@ -276,11 +277,11 @@ function CreditOfferSheet({
 
 /**
  * Preço sempre à vista, embaixo do botão do WhatsApp: "Sem limite e sem selo: 30 figurinhas por R$ 4,99". Some para
- * quem tem saldo, enquanto a cota carrega e com a chave desligada.
+ * quem tem saldo (mesmo com grátis sobrando hoje), enquanto a cota carrega e com a chave desligada.
  */
 export function CreditPriceLine({ lugar, className = "" }: { lugar: string; className?: string }) {
-  const { quota, flagOn } = useCreateQuota()
-  const show = flagOn && quota.kind !== "credit" && quota.kind !== "unknown"
+  const { quota, flagOn, balance } = useCreateQuota()
+  const show = flagOn && balance <= 0 && quota.kind !== "credit" && quota.kind !== "unknown"
   const pack = cheapestPackage()
   const props: Props = { lugar, motivo: "preco_fixo", ...quotaProps(quota) }
   useTrackOnce(show, props)
