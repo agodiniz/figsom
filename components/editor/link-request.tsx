@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import {
+  looksLikeUrl,
   parseVideoLink,
   pausedPlatformMessage,
   SITE_LINK_PLATFORMS,
@@ -16,6 +17,9 @@ import {
 } from "@/lib/whatsapp-bot"
 
 const NOT_A_LINK = "Esse não parece um link de vídeo do TikTok ou do Instagram."
+/** Colar com outra coisa copiada: a pessoa ainda não copiou o link no app. */
+const NO_LINK_COPIED =
+  "O que está copiado não é um link. No TikTok ou no Instagram, toque em Compartilhar › Copiar link e volte aqui."
 
 /**
  * Entrada principal do editor: link de TikTok ou Instagram (o YouTube está pausado, ver SITE_PAUSED_PLATFORMS). O servidor busca o vídeo
@@ -49,11 +53,24 @@ export function LinkRequest({
     track("link_falhou", { plataforma, erro, logado })
   }
 
+  /**
+   * Texto sem link de vídeo aceito. Link de outro site: "invalido". Nenhum link (Colar com outra coisa copiada, ou
+   * texto digitado): "sem_link", com o passo de copiar o link no app, porque o problema não é o link.
+   */
+  function reject(text: string) {
+    if (looksLikeUrl(text)) {
+      setError(NOT_A_LINK)
+      failLink("nenhuma", "invalido")
+    } else {
+      setError(NO_LINK_COPIED)
+      failLink("nenhuma", "sem_link")
+    }
+  }
+
   async function load(raw: string) {
     const target = parseVideoLink(raw)
     if (!target) {
-      setError(NOT_A_LINK)
-      failLink("nenhuma", "invalido")
+      reject(raw)
       return
     }
     if (SITE_PAUSED_PLATFORMS.includes(target.platform)) {
@@ -101,12 +118,13 @@ export function LinkRequest({
   function takePasted(text: string) {
     const value = text.trim()
     if (!value) return false
-    setLink(value)
     if (!parseVideoLink(value)) {
-      setError(NOT_A_LINK)
-      failLink("nenhuma", "invalido")
+      // Sem link nenhum, o texto copiado não vai para o campo: é outra coisa que a pessoa copiou antes.
+      if (looksLikeUrl(value)) setLink(value)
+      reject(value)
       return true
     }
+    setLink(value)
     void load(value)
     return true
   }

@@ -79,6 +79,14 @@ const VIDEO_LINK_PATTERNS: [VideoPlatform, RegExp][] = [
   ["youtube", /^https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com\/(?:watch\?\S*v=|shorts\/|live\/|embed\/)|youtu\.be\/)\S+$/i],
 ]
 
+/**
+ * O texto tem algum endereço da web ("https://…", "www.…" ou "site.com/…")? Separa quem colou um link de outro site
+ * de quem tocou em Colar com outra coisa copiada (o caso mais comum de "link inválido" no /criar).
+ */
+export function looksLikeUrl(text: string) {
+  return /(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\/\S*/i.test(text)
+}
+
 /** Link de vídeo aceito, já limpo, ou null. Aceita link colado sem "https://". */
 export function parseVideoLink(raw: string): { url: string; platform: VideoPlatform } | null {
   let url = raw.trim()

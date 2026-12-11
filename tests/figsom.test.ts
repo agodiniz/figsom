@@ -207,7 +207,13 @@ test("bot link opens wa.me with the sticker code only when the number is valid",
 })
 
 test("video links from TikTok, Instagram and YouTube open the bot chat", async () => {
-  const { isValidStartTime, linkStickerChatHref, parseVideoLink } = await import("../lib/whatsapp-bot.ts")
+  const { isValidStartTime, linkStickerChatHref, looksLikeUrl, parseVideoLink } = await import("../lib/whatsapp-bot.ts")
+  // Colar com outra coisa copiada não é "link inválido": não há link nenhum.
+  assert.equal(looksLikeUrl("ok"), false)
+  assert.equal(looksLikeUrl("bom dia, tudo bem?"), false)
+  assert.equal(looksLikeUrl("https://exemplo.com/video.mp4"), true)
+  assert.equal(looksLikeUrl("kwai.com/@alguem/video/123"), true)
+  assert.equal(looksLikeUrl("www.facebook.com"), true)
   assert.equal(parseVideoLink("https://vm.tiktok.com/ZMabc123/")?.platform, "tiktok")
   assert.equal(parseVideoLink("instagram.com/reel/C1a2b3/")?.url, "https://instagram.com/reel/C1a2b3/")
   assert.equal(parseVideoLink("https://youtu.be/dQw4w9WgXcQ")?.platform, "youtube")
