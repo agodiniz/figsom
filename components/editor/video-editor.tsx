@@ -426,7 +426,7 @@ function Editor() {
     const video = videoRef.current
     if (tool === "speed" && confirm && speedDraft !== speed && source) {
       setSpeed(speedDraft)
-      setTrim((current) => changeSpeed(current, speedDraft, source.duration))
+      setTrim((current) => changeSpeed(current, speed, speedDraft, source.duration))
       track("velocidade_escolhida", { velocidade: speedDraft })
     }
     if (tool === "position" && !confirm && positionBefore) setPosition(positionBefore)

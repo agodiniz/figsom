@@ -69,11 +69,13 @@ export function moveHandle(
 }
 
 /**
- * Nova velocidade: o início fica onde estava, a moldura passa a começar nele e o trecho cabe no novo limite (a 2x,
- * a moldura cobre 10 s do original).
+ * Nova velocidade: a figurinha mantém a duração e o trecho do original cresce ou encolhe na mesma proporção (5 s a
+ * 1x viram 10 s do original a 2x, que continuam saindo com 5 s). O início fica onde estava; se o trecho maior passar
+ * do fim do vídeo, ele recua. A moldura passa a começar no início do trecho.
  */
-export function changeSpeed(state: TrimState, speed: number, duration: number): TrimState {
-  const span = clamp(state.end - state.start, minSpan(speed, duration), maxSpan(speed, duration))
+export function changeSpeed(state: TrimState, previousSpeed: number, speed: number, duration: number): TrimState {
+  const scaled = ((state.end - state.start) * speed) / previousSpeed
+  const span = clamp(scaled, minSpan(speed, duration), maxSpan(speed, duration))
   const start = clamp(state.start, 0, Math.max(0, duration - span))
   return { view: start, start, end: start + span }
 }

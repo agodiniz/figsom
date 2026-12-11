@@ -52,14 +52,20 @@ test("handles shrink inside the frame, never stretch past 5 s, keep 0.4 s", () =
   close(moveHandle(shrunk, "end", 9, 1, 12.4).end, 5)
 })
 
-test("speed keeps the start and fits the trim in the new limit", () => {
-  const doubled = changeSpeed({ view: 2, start: 2, end: 7 }, 2, 12.4)
-  assert.deepEqual(doubled, { view: 2, start: 2, end: 7 })
-  const shrunk = changeSpeed({ view: 0, start: 4, end: 12 }, 1, 12.4)
-  close(shrunk.end - shrunk.start, 5)
-  const late = changeSpeed({ view: 10, start: 10, end: 12.4 }, 3, 12.4)
-  close(late.end, 12.4)
-  close(late.start, 10)
+test("speed keeps the sticker length and fits more of the video", () => {
+  const doubled = changeSpeed({ view: 0, start: 2, end: 7 }, 1, 2, 30)
+  assert.deepEqual(doubled, { view: 2, start: 2, end: 12 })
+  const back = changeSpeed(doubled, 2, 1, 30)
+  close(back.start, 2)
+  close(back.end, 7)
+  const short = changeSpeed({ view: 0, start: 1, end: 3 }, 1, 1.5, 30)
+  close(short.end - short.start, 3)
+  const nearEnd = changeSpeed({ view: 8, start: 8, end: 12.4 }, 1, 3, 12.4)
+  close(nearEnd.end, 12.4)
+  close(nearEnd.start, 0)
+  const whole = changeSpeed({ view: 0, start: 0, end: 5 }, 1, 3, 12.4)
+  close(whole.start, 0)
+  close(whole.end, 12.4)
 })
 
 test("cover, labels, elastic and frame times", () => {
