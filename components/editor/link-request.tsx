@@ -118,14 +118,16 @@ export function LinkRequest({
   function takePasted(text: string) {
     const value = text.trim()
     if (!value) return false
-    if (!parseVideoLink(value)) {
+    const target = parseVideoLink(value)
+    if (!target) {
       // Sem link nenhum, o texto copiado não vai para o campo: é outra coisa que a pessoa copiou antes.
       if (looksLikeUrl(value)) setLink(value)
       reject(value)
       return true
     }
-    setLink(value)
-    void load(value)
+    // Só o link vai para o campo, sem a frase que o app cola junto.
+    setLink(target.url)
+    void load(target.url)
     return true
   }
 

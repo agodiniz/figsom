@@ -72,12 +72,30 @@ export function pausedPlatformMessage(platform: VideoPlatform) {
   return `Por enquanto não dá para buscar vídeos do ${VIDEO_PLATFORM_NAME[platform]} pelo site. Use um link do TikTok ou do Instagram, ou envie um vídeo do celular.`
 }
 
-/** Os mesmos padrões de bot/src/link-download.ts: o que o site aceita, o bot sabe baixar. */
+/**
+ * Os mesmos endereços de bot/src/link-download.ts: o que o site aceita, o bot sabe baixar. Como no bot, o link pode vir
+ * no meio de um texto (o compartilhar de alguns apps cola uma frase junto). O grupo 1 é o link; antes dele, o começo do
+ * texto ou um caractere que não faz parte de um endereço, para "golpe.com/tiktok.com/x" não passar por TikTok. Sem
+ * lookbehind, que derruba o arquivo inteiro em Safari antigo.
+ */
+const BEFORE_LINK = String.raw`(?:^|[^\w.@/-])`
 const VIDEO_LINK_PATTERNS: [VideoPlatform, RegExp][] = [
-  ["tiktok", /^https?:\/\/(?:[a-z0-9-]+\.)?tiktok\.com\/\S+$/i],
-  ["instagram", /^https?:\/\/(?:www\.)?(?:instagram\.com|instagr\.am)\/(?:[^\s/]+\/)?(?:reels?|p|tv)\/\S+$/i],
-  ["youtube", /^https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com\/(?:watch\?\S*v=|shorts\/|live\/|embed\/)|youtu\.be\/)\S+$/i],
+  ["tiktok", new RegExp(`${BEFORE_LINK}((?:https?://)?(?:[a-z0-9-]+\\.)?tiktok\\.com/\\S+)`, "i")],
+  [
+    "instagram",
+    new RegExp(`${BEFORE_LINK}((?:https?://)?(?:www\\.)?(?:instagram\\.com|instagr\\.am)/(?:[^\\s/]+/)?(?:reels?|p|tv)/\\S+)`, "i"),
+  ],
+  [
+    "youtube",
+    new RegExp(
+      `${BEFORE_LINK}((?:https?://)?(?:(?:www|m|music)\\.)?(?:youtube\\.com/(?:watch\\?\\S*v=|shorts/|live/|embed/)|youtu\\.be/)\\S+)`,
+      "i",
+    ),
+  ],
 ]
+
+/** Pontuação que cola no fim do link quando ele vem numa frase: "veja (https://…)!" */
+const TRAILING_PUNCTUATION = /[)\]}>.,;:!?"'”’»]+$/
 
 /**
  * O texto tem algum endereço da web ("https://…", "www.…" ou "site.com/…")? Separa quem colou um link de outro site
@@ -87,15 +105,23 @@ export function looksLikeUrl(text: string) {
   return /(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\/\S*/i.test(text)
 }
 
-/** Link de vídeo aceito, já limpo, ou null. Aceita link colado sem "https://". */
+/**
+ * Primeiro link de vídeo aceito no texto, já limpo, ou null. Aceita o link sozinho, sem "https://", ou no meio de uma
+ * frase colada do app.
+ */
 export function parseVideoLink(raw: string): { url: string; platform: VideoPlatform } | null {
-  let url = raw.trim()
-  if (!url) return null
-  if (!/^https?:\/\//i.test(url)) url = `https://${url}`
+  const text = raw.trim()
+  if (!text) return null
+  let best: { url: string; platform: VideoPlatform; index: number } | null = null
   for (const [platform, pattern] of VIDEO_LINK_PATTERNS) {
-    if (pattern.test(url)) return { url, platform }
+    const match = pattern.exec(text)
+    if (!match?.[1]) continue
+    const index = match.index + match[0].length - match[1].length
+    if (best && best.index <= index) continue
+    const found = match[1].replace(TRAILING_PUNCTUATION, "")
+    best = { url: /^https?:\/\//i.test(found) ? found : `https://${found}`, platform, index }
   }
-  return null
+  return best && { url: best.url, platform: best.platform }
 }
 
 /** "42", "42s", "0:42" ou "1:02:03". Vazio é válido (começa do início). */

@@ -219,6 +219,18 @@ test("video links from TikTok, Instagram and YouTube open the bot chat", async (
   assert.equal(parseVideoLink("https://youtu.be/dQw4w9WgXcQ")?.platform, "youtube")
   assert.equal(parseVideoLink("https://exemplo.com/video.mp4"), null)
   assert.equal(parseVideoLink("https://tiktok.com.golpe.net/x"), null)
+  assert.equal(parseVideoLink("https://golpe.net/tiktok.com/x"), null)
+  assert.equal(parseVideoLink("eviltiktok.com/x"), null)
+  // O link no meio do texto que o app cola, como o bot já aceita.
+  assert.deepEqual(parseVideoLink("Olha esse vídeo! https://vm.tiktok.com/ZMabc123/ #fy"), {
+    url: "https://vm.tiktok.com/ZMabc123/",
+    platform: "tiktok",
+  })
+  assert.equal(
+    parseVideoLink("Veja este reel (https://www.instagram.com/reel/C1a2b3/?igsh=abc).")?.url,
+    "https://www.instagram.com/reel/C1a2b3/?igsh=abc",
+  )
+  assert.equal(parseVideoLink("primeiro youtu.be/dQw4w9WgXcQ depois https://vm.tiktok.com/ZM1/")?.platform, "youtube")
   assert.equal(isValidStartTime(""), true)
   assert.equal(isValidStartTime("0:42"), true)
   assert.equal(isValidStartTime("abc"), false)
