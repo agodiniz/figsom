@@ -207,7 +207,16 @@ test("bot link opens wa.me with the sticker code only when the number is valid",
 })
 
 test("video links from TikTok, Instagram and YouTube open the bot chat", async () => {
-  const { isValidStartTime, linkStickerChatHref, looksLikeUrl, parseVideoLink } = await import("../lib/whatsapp-bot.ts")
+  const { isValidStartTime, linkSite, linkStickerChatHref, looksLikeUrl, parseVideoLink } = await import(
+    "../lib/whatsapp-bot.ts"
+  )
+  // Para o PostHog, só a rede do link recusado, nunca o endereço.
+  assert.equal(linkSite("https://www.kwai.com/@alguem/video/123"), "kwai")
+  assert.equal(linkSite("fb.watch/abc/"), "facebook")
+  assert.equal(linkSite("https://x.com/alguem/status/1"), "x")
+  assert.equal(linkSite("https://intranet.empresa.com.br/arquivo"), "outro")
+  assert.equal(linkSite("tiktok.com.golpe.net/x"), "outro")
+  assert.equal(linkSite("bom dia"), null)
   // Colar com outra coisa copiada não é "link inválido": não há link nenhum.
   assert.equal(looksLikeUrl("ok"), false)
   assert.equal(looksLikeUrl("bom dia, tudo bem?"), false)

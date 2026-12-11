@@ -105,6 +105,29 @@ export function looksLikeUrl(text: string) {
   return /(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\/\S*/i.test(text)
 }
 
+/** Redes que as pessoas mais tentam colar; o resto vira "outro". */
+const LINK_SITES: [string, RegExp][] = [
+  ["tiktok", /(?:^|\.)tiktok\.com$/],
+  ["instagram", /(?:^|\.)(?:instagram\.com|instagr\.am)$/],
+  ["youtube", /(?:^|\.)(?:youtube\.com|youtu\.be)$/],
+  ["kwai", /(?:^|\.)(?:kwai\.com|kw\.ai|kwai-video\.com)$/],
+  ["facebook", /(?:^|\.)(?:facebook\.com|fb\.watch|fb\.com)$/],
+  ["x", /(?:^|\.)(?:x\.com|twitter\.com)$/],
+  ["threads", /(?:^|\.)threads\.(?:net|com)$/],
+  ["pinterest", /(?:^|\.)(?:pinterest\.[a-z.]+|pin\.it)$/],
+  ["whatsapp", /(?:^|\.)(?:whatsapp\.com|wa\.me)$/],
+]
+
+/**
+ * De que rede é o primeiro endereço do texto, para o PostHog (`dominio` no link_falhou): só o nome da rede ou "outro",
+ * nunca o link nem o domínio de outro site. Null quando o texto não tem endereço.
+ */
+export function linkSite(text: string): string | null {
+  const host = /(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?=[/:?#\s]|$)/i.exec(text.trim())?.[1]?.toLowerCase()
+  if (!host) return null
+  return LINK_SITES.find(([, pattern]) => pattern.test(host))?.[0] ?? "outro"
+}
+
 /**
  * Primeiro link de vídeo aceito no texto, já limpo, ou null. Aceita o link sozinho, sem "https://", ou no meio de uma
  * frase colada do app.

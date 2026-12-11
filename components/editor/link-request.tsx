@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import {
+  linkSite,
   looksLikeUrl,
   parseVideoLink,
   pausedPlatformMessage,
@@ -49,8 +50,8 @@ export function LinkRequest({
   const paused = parsed !== null && SITE_PAUSED_PLATFORMS.includes(parsed.platform)
   const disabled = busy || loading !== null
 
-  function failLink(plataforma: string, erro: string) {
-    track("link_falhou", { plataforma, erro, logado })
+  function failLink(plataforma: string, erro: string, extras?: Record<string, string>) {
+    track("link_falhou", { plataforma, erro, logado, ...extras })
   }
 
   /**
@@ -60,7 +61,8 @@ export function LinkRequest({
   function reject(text: string) {
     if (looksLikeUrl(text)) {
       setError(NOT_A_LINK)
-      failLink("nenhuma", "invalido")
+      // Só a rede (kwai, facebook, x… ou "outro"), nunca o link: diz qual plataforma as pessoas querem.
+      failLink("nenhuma", "invalido", { dominio: linkSite(text) ?? "outro" })
     } else {
       setError(NO_LINK_COPIED)
       failLink("nenhuma", "sem_link")
