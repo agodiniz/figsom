@@ -59,8 +59,11 @@ test("passo 1: tira, velocidade, posição e sair do editor", async ({ page }) =
   // Velocidade: ✕ descarta, ✓ confirma.
   await page.getByRole("button", { name: "Velocidade" }).click()
   await page.getByTestId("speed-picker").getByRole("button", { name: "2x" }).click()
+  // Escolher já mostra o trecho maior: a 2x cabe o dobro do vídeo (4,7 s viram 9,4 s, presos ao fim do vídeo de 6 s).
+  await expect(strip).toHaveAttribute("aria-valuetext", "0,0s a 6,0s")
   await page.getByRole("button", { name: "Descartar mudança" }).click()
   await expect(page.getByRole("button", { name: "Velocidade" })).not.toContainText("2x")
+  await expect(strip).toHaveAttribute("aria-valuetext", "0,0s a 4,7s")
   await page.getByRole("button", { name: "Velocidade" }).click()
   await page.getByTestId("speed-picker").getByRole("button", { name: "2x" }).click()
   await page.getByRole("button", { name: "Confirmar" }).click()

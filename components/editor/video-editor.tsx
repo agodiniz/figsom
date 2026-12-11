@@ -103,6 +103,8 @@ function Editor() {
   const [tool, setTool] = useState<Tool | null>(null)
   const [speedDraft, setSpeedDraft] = useState(1)
   const [positionBefore, setPositionBefore] = useState<StagePosition | null>(null)
+  /** Trecho de quando o painel de velocidade abriu: a escolha muda o trecho na hora e o ✕ volta a ele. */
+  const [trimBefore, setTrimBefore] = useState<TrimState | null>(null)
   const [coverDraft, setCoverDraft] = useState(0)
   const [coverError, setCoverError] = useState<string | null>(null)
 
@@ -254,10 +256,11 @@ function Editor() {
   }, [])
 
   // Voltar do aparelho dentro do editor: fecha o painel, volta ao passo 1 ou pergunta antes de descartar.
-  const backState = useRef({ phase, tool })
+  const backState = useRef({ phase, tool, cancelTool: () => {} })
   useLayoutEffect(() => {
-    backState.current = { phase, tool }
-  }, [phase, tool])
+    // Voltar com um painel aberto é o mesmo que o ✕: desfaz o que mudou nele.
+    backState.current = { phase, tool, cancelTool: () => closeTool(false) }
+  })
   useEffect(() => {
     if (!editing) return
     leavingRef.current = false
@@ -274,7 +277,7 @@ function Editor() {
         return
       }
       if (current.tool) {
-        setTool(null)
+        current.cancelTool()
         return
       }
       if (current.phase === "details") {
@@ -406,7 +409,10 @@ function Editor() {
   const openTool = useCallback(
     (next: Tool) => {
       setCoverError(null)
-      if (next === "speed") setSpeedDraft(speed)
+      if (next === "speed") {
+        setSpeedDraft(speed)
+        setTrimBefore(trim)
+      }
       if (next === "position") setPositionBefore(position)
       if (next === "cover") {
         const time = clampCover(cover.kind === "frame" && cover.time != null ? cover.time : trim.start, trim)
@@ -424,11 +430,11 @@ function Editor() {
 
   function closeTool(confirm: boolean) {
     const video = videoRef.current
-    if (tool === "speed" && confirm && speedDraft !== speed && source) {
+    if (tool === "speed" && confirm && speedDraft !== speed) {
       setSpeed(speedDraft)
-      setTrim((current) => changeSpeed(current, speed, speedDraft, source.duration))
       track("velocidade_escolhida", { velocidade: speedDraft })
     }
+    if (tool === "speed" && !confirm && trimBefore) applyTrim(trimBefore)
     if (tool === "position" && !confirm && positionBefore) setPosition(positionBefore)
     if (tool === "cover") {
       if (confirm) {
@@ -441,6 +447,21 @@ function Editor() {
       }
     }
     setTool(null)
+  }
+
+  /** Escolher outra velocidade no painel já mostra o trecho novo: a 2x, os 5 s de figurinha pegam 10 s do vídeo. */
+  function previewSpeedChoice(next: number) {
+    if (!source || !trimBefore) return
+    setSpeedDraft(next)
+    applyTrim(changeSpeed(trimBefore, speed, next, source.duration))
+  }
+
+  function applyTrim(next: TrimState) {
+    const moved = next.start !== trimRef.current.start
+    trimRef.current = next
+    setTrim(next)
+    const video = videoRef.current
+    if (video && moved) video.currentTime = next.start
   }
 
   async function onCoverImage(file: File) {
@@ -954,7 +975,7 @@ function Editor() {
           </div>
           <TrimStrip
             duration={source.duration}
-            speed={speed}
+            speed={previewSpeed}
             trim={trim}
             frames={frames}
             videoRef={videoRef}
@@ -1000,7 +1021,7 @@ function Editor() {
         <div className="shrink-0">
           {tool === "speed" ? (
             <ToolSheet title="Velocidade" onCancel={() => closeTool(false)} onConfirm={() => closeTool(true)}>
-              <SpeedPanel value={speedDraft} duration={source.duration} onChange={setSpeedDraft} />
+              <SpeedPanel value={speedDraft} duration={source.duration} onChange={previewSpeedChoice} />
             </ToolSheet>
           ) : tool === "position" ? (
             <ToolSheet title="Posição e zoom" onCancel={() => closeTool(false)} onConfirm={() => closeTool(true)}>
