@@ -942,6 +942,7 @@ function Editor() {
               videoHeight={source.height}
               position={position}
               muted={muted}
+              framing={tool === "position" && phase === "edit"}
               locked={locked}
               overlay={stageOverlay}
               hint={soundHint ? "Toque no som para ouvir" : null}

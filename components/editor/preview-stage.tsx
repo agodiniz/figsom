@@ -1,7 +1,8 @@
 "use client"
 
 import { memo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react"
-import { Pause, Play, Volume2, VolumeX } from "lucide-react"
+import { Check, Pause, Play, Volume2, VolumeX, ZoomIn } from "lucide-react"
+import { formatZoom } from "@/components/editor/tool-panels"
 import { clamp, computeCrop } from "@/lib/crop"
 
 export type StagePosition = { zoom: number; x: number; y: number }
@@ -13,6 +14,8 @@ type Props = {
   videoHeight: number
   position: StagePosition
   muted: boolean
+  /** Painel "Posição e zoom" aberto: mostra os cantos do quadro e tira tocar e som do caminho. */
+  framing: boolean
   /** Bloqueia gestos e botões (exportando). */
   locked: boolean
   /** Cobertura sobre a prévia: andamento da exportação ou erro. */
@@ -25,8 +28,13 @@ type Props = {
   onPlaying?: () => void
 }
 
+/** Distância, em pixels da tela, em que o arraste encaixa no meio do vídeo. */
+const SNAP_PX = 10
+
 /**
- * Prévia quadrada do editor. Pensada para celular fraco:
+ * Prévia quadrada do editor. O quadro inteiro é a figurinha: em repouso não há marcador nenhum. Com o painel de
+ * posição aberto aparecem quatro cantos na borda; durante o gesto, a grade de terços e um selo com o zoom (ou
+ * "Centralizado" quando o arraste encaixa no meio). Pensada para celular fraco:
  * - o vídeo fica num tamanho fixo e só muda de `transform` (a GPU compõe, sem recalcular layout);
  * - arrastar e pinçar mexem direto no estilo, sem passar pelo React, e o resultado é gravado ao soltar;
  * - nada de vidro, desfoque ou filtro em cima do vídeo.
@@ -38,6 +46,7 @@ export const PreviewStage = memo(function PreviewStage({
   videoHeight,
   position,
   muted,
+  framing,
   locked,
   overlay,
   hint,
@@ -49,13 +58,17 @@ export const PreviewStage = memo(function PreviewStage({
   const frameRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [gesturing, setGesturing] = useState(false)
+  const zoomLabel = useRef<HTMLSpanElement>(null)
+  const centeredLabel = useRef<HTMLSpanElement>(null)
   const live = useRef<StagePosition>(position)
   const gesture = useRef<{
     pointers: Map<number, { x: number; y: number }>
     drag: { x: number; y: number; cx: number; cy: number } | null
     pinch: { distance: number; zoom: number } | null
     moved: boolean
-  }>({ pointers: new Map(), drag: null, pinch: null, moved: false })
+    centered: boolean
+  }>({ pointers: new Map(), drag: null, pinch: null, moved: false, centered: false })
   const frame = useRef(0)
 
   const base = size / Math.max(1, Math.min(videoWidth, videoHeight))
@@ -70,6 +83,14 @@ export const PreviewStage = memo(function PreviewStage({
     frame.current = 0
     const video = videoRef.current
     if (video && size > 0) video.style.transform = transformFor(live.current)
+    // O selo muda a cada quadro do gesto direto no DOM, sem renderizar o React.
+    const centered = gesture.current.drag !== null && gesture.current.centered
+    if (zoomLabel.current) {
+      zoomLabel.current.hidden = centered
+      const text = zoomLabel.current.lastChild
+      if (text) text.textContent = formatZoom(Math.round(live.current.zoom * 10) / 10)
+    }
+    if (centeredLabel.current) centeredLabel.current.hidden = !centered
   }
 
   function schedule() {
@@ -145,8 +166,7 @@ export const PreviewStage = memo(function PreviewStage({
       const [first, second] = [...state.pointers.values()]
       const distance = Math.hypot(first.x - second.x, first.y - second.y)
       live.current = { ...live.current, zoom: clamp(state.pinch.zoom * (distance / state.pinch.distance), 1, 3) }
-      state.moved = true
-      schedule()
+      startGesture()
       return
     }
     if (!state.drag) return
@@ -156,12 +176,26 @@ export const PreviewStage = memo(function PreviewStage({
     const y = state.drag.cy - (event.clientY - state.drag.y) / scale
     // O centro fica dentro do vídeo; computeCrop corta o resto no limite.
     const half = crop.size / 2
-    live.current = {
-      zoom: live.current.zoom,
-      x: clamp(x, half, videoWidth - half),
-      y: clamp(y, half, videoHeight - half),
+    // Perto do meio, encaixa no meio (num eixo sem folga o centro já é o meio).
+    const snap = SNAP_PX / scale
+    const midX = videoWidth / 2
+    const midY = videoHeight / 2
+    const nextX = Math.abs(x - midX) < snap ? midX : clamp(x, half, videoWidth - half)
+    const nextY = Math.abs(y - midY) < snap ? midY : clamp(y, half, videoHeight - half)
+    live.current = { zoom: live.current.zoom, x: nextX, y: nextY }
+    const centered = Math.abs(nextX - midX) < 0.5 && Math.abs(nextY - midY) < 0.5
+    if (centered && !state.centered && state.moved) navigator.vibrate?.(8)
+    state.centered = centered
+    startGesture()
+  }
+
+  /** Primeiro movimento de verdade: um toque sem arrastar não mostra grade. */
+  function startGesture() {
+    const state = gesture.current
+    if (!state.moved) {
+      state.moved = true
+      setGesturing(true)
     }
-    state.moved = true
     schedule()
   }
 
@@ -176,7 +210,11 @@ export const PreviewStage = memo(function PreviewStage({
     if (state.pointers.size === 0) {
       state.drag = null
       if (videoRef.current) videoRef.current.style.willChange = ""
-      if (state.moved) commit()
+      state.centered = false
+      if (state.moved) {
+        commit()
+        setGesturing(false)
+      }
     }
   }
 
@@ -232,8 +270,28 @@ export const PreviewStage = memo(function PreviewStage({
         onPlaying={onPlaying}
         onPause={() => setPlaying(false)}
       />
-      <div className="pointer-events-none absolute inset-3 rounded-[1.2rem] ring-2 ring-white/85" />
-      {hint ? (
+      {gesturing ? <ThirdsGrid /> : null}
+      {framing || gesturing ? <FrameCorners /> : null}
+      {gesturing ? (
+        <p
+          aria-hidden="true"
+          className="pointer-events-none absolute top-4 left-1/2 flex -translate-x-1/2 items-center rounded-full bg-[#111B21]/80 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white"
+        >
+          <span ref={zoomLabel} data-testid="stage-zoom" className="flex items-center gap-1.5 [&[hidden]]:hidden">
+            <ZoomIn size={14} strokeWidth={2.5} />
+            {formatZoom(Math.round(position.zoom * 10) / 10)}
+          </span>
+          <span
+            ref={centeredLabel}
+            data-testid="stage-centered"
+            hidden
+            className="flex items-center gap-1.5 [&[hidden]]:hidden"
+          >
+            <Check size={14} strokeWidth={3} />
+            Centralizado
+          </span>
+        </p>
+      ) : hint ? (
         <p
           aria-live="polite"
           className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-[#111B21]/80 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white"
@@ -241,23 +299,27 @@ export const PreviewStage = memo(function PreviewStage({
           {hint}
         </p>
       ) : null}
-      <StageButton
-        label={playing ? "Pausar prévia" : "Tocar prévia"}
-        className="bottom-4 left-4"
-        disabled={locked}
-        onClick={() => void togglePlay()}
-      >
-        {playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" className="translate-x-px" />}
-      </StageButton>
-      <StageButton
-        label={muted ? "Ativar som" : "Silenciar prévia"}
-        pressed={!muted}
-        className="right-4 bottom-4"
-        disabled={locked}
-        onClick={onToggleMuted}
-      >
-        {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
-      </StageButton>
+      {framing || gesturing ? null : (
+        <>
+          <StageButton
+            label={playing ? "Pausar prévia" : "Tocar prévia"}
+            className="bottom-4 left-4"
+            disabled={locked}
+            onClick={() => void togglePlay()}
+          >
+            {playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" className="translate-x-px" />}
+          </StageButton>
+          <StageButton
+            label={muted ? "Ativar som" : "Silenciar prévia"}
+            pressed={!muted}
+            className="right-4 bottom-4"
+            disabled={locked}
+            onClick={onToggleMuted}
+          >
+            {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
+          </StageButton>
+        </>
+      )}
       {overlay ? (
         <div
           className={`absolute inset-0 z-20 flex flex-col justify-end gap-3 p-5 text-white ${
@@ -281,6 +343,32 @@ export const PreviewStage = memo(function PreviewStage({
     </div>
   )
 })
+
+/** Grade de terços para compor durante o gesto. */
+function ThirdsGrid() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <div className="absolute inset-y-0 left-1/3 w-px bg-white/45" />
+      <div className="absolute inset-y-0 left-2/3 w-px bg-white/45" />
+      <div className="absolute inset-x-0 top-1/3 h-px bg-white/45" />
+      <div className="absolute inset-x-0 top-2/3 h-px bg-white/45" />
+    </div>
+  )
+}
+
+const CORNER = "pointer-events-none absolute size-10 border-white drop-shadow-[0_0_1px_rgba(17,27,33,0.6)]"
+
+/** Quatro cantos encostados na borda: dizem "é isto que vai" sem cobrir o meio do vídeo. */
+function FrameCorners() {
+  return (
+    <div aria-hidden="true" data-testid="frame-corners">
+      <div className={`${CORNER} top-0.5 left-0.5 rounded-tl-[calc(1.75rem-2px)] border-t-[3px] border-l-[3px]`} />
+      <div className={`${CORNER} top-0.5 right-0.5 rounded-tr-[calc(1.75rem-2px)] border-t-[3px] border-r-[3px]`} />
+      <div className={`${CORNER} bottom-0.5 left-0.5 rounded-bl-[calc(1.75rem-2px)] border-b-[3px] border-l-[3px]`} />
+      <div className={`${CORNER} right-0.5 bottom-0.5 rounded-br-[calc(1.75rem-2px)] border-r-[3px] border-b-[3px]`} />
+    </div>
+  )
+}
 
 function StageButton({
   label,

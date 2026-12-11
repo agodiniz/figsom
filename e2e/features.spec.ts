@@ -68,12 +68,27 @@ test("passo 1: tira, velocidade, posição e sair do editor", async ({ page }) =
   // A 2x cabe o dobro do vídeo nos mesmos 5 s: os 4,7 s viram 9,4 s, presos ao fim do vídeo de 6 s.
   await expect(strip).toHaveAttribute("aria-valuetext", "0,0s a 6,0s")
 
-  // Posição: + aproxima, ✕ volta ao zoom de antes.
+  // Posição: em repouso a prévia não tem marcador; aberta, os cantos aparecem e tocar/som saem.
+  const stage = page.getByTestId("crop-stage")
+  await expect(page.getByTestId("frame-corners")).toHaveCount(0)
+  await expect(stage.getByRole("button", { name: "Ativar som" }).or(stage.getByRole("button", { name: "Silenciar prévia" }))).toBeVisible()
   await page.getByRole("button", { name: "Posição" }).click()
+  await expect(page.getByTestId("frame-corners")).toBeAttached()
+  await expect(stage.getByRole("button")).toHaveCount(0)
+  // + aproxima; arrastar mostra o selo com o zoom, que some ao soltar.
   await page.getByRole("button", { name: "Aproximar" }).click()
   await expect(page.getByRole("dialog", { name: "Posição e zoom" })).toContainText("1,3×")
+  const box = (await stage.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 4 })
+  await expect(page.getByTestId("stage-zoom")).toHaveText("1,3×")
+  await page.mouse.up()
+  await expect(page.getByTestId("stage-zoom")).toHaveCount(0)
+  // ✕ volta ao zoom de antes e tira os cantos.
   await page.getByRole("button", { name: "Descartar mudança" }).click()
   await expect(page.getByRole("button", { name: /Posição/ })).not.toContainText("×")
+  await expect(page.getByTestId("frame-corners")).toHaveCount(0)
 
   // Sair pergunta antes de descartar.
   await page.getByRole("button", { name: "Sair do editor" }).click()
