@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronLeft, Pencil, RotateCcw, X } from "lucide-react"
+import { ChevronLeft, FolderPlus, Pencil, RotateCcw, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -13,7 +13,7 @@ import { captureFrameCover, imageFileCover } from "@/components/editor/cover"
 import { DetailsStep, missingLabel } from "@/components/editor/details-step"
 import { LinkRequest } from "@/components/editor/link-request"
 import { PreviewStage, type StagePosition } from "@/components/editor/preview-stage"
-import { PublishChip, PublishStatus, ReceiveAction, type PublishState } from "@/components/editor/publish-status"
+import { PublishStatus, ReceiveAction, type PublishState } from "@/components/editor/publish-status"
 import { thumbnailFromBlob, uploadWithProgress } from "@/components/editor/publish-upload"
 import { readSource } from "@/components/editor/source"
 import { useStripFrames } from "@/components/editor/strip-frames"
@@ -28,7 +28,6 @@ import {
 import { TrimStrip } from "@/components/editor/trim-strip"
 import { InviteNudge } from "@/components/invite/invite-nudge"
 import { SaveToPack } from "@/components/packs/save-to-pack"
-import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useSealedMp4 } from "@/hooks/use-sealed-mp4"
 import { track, videoOrigin } from "@/lib/analytics"
@@ -821,9 +820,13 @@ function Editor() {
 
   if (phase === "done" && resultUrl) {
     const published = publish.status === "published" ? publish : null
+    const seconds = Math.round(Math.min(trim.end - trim.start, maxSelectionSeconds(speed, source.duration)) / speed)
+    const shortcut =
+      "flex min-h-14 touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl text-xs font-semibold text-[#111B21] transition-colors hover:bg-[#111B21]/5 disabled:cursor-not-allowed disabled:opacity-40"
     return (
       <section ref={doneRef} className="mt-6 grid scroll-mt-20 gap-4 lg:grid-cols-[minmax(0,420px)_1fr] lg:items-start">
-        <div className="relative mx-auto w-full max-w-[440px]">
+        <h2 className="text-center text-base font-bold lg:col-span-2 lg:text-left lg:text-xl lg:font-extrabold">Figurinha pronta</h2>
+        <div className="mx-auto w-full max-w-[440px]">
           <video
             src={resultUrl}
             playsInline
@@ -833,47 +836,50 @@ function Editor() {
             controls
             className="aspect-square w-full rounded-[1.75rem] bg-[#111B21]"
           />
-          <PublishChip state={publish} isPrivate={isPrivate} />
         </div>
-        <div className="grid content-start gap-3">
-          <div>
-            <h2 className="text-xl font-extrabold">Figurinha pronta</h2>
-            <p className="text-sm text-[#111B21]/65">
-              {title.trim()} · #{category} · {(Math.min(trim.end - trim.start, maxSelectionSeconds(speed, source.duration)) / speed).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}s
-            </p>
+        <div className="mx-auto grid w-full max-w-[440px] content-start gap-3 lg:mx-0">
+          <div className="grid gap-1.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="min-w-0 truncate text-lg font-extrabold">{title.trim()}</p>
+              <p className="shrink-0 text-xs text-[#111B21]/55 tabular-nums">
+                #{category} · 0:{String(seconds).padStart(2, "0")}
+              </p>
+            </div>
+            <PublishStatus state={publish} isPrivate={isPrivate} onRetry={retryPublish} />
           </div>
-          <PublishStatus state={publish} isPrivate={isPrivate} signedIn={signedIn} onRetry={retryPublish} />
           <ReceiveAction
             publish={publish}
             downloadHref={withSeal && sealedUrl ? sealedUrl : (whatsappUrl ?? resultUrl)}
             comSelo={Boolean(withSeal && sealedUrl)}
           />
-          {published && signedIn ? <InviteNudge stickerId={published.id} isPrivate={isPrivate} /> : null}
-          {published ? (
-            <SaveToPack
-              stickerId={published.id}
-              title="Sua figurinha"
-              trigger={
-                <Button type="button" variant="outline" className="h-12 bg-white text-base">
-                  Adicionar a um pacote
-                </Button>
-              }
-            />
-          ) : (
-            <Button type="button" variant="outline" className="h-12 bg-white text-base" disabled>
-              Adicionar a um pacote
-            </Button>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" className="h-12 bg-white text-base" onClick={editAgain}>
-              <Pencil size={18} />
+          <div className="grid grid-cols-3 gap-1">
+            {published ? (
+              <SaveToPack
+                stickerId={published.id}
+                title="Sua figurinha"
+                trigger={
+                  <button type="button" className={shortcut}>
+                    <FolderPlus size={20} aria-hidden="true" />
+                    Salvar no pacote
+                  </button>
+                }
+              />
+            ) : (
+              <button type="button" className={shortcut} disabled title="Libera quando a figurinha for publicada">
+                <FolderPlus size={20} aria-hidden="true" />
+                Salvar no pacote
+              </button>
+            )}
+            <button type="button" className={shortcut} onClick={editAgain}>
+              <Pencil size={20} aria-hidden="true" />
               Editar
-            </Button>
-            <Button type="button" variant="outline" className="h-12 bg-white text-base" onClick={resetAll}>
+            </button>
+            <button type="button" className={shortcut} onClick={resetAll}>
+              <RotateCcw size={20} aria-hidden="true" />
               Fazer outra
-              <RotateCcw size={18} />
-            </Button>
+            </button>
           </div>
+          {published && signedIn ? <InviteNudge stickerId={published.id} isPrivate={isPrivate} /> : null}
         </div>
       </section>
     )
