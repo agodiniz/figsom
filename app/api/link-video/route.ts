@@ -34,14 +34,21 @@ export async function POST(request: Request) {
   }
 
   let tooBig = false
+  // Por que cada fonte falhou, em códigos ("yt-dlp:bloqueado"). Vai na resposta e o navegador manda no link_falhou.
+  const failures: string[] = []
+  const motivo = () => failures.slice(0, 6).join("|") || "sem_fonte"
+  const fail = (source: string, reason: string) => void failures.push(`${source}:${reason}`)
   try {
-    for await (const candidate of findLinkVideos(link.url, link.platform, (m) => console.warn("link-video", m))) {
+    for await (const candidate of findLinkVideos(link.url, link.platform, (m) => console.warn("link-video", m), fail)) {
       const upstream = await open(candidate)
       if (upstream === "too-big") {
         tooBig = true
         continue
       }
-      if (!upstream) continue
+      if (typeof upstream === "string") {
+        fail("download", upstream)
+        continue
+      }
       return new NextResponse(capped(upstream.body!, MAX_UPLOAD_BYTES), {
         headers: {
           "Content-Type": "video/mp4",
@@ -55,7 +62,9 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     unstable_rethrow(error)
-    if (error instanceof LinkVideoError) return NextResponse.json({ error: error.message }, { status: 422 })
+    if (error instanceof LinkVideoError) {
+      return NextResponse.json({ error: error.message, motivo: motivo() }, { status: 422 })
+    }
     console.error("link-video failed", safeErrorMessage(error))
   }
 
@@ -67,22 +76,26 @@ export async function POST(request: Request) {
       ? "Confira se o post é público (conta privada não dá)."
       : "Confira se o link está certo e o vídeo é público."
   return NextResponse.json(
-    { error: `Não consegui pegar esse vídeo do ${VIDEO_PLATFORM_NAME[link.platform]}. ${hint}` },
+    { error: `Não consegui pegar esse vídeo do ${VIDEO_PLATFORM_NAME[link.platform]}. ${hint}`, motivo: motivo() },
     { status: 422 },
   )
 }
 
+/** O vídeo em stream, "too-big", ou o motivo da falha em código ("http_403", "html", "rede"). */
 async function open(candidate: LinkCandidate) {
   try {
     const response = await safeFetch(candidate.url, {
       headers: { "User-Agent": LINK_USER_AGENT, ...candidate.headers },
       signal: AbortSignal.timeout(45_000),
     })
-    if (!response.ok || !response.body) return null
+    if (!response.ok || !response.body) {
+      await response.body?.cancel()
+      return `http_${response.status}`
+    }
     const type = response.headers.get("content-type") ?? ""
     if (/text\/html|application\/json/.test(type)) {
       await response.body.cancel()
-      return null
+      return "html"
     }
     if (Number(response.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES) {
       await response.body.cancel()
@@ -91,7 +104,7 @@ async function open(candidate: LinkCandidate) {
     return response
   } catch (error) {
     console.warn("link-video fetch failed", safeErrorMessage(error))
-    return null
+    return "rede"
   }
 }
 

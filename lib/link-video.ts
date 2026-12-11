@@ -122,18 +122,39 @@ function withTimeout<T>(work: Promise<T>, ms: number, label: string) {
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
 }
 
-/** Tenta as fontes em ordem e devolve os endereços de vídeo achados (até 3 por fonte). */
+/**
+ * Motivo curto da falha de uma fonte, para o PostHog: só códigos, nunca a mensagem inteira (ela pode trazer o link).
+ * Os logs da Vercel duram pouco, então é por aqui que dá para ver por que o Instagram ou o TikTok falharam.
+ */
+export function failureReason(error: unknown): string {
+  if (error instanceof LinkVideoError) return /foto/i.test(error.message) ? "fotos" : "recusado_usuario"
+  const message = error instanceof Error ? error.message : String(error)
+  if (/tempo esgotado|timed? ?out|ETIMEDOUT/i.test(message)) return "tempo"
+  if (/não está instalado|ENOENT/i.test(message)) return "sem_ytdlp"
+  if (/\b(?:401|403)\b|login|log in|sign in|rate-?limit|\b429\b|blocked|forbidden/i.test(message)) return "bloqueado"
+  if (/private|privad|not available|unavailable|removed|\b404\b|not found/i.test(message)) return "indisponivel"
+  if (/sem resultado|no video|nenhum formato|no formats?/i.test(message)) return "sem_video"
+  return "erro"
+}
+
+/**
+ * Tenta as fontes em ordem e devolve os endereços de vídeo achados (até 3 por fonte). `onFail` recebe cada fonte que
+ * falhou ou não achou vídeo, com o motivo em código (failureReason).
+ */
 export async function* findLinkVideos(
   url: string,
   platform: VideoPlatform,
   log: (message: string) => void = () => {},
+  onFail: (source: string, reason: string) => void = () => {},
 ): AsyncGenerator<LinkCandidate> {
   let userError: LinkVideoError | undefined
   for (const source of SOURCES[platform]) {
     try {
       const candidates = await withTimeout(source.resolve(url), source.timeoutMs ?? 25_000, source.name)
+      if (!candidates.length) onFail(source.name, "sem_video")
       for (const candidate of candidates.slice(0, 3)) yield candidate
     } catch (error) {
+      onFail(source.name, failureReason(error))
       if (error instanceof LinkVideoError) userError ??= error
       else log(`${source.name} falhou: ${error instanceof Error ? error.message : String(error)}`)
     }

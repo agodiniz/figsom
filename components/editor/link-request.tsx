@@ -97,9 +97,11 @@ export function LinkRequest({
         body: JSON.stringify({ url: target.url }),
       })
       if (!response.ok || !response.body) {
-        const data = (await response.json().catch(() => null)) as { error?: string } | null
+        const data = (await response.json().catch(() => null)) as { error?: string; motivo?: unknown } | null
         setError(data?.error ?? `Não consegui pegar esse vídeo do ${name}.`)
-        failLink(target.platform, "resposta")
+        // O motivo de cada fonte, em códigos do servidor (app/api/link-video): é o que diz por que o download falhou.
+        const motivo = typeof data?.motivo === "string" && /^[\w:|-]{1,200}$/.test(data.motivo) ? data.motivo : "sem_motivo"
+        failLink(target.platform, "resposta", { status: String(response.status), motivo })
         return
       }
       const blob = await readWithProgress(response, (percent) =>

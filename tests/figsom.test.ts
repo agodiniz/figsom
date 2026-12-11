@@ -554,3 +554,15 @@ test("busca do feed separa nome, link de figurinha nossa e link de origem", asyn
   assert.equal(normalizeLink("HTTPS://m.Example.com/a/b/#x"), "example.com/a/b")
   assert.deepEqual(searchFilters("Bom  Dia"), { search: "bom dia", sourceLink: null, stickerId: null })
 })
+
+test("link failures become short codes, never the message that may carry the link", async () => {
+  const { failureReason, LinkVideoError } = await import("../lib/link-video.ts")
+  assert.equal(failureReason(new Error("yt-dlp: tempo esgotado")), "tempo")
+  assert.equal(failureReason(new Error("ERROR: [Instagram] abc: Requested content is not available, rate-limit reached or login required")), "bloqueado")
+  assert.equal(failureReason(new Error("HTTP Error 401: Unauthorized")), "bloqueado")
+  assert.equal(failureReason(new Error("This video is private")), "indisponivel")
+  assert.equal(failureReason(new Error("yt-dlp não está instalado")), "sem_ytdlp")
+  assert.equal(failureReason(new Error("sem resultado")), "sem_video")
+  assert.equal(failureReason(new LinkVideoError("Esse TikTok é um post de fotos, não um vídeo.")), "fotos")
+  assert.equal(failureReason(new Error("algo https://instagram.com/p/x")), "erro")
+})
