@@ -824,7 +824,7 @@ function Editor() {
     const shortcut =
       "flex min-h-14 touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl text-xs font-semibold text-[#111B21] transition-colors hover:bg-[#111B21]/5 disabled:cursor-not-allowed disabled:opacity-40"
     return (
-      <section ref={doneRef} className="mt-6 grid scroll-mt-20 gap-4 lg:grid-cols-[minmax(0,420px)_1fr] lg:items-start">
+      <section ref={doneRef} className="mt-6 grid scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
         <h2 className="text-center text-base font-bold lg:col-span-2 lg:text-left lg:text-xl lg:font-extrabold">Figurinha pronta</h2>
         <div className="mx-auto w-full max-w-[440px]">
           <video
@@ -837,9 +837,9 @@ function Editor() {
             className="aspect-square w-full rounded-[1.75rem] bg-[#111B21]"
           />
         </div>
-        <div className="mx-auto grid w-full max-w-[440px] content-start gap-3 lg:mx-0">
-          <div className="grid gap-1.5">
-            <div className="flex items-baseline justify-between gap-3">
+        <div className="mx-auto grid w-full min-w-0 max-w-[440px] grid-cols-[minmax(0,1fr)] content-start gap-3 lg:mx-0">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5">
+            <div className="flex min-w-0 items-baseline justify-between gap-3">
               <p className="min-w-0 truncate text-lg font-extrabold">{title.trim()}</p>
               <p className="shrink-0 text-xs text-[#111B21]/55 tabular-nums">
                 #{category} · 0:{String(seconds).padStart(2, "0")}
