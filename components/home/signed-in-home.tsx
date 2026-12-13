@@ -6,7 +6,7 @@ import { SpotlightCard } from "@/components/home/spotlight-card"
 import { StickerCover } from "@/components/home/sticker-cover"
 import type { CurrentUser } from "@/lib/auth"
 import { dailyTheme, themeDay } from "@/lib/daily-theme"
-import { INVITE_EXTRA } from "@/lib/free-quota"
+import { publicConfig } from "@/lib/public-config"
 import {
   homeHighlights,
   homePack,
@@ -34,6 +34,8 @@ export async function SignedInHome({ user }: { user: CurrentUser }) {
   ])
   const firstName = user.name.trim().split(/\s+/)[0]
   const day = themeDay()
+
+  const inviteCredits = (await publicConfig()).convite.creditos
 
   return (
     <div className="mx-auto grid max-w-2xl gap-5 py-6" data-testid="signed-in-home">
@@ -69,7 +71,7 @@ export async function SignedInHome({ user }: { user: CurrentUser }) {
 
       <PackCard pack={pack} />
 
-      {INVITE_EXTRA > 0 ? <HomeInviteCard perInvite={INVITE_EXTRA} /> : null}
+      {inviteCredits > 0 ? <HomeInviteCard credits={inviteCredits} /> : null}
     </div>
   )
 }

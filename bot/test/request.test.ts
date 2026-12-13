@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  JobQueue, LruCache, NO_FREE_SHORT_TEXT, packShortText, parseStickerCode, parseStickerRef, SenderLimiter,
+  JobQueue, LruCache, SEND_LIMIT_SHORT_TEXT, packShortText, parseStickerCode, parseStickerRef, SenderLimiter,
 } from '../src/request.ts';
 
 const ID = '3f2b8c1e-9a4d-4e2f-8b7c-1d2e3f4a5b6c';
@@ -87,8 +87,9 @@ test('reads the WhatsApp confirmation code from the site message', async () => {
   assert.equal(parsePhoneCode(phoneConfirmText('HJKMNPQR29')), 'HJKMNPQR29');
 });
 
-test('pacote que parou no meio: o link da compra só quando pedido', () => {
-  assert.match(packShortText(2, 5, 'https://figsom.com'), /creditos\?de=bot/);
+test('a pack that stops carries the plan link only when asked to', () => {
+  assert.match(packShortText(2, 5, 'https://figsom.com/plano?de=bot'), /acabaram seus créditos.*\/plano\?de=bot/);
   assert.doesNotMatch(packShortText(2, 5), /https?:/);
-  assert.doesNotMatch(NO_FREE_SHORT_TEXT, /https?:/);
+  assert.doesNotMatch(SEND_LIMIT_SHORT_TEXT, /https?:/);
+  assert.match(packShortText(50, 60, undefined, true), /uso justo/);
 });

@@ -11,8 +11,8 @@ import { MP4_SEAL } from "@/lib/mp4-seal"
  * Liga os eventos do navegador à conta: o servidor e o bot mandam os deles com o id da conta, então o funil
  * (cadastro → WhatsApp confirmado → Pix pago) fica numa pessoa só. Ao sair da conta, volta a ser anônimo.
  *
- * Todo evento do navegador leva a configuração dos testes do item 7: `cota_base` (FREE_PER_DAY, que só o servidor
- * conhece), `cota_sem_conta` (GUEST_FREE_PER_DAY) e `mp4_com_selo` (a chave de lib/mp4-seal.ts). Assim dá para comparar os períodos antes e depois.
+ * Todo evento do navegador leva a configuração dos testes do item 7: `cota_base` (envios por dia com conta, que só o
+ * servidor conhece), `cota_sem_conta` e `mp4_com_selo` (a chave de lib/mp4-seal.ts). Assim dá para comparar os períodos antes e depois.
  */
 export function AnalyticsIdentify({ freePerDay, guestFreePerDay }: { freePerDay: number; guestFreePerDay: number }) {
   const { data: session, isPending } = authClient.useSession()

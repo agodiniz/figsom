@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { asaasWebhookToken, isAsaasPaidStatus, parseAsaasEvent, verifyAsaasWebhook } from "@/lib/asaas"
 import { markPaid, markRefunded } from "@/lib/credits"
+import { markPlanPaid, markPlanRefunded } from "@/lib/plan"
 import { safeErrorMessage } from "@/lib/sanitize"
 
 /**
@@ -19,16 +20,18 @@ export async function POST(request: Request) {
 
   const event = parseAsaasEvent(await request.text())
   if (!event) return reply({ ok: true, ignored: "evento sem uso aqui" })
-  // Só pagamentos de QR estático criados por /api/creditos/pix interessam.
+  // Só pagamentos de QR estático criados pelo site interessam.
   if (!event.pixId) return reply({ ok: true, ignored: "cobrança sem QR estático" })
 
   try {
     if ((event.event === "PAYMENT_RECEIVED" || event.event === "PAYMENT_CONFIRMED") && isAsaasPaidStatus(event.status)) {
-      const credited = await markPaid(event.pixId, event.amountCents)
+      // O Pix é do plano ou de um pedido de créditos antigo.
+      const credited =
+        (await markPaid(event.pixId, event.amountCents)) || (await markPlanPaid(event.pixId, event.amountCents))
       return reply({ ok: true, credited })
     }
     if (event.event === "PAYMENT_REFUNDED") {
-      const refunded = await markRefunded(event.pixId)
+      const refunded = (await markRefunded(event.pixId)) || (await markPlanRefunded(event.pixId))
       return reply({ ok: true, refunded })
     }
     return reply({ ok: true, ignored: event.event })

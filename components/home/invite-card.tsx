@@ -6,10 +6,9 @@ import { track } from "@/lib/analytics"
 import { useInviteOffer } from "@/lib/invite-link"
 
 /**
- * "Chame um amigo" na home: discreto, no fim. O extra é de figurinhas grátis no dia, nunca crédito nem figurinha sem
- * selo. O código vem de components/invite/invite-links.tsx; enquanto não chega, o link leva a /convidar.
+ * "Chame um amigo" na home: discreto, no fim. O convite dá créditos quando a pessoa confirma o WhatsApp. O código vem de components/invite/invite-links.tsx; enquanto não chega, o link leva a /convidar.
  */
-export function HomeInviteCard({ perInvite }: { perInvite: number }) {
+export function HomeInviteCard({ credits }: { credits: number }) {
   const offer = useInviteOffer()
 
   async function copy() {
@@ -37,7 +36,7 @@ export function HomeInviteCard({ perInvite }: { perInvite: number }) {
         Chame um amigo
       </h2>
       <p className="text-[15px] leading-relaxed text-[#111B21]/75">
-        Quando ele confirmar o WhatsApp e receber a primeira, você ganha +{perInvite} figurinhas grátis no dia.
+        Quando ele criar a conta e confirmar o WhatsApp, você ganha {credits} créditos, para enviar além do limite do dia.
       </p>
       {offer ? (
         <button type="button" onClick={() => void copy()} className={action}>

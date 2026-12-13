@@ -1,13 +1,12 @@
 /**
- * Quem paga cada figurinha com som: com saldo, 1 crédito da conta do site cujo celular é este WhatsApp (sem selo);
- * sem saldo, a cota grátis do dia do número (com selo). Quem tem crédito não gasta a cota: as grátis do dia ficam
- * guardadas e voltam quando o saldo acaba. O saldo é a soma de credit_ledger (sql/007_credits.sql do site).
- * A cota fica em memória, como os outros limites: o bot não grava números. Quando o número é de uma conta,
- * a grátis usada também entra em credit_ledger (reason 'free', delta 0), para o site mostrar no extrato e a
- * cota não voltar inteira se o bot reiniciar.
+ * Quem paga cada envio, nesta ordem: o Plano Ilimitado (até o uso justo do dia), 1 crédito antigo da conta, a cota
+ * grátis do dia. Conta é a do site cujo celular é este WhatsApp, confirmado; só quem não tem conta recebe o selo.
+ * O saldo é a soma de credit_ledger (sql/007_credits.sql do site). Cada envio grátis ou do plano de uma conta entra em
+ * credit_ledger (reason 'free', delta 0), para o site mostrar no extrato e a cota não voltar se o bot reiniciar.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
+import type { AppConfig } from './app-config.ts';
 
 /** Número do WhatsApp em dígitos, a partir do chat. Em chats @lid, o número vem em `alt` (key.remoteJidAlt). */
 export function phoneFromJid(jid: string | null | undefined, alt?: string | null): string | undefined {
@@ -38,21 +37,19 @@ export function dayKey(now: Date, timeZone = 'America/Sao_Paulo'): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
-/** Cota grátis do dia por pessoa. A compartilhada entre os números fica em shared-limits.ts. */
+/** Envios do dia por pessoa. A contagem compartilhada entre os números fica em shared-limits.ts. */
 export interface Quota {
-  readonly limit: number;
-  /** Grátis que sobram hoje. `limit` troca a cota do dia (quem tem conta confirmada ganha extras). */
-  left(key: string, limit?: number): Promise<number>;
+  /** Quantos sobram hoje de `limit`. */
+  left(key: string, limit: number): Promise<number>;
   use(key: string): Promise<void>;
 }
 
-/** Figurinhas grátis por chat por dia, em memória. */
+/** Envios por chat por dia, em memória. */
 export class DailyQuota implements Quota {
   private day = '';
   private readonly used = new Map<string, number>();
-  constructor(private readonly perDay: number) {}
 
-  async left(key: string, limit = this.perDay, now = new Date()): Promise<number> {
+  async left(key: string, limit: number, now = new Date()): Promise<number> {
     this.roll(now);
     return Math.max(0, limit - (this.used.get(key) ?? 0));
   }
@@ -60,10 +57,6 @@ export class DailyQuota implements Quota {
   async use(key: string, now = new Date()): Promise<void> {
     this.roll(now);
     this.used.set(key, (this.used.get(key) ?? 0) + 1);
-  }
-
-  get limit(): number {
-    return this.perDay;
   }
 
   private roll(now: Date): void {
@@ -78,47 +71,15 @@ export class DailyQuota implements Quota {
 export type Account = {
   userId: string;
   balance: number;
-  /** Grátis já usadas hoje por esta conta. */
+  /** Envios grátis ou do plano já usados hoje por esta conta. */
   freeToday: number;
-  /** Convites desta conta que viraram hoje (a pessoa convidada confirmou o WhatsApp e recebeu a 1ª figurinha). */
-  invitesToday?: number;
+  /** Plano Ilimitado valendo agora. */
+  plan: boolean;
 };
 
-/**
- * Grátis do dia. Todo WhatsApp tem `base`, mas sem conta só usa até `guest` delas: o resto só sai com a conta e o
- * WhatsApp confirmado. A conta ganha ainda `accountExtra`, e cada convite que virou hoje dá `perInvite` a mais, até
- * `inviteCap`. Precisa ser igual a lib/free-quota.ts do site.
- */
-export type FreeRules = { base: number; accountExtra: number; perInvite: number; inviteCap: number; guest: number };
-
-/** Quanto do extra de convite a conta tem hoje. */
-export function inviteExtra(rules: FreeRules, invitesToday: number): number {
-  return Math.min(rules.inviteCap, Math.max(0, invitesToday) * rules.perInvite);
-}
-
-/** Cota grátis do dia desta pessoa: a base, mais os extras quando há conta confirmada. */
-export function dailyLimit(rules: FreeRules, account: Account | undefined): number {
-  if (!account) return guestLimit(rules);
-  return rules.base + rules.accountExtra + inviteExtra(rules, account.invitesToday ?? 0);
-}
-
-/** Grátis do dia sem conta: a base, até o teto de quem não tem conta. */
-export function guestLimit(rules: FreeRules): number {
-  return Math.max(0, Math.min(rules.base, rules.guest));
-}
-
-/** Grátis do dia de uma conta recém-confirmada, sem convites: a base inteira mais o extra da conta. */
-export function accountLimit(rules: FreeRules): number {
-  return rules.base + rules.accountExtra;
-}
-
-/** De onde sai a próxima grátis, pela ordem: a base do dia, o extra da conta, o extra de convite. */
-export type FreeSource = 'base' | 'conta' | 'convite';
-
-export function freeSource(rules: FreeRules, usedToday: number): FreeSource {
-  if (usedToday < rules.base) return 'base';
-  if (usedToday < rules.base + rules.accountExtra) return 'conta';
-  return 'convite';
+/** Envios grátis do dia desta pessoa, com ou sem conta confirmada. */
+export function dailyLimit(config: AppConfig, account: Account | undefined): number {
+  return account ? config.envios.comConta : config.envios.semConta;
 }
 
 /** Celular brasileiro no formato do site (55DD9XXXXXXXX), ou undefined se não for um celular do Brasil. */
@@ -150,13 +111,16 @@ export function hashPhoneCode(code: string): string {
 }
 
 /** Conta que confirmou este WhatsApp: nome e e-mail mascarado, para a resposta do bot. */
-export type ConfirmedAccount = { userId: string; name: string; email: string };
+export type ConfirmedAccount = { userId: string; name: string; email: string; inviterId?: string };
 
 /** "maria.silva@gmail.com" → "ma***@gmail.com". */
 export function maskEmail(email: string): string {
   const [local = '', domain = ''] = email.split('@');
   return `${local.slice(0, 2)}***@${domain}`;
 }
+
+/** `days`: dias de calendário (Brasília) até o vencimento; `over`: já venceu. */
+export type ExpiringPlan = { userId: string; phone: string; option: string; date: string; days: number; over: boolean };
 
 export type Wallet = {
   /**
@@ -173,11 +137,10 @@ export type Wallet = {
   spend(userId: string, detail?: ChargeDetail): Promise<number | undefined>;
   /** Registra uma figurinha grátis no extrato da conta. Não mexe no saldo. */
   useFree(userId: string, detail?: ChargeDetail): Promise<void>;
-  /**
-   * A conta recebeu uma figurinha neste WhatsApp confirmado: se ela foi convidada e o convite ainda não virou, vira
-   * agora. Devolve quem convidou, só na vez em que virou. O mesmo número não faz virar dois convites.
-   */
-  convertInvite(userId: string, phone: string): Promise<string | undefined>;
+  /** Créditos que a conta já comprou, para o evento creditos_esgotados. */
+  purchased(userId: string): Promise<number>;
+  /** Planos que vencem em até 3 dias ou venceram há menos de 2, de contas com o WhatsApp confirmado. */
+  expiring(): Promise<ExpiringPlan[]>;
   /**
    * Link de um toque para este WhatsApp (sql/029_whatsapp_links.sql): abre o cadastro com o celular preenchido e
    * confirma o número sem código. Vale 30 minutos e uma vez. undefined para número que não é celular do Brasil.
@@ -185,7 +148,7 @@ export type Wallet = {
   createLink(phone: string): Promise<string | undefined>;
 };
 
-export function createWallet(databaseUrl: string): Wallet {
+export function createWallet(databaseUrl: string, readConfig: () => Promise<AppConfig>): Wallet {
   const sql = neon(databaseUrl);
   return {
     async find(phone) {
@@ -195,15 +158,12 @@ export function createWallet(databaseUrl: string): Wallet {
                  WHERE l.reason = 'free'
                    AND l."createdAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
                )::int AS "freeToday",
-               (SELECT COUNT(*) FROM invites i
-                WHERE i."inviterId" = u.id
-                  AND i."convertedAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
-               )::int AS "invitesToday"
+               COALESCE(u.plano_ativo_ate > NOW(), FALSE) AS plan
         FROM "user" u
         LEFT JOIN credit_ledger l ON l."userId" = u.id
         WHERE u."phoneVerified" AND u.phone = ANY(${phoneCandidates(phone)})
-        GROUP BY u.id, u."createdAt"
-        ORDER BY balance DESC, u."createdAt" ASC
+        GROUP BY u.id, u."createdAt", u.plano_ativo_ate
+        ORDER BY plan DESC, balance DESC, u."createdAt" ASC
         LIMIT 1
       `) as Account[];
       return rows[0];
@@ -236,26 +196,60 @@ export function createWallet(databaseUrl: string): Wallet {
         `,
       ]);
       const row = (confirmed as ConfirmedAccount[])[0];
-      return row ? { userId: row.userId, name: row.name, email: maskEmail(row.email) } : undefined;
+      if (!row) return undefined;
+      // O convite vale agora. Se falhar, a confirmação continua valendo.
+      let inviterId: string | undefined;
+      try {
+        const { convite } = await readConfig();
+        const rows = (await sql`
+          SELECT figsom_phone_confirmed(${row.userId}, ${convite.creditos}, ${convite.teto}) AS "inviterId"
+        `) as { inviterId: string | null }[];
+        inviterId = rows[0]?.inviterId ?? undefined;
+      } catch (error) {
+        console.error('Não consegui conferir o convite:', error instanceof Error ? error.message : String(error));
+      }
+      return { userId: row.userId, name: row.name, email: maskEmail(row.email), inviterId };
     },
     async spend(userId, detail = {}) {
       const stickerId = detail.stickerId ?? null;
       const note = detail.note?.slice(0, 120) ?? null;
-      // O bot atende um pedido por vez (JobQueue), então conferir e lançar na mesma instrução basta.
-      const rows = (await sql`
-        WITH current AS (
-          SELECT COALESCE(SUM(delta), 0)::int AS balance FROM credit_ledger WHERE "userId" = ${userId}
-        ), spent AS (
-          INSERT INTO credit_ledger ("userId", delta, reason, "stickerId", note)
-          SELECT ${userId}, -1, 'sticker', (SELECT id FROM stickers WHERE id = ${stickerId}), ${note}
-          FROM current WHERE balance >= 1
-          RETURNING id
-        )
-        SELECT (SELECT balance FROM current) - (SELECT count(*) FROM spent)::int AS balance,
-               (SELECT count(*) FROM spent)::int AS spent
-      `) as { balance: number; spent: number }[];
-      const row = rows[0];
+      // A trava por conta impede que os dois números do bot gastem o mesmo crédito ao mesmo tempo.
+      const [, result] = await sql.transaction([
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`figsom-saldo:${userId}`}, 0))`,
+        sql`
+          WITH current AS (
+            SELECT COALESCE(SUM(delta), 0)::int AS balance FROM credit_ledger WHERE "userId" = ${userId}
+          ), spent AS (
+            INSERT INTO credit_ledger ("userId", delta, reason, "stickerId", note)
+            SELECT ${userId}, -1, 'sticker', (SELECT id FROM stickers WHERE id = ${stickerId}), ${note}
+            FROM current WHERE balance >= 1
+            RETURNING id
+          )
+          SELECT (SELECT balance FROM current) - (SELECT count(*) FROM spent)::int AS balance,
+                 (SELECT count(*) FROM spent)::int AS spent
+        `,
+      ]);
+      const row = (result as { balance: number; spent: number }[])[0];
       return row && row.spent > 0 ? row.balance : undefined;
+    },
+    async purchased(userId) {
+      const rows = (await sql`
+        SELECT COALESCE(SUM(delta), 0)::int AS n FROM credit_ledger WHERE "userId" = ${userId} AND reason = 'purchase'
+      `) as { n: number }[];
+      return rows[0]?.n ?? 0;
+    },
+    async expiring() {
+      return (await sql`
+        SELECT id AS "userId", phone, plano_opcao AS option,
+               to_char(plano_ativo_ate AT TIME ZONE 'America/Sao_Paulo', 'DD/MM') AS date,
+               (plano_ativo_ate AT TIME ZONE 'America/Sao_Paulo')::date - (NOW() AT TIME ZONE 'America/Sao_Paulo')::date AS days,
+               plano_ativo_ate <= NOW() AS over
+        FROM "user"
+        WHERE "phoneVerified" AND phone IS NOT NULL
+          AND plano_ativo_ate > NOW() - INTERVAL '2 days' AND plano_ativo_ate < NOW() + INTERVAL '4 days'
+        ORDER BY plano_ativo_ate
+        LIMIT 5000
+      `) as ExpiringPlan[];
     },
     async createLink(phone) {
       const canonical = sitePhone(phone);
@@ -270,16 +264,6 @@ export function createWallet(databaseUrl: string): Wallet {
       ]);
       return token;
     },
-    async convertInvite(userId, phone) {
-      const hash = invitePhoneHash(phone);
-      const rows = (await sql`
-        UPDATE invites SET "convertedAt" = NOW(), "phoneHash" = ${hash}
-        WHERE "inviteeId" = ${userId} AND "convertedAt" IS NULL
-          AND NOT EXISTS (SELECT 1 FROM invites WHERE "phoneHash" = ${hash})
-        RETURNING "inviterId"
-      `) as { inviterId: string }[];
-      return rows[0]?.inviterId;
-    },
     async useFree(userId, detail = {}) {
       const stickerId = detail.stickerId ?? null;
       const note = detail.note?.slice(0, 120) ?? null;
@@ -291,75 +275,79 @@ export function createWallet(databaseUrl: string): Wallet {
   };
 }
 
-/** Como uma figurinha vai ser paga. Decidido antes de converter; cobrado só depois de enviar com som. */
+/** Como um envio vai ser pago. Decidido antes de converter; cobrado só depois de enviar com som. */
 export type Payer =
-  | { kind: 'free'; left: number; account?: Account; source: FreeSource }
+  | { kind: 'plan'; account: Account }
   | { kind: 'credit'; account: Account }
-  | { kind: 'none'; hasAccount: boolean; account?: Account };
+  | { kind: 'free'; left: number; account?: Account }
+  /** `used`: envios de hoje. `fairUse`: tem plano e chegou ao limite de uso justo. */
+  | { kind: 'none'; hasAccount: boolean; used: number; fairUse?: boolean; account?: Account };
 
-/** Selo do site na figurinha: só a paga com crédito sai sem. A grátis sempre leva o selo. */
+/** Selo do site na figurinha: só quem não tem conta com o WhatsApp confirmado. */
 export function needsWatermark(payer: Payer): boolean {
-  return payer.kind !== 'credit';
+  return !payer.account;
 }
 
 export class Billing {
-  private readonly rules: FreeRules;
   constructor(
     private readonly quota: Quota,
     private readonly wallet: Wallet,
+    private readonly config: () => Promise<AppConfig>,
     private readonly onError: (message: string) => void = () => undefined,
-    rules: Partial<FreeRules> = {},
-  ) {
-    const base = rules.base ?? quota.limit;
-    this.rules = { base, accountExtra: 0, perInvite: 0, inviteCap: 0, guest: base, ...rules };
-  }
-
-  get freeRules(): FreeRules {
-    return this.rules;
-  }
+  ) {}
 
   /**
-   * Grátis que a conta liberaria hoje para quem ainda não tem: o que falta da cota de uma conta, descontado o que este
-   * WhatsApp já usou hoje sem conta. 0 quando a conta não muda nada.
+   * Envios a mais que a conta liberaria hoje para quem ainda não tem: o que falta da cota de uma conta, descontado o
+   * que este WhatsApp já usou hoje sem conta. 0 quando a conta não muda nada.
    */
   async unlockable(chat: string): Promise<number> {
-    const withAccount = accountLimit(this.rules);
-    if (withAccount <= guestLimit(this.rules)) return 0;
-    return this.quota.left(chat, withAccount);
-  }
-
-  /** Quantas figurinhas com som este chat ainda pode receber agora (cota + saldo). */
-  async available(chat: string, phone: string | undefined): Promise<{ total: number; hasAccount: boolean }> {
-    const account = await this.account(phone);
-    const free = await this.freeLeft(chat, account);
-    return { total: free + Math.max(0, account?.balance ?? 0), hasAccount: !!account };
+    const { envios } = await this.config();
+    if (envios.comConta <= envios.semConta) return 0;
+    return this.quota.left(chat, envios.comConta);
   }
 
   async payer(chat: string, phone: string | undefined): Promise<Payer> {
     const account = await this.account(phone);
-    // Crédito primeiro: quem pagou recebe sem selo e não queima as grátis do dia.
-    if (account && account.balance > 0) return { kind: 'credit', account };
-    const left = await this.freeLeft(chat, account);
-    if (left > 0) {
-      const source = freeSource(this.rules, dailyLimit(this.rules, account) - left);
-      return account ? { kind: 'free', left, account, source } : { kind: 'free', left, source };
+    const config = await this.config();
+    if (account?.plan) {
+      const left = await this.left(chat, account, config.envios.plano);
+      return left > 0
+        ? { kind: 'plan', account }
+        : { kind: 'none', hasAccount: true, used: config.envios.plano, fairUse: true, account };
     }
-    return account ? { kind: 'none', hasAccount: true, account } : { kind: 'none', hasAccount: false };
+    // Crédito antes da grátis: quem já pagou usa o saldo até acabar, sem limite diário.
+    if (account && account.balance > 0) return { kind: 'credit', account };
+    const limit = dailyLimit(config, account);
+    const left = await this.left(chat, account, limit);
+    if (left > 0) return account ? { kind: 'free', left, account } : { kind: 'free', left };
+    const used = Math.max(limit, account?.freeToday ?? 0);
+    return account ? { kind: 'none', hasAccount: true, used, account } : { kind: 'none', hasAccount: false, used };
   }
 
-  /** Cobra a figurinha já entregue com som. Devolve o que sobrou, para avisar a pessoa. */
+  /** Pacote só com plano ou crédito (1 por figurinha), a menos que PACOTES_GRATIS esteja ligado. */
+  async packPayer(chat: string, phone: string | undefined): Promise<Payer> {
+    const payer = await this.payer(chat, phone);
+    if (payer.kind !== 'free' || (await this.config()).pacotesGratis) return payer;
+    const { account } = payer;
+    return account ? { kind: 'none', hasAccount: true, used: account.freeToday, account } : { kind: 'none', hasAccount: false, used: 0 };
+  }
+
+  /** Cobra o envio já entregue com som. Devolve o que sobrou, para avisar a pessoa. */
   async charge(chat: string, payer: Payer, detail?: ChargeDetail): Promise<{ freeLeft?: number; balance?: number }> {
-    if (payer.kind === 'free') {
+    if (payer.kind === 'free' || payer.kind === 'plan') {
       await this.quota.use(chat);
       if (payer.account) {
         payer.account.freeToday++;
         try {
-          await this.wallet.useFree(payer.account.userId, detail);
+          const note = payer.kind === 'plan' ? ['Plano Ilimitado', detail?.note].filter(Boolean).join(' · ') : detail?.note;
+          await this.wallet.useFree(payer.account.userId, { ...detail, note });
         } catch (error) {
-          this.onError(`Não consegui registrar a grátis: ${error instanceof Error ? error.message : String(error)}`);
+          this.onError(`Não consegui registrar o envio: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
-      return { freeLeft: await this.freeLeft(chat, payer.account) };
+      if (payer.kind === 'plan') return {};
+      const limit = dailyLimit(await this.config(), payer.account);
+      return { freeLeft: await this.left(chat, payer.account, limit) };
     }
     if (payer.kind === 'credit') {
       try {
@@ -375,17 +363,13 @@ export class Billing {
     return {};
   }
 
-  /**
-   * Grátis que sobram hoje: a cota do chat com os extras da conta, limitada pelo que a conta já usou (de outro chat ou
-   * antes de reiniciar).
-   */
-  private async freeLeft(chat: string, account: Account | undefined): Promise<number> {
-    const limit = dailyLimit(this.rules, account);
+  /** O que sobra hoje de `limit`: a contagem do chat, limitada pelo que a conta já usou (de outro chat ou antes de reiniciar). */
+  private async left(chat: string, account: Account | undefined, limit: number): Promise<number> {
     const left = await this.quota.left(chat, limit);
     return account ? Math.min(left, Math.max(0, limit - account.freeToday)) : left;
   }
 
-  private async account(phone: string | undefined): Promise<Account | undefined> {
+  async account(phone: string | undefined): Promise<Account | undefined> {
     if (!phone) return undefined;
     try {
       return await this.wallet.find(phone);

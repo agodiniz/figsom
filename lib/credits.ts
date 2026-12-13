@@ -1,9 +1,11 @@
 import { identifyServer, trackServer } from "@/lib/analytics-server"
 import { getSql } from "@/lib/db"
-import { LOW_BALANCE, rechargePackage, type CreditPackage } from "@/lib/credit-packages"
-import { ACCOUNT_EXTRA_PER_DAY, ACCOUNT_FREE_PER_DAY, FREE_PER_DAY, GUEST_FREE_PER_DAY, inviteExtraToday } from "@/lib/free-quota"
+import { appConfig } from "@/lib/app-config"
 
 /**
+ * Saldo de créditos e os pedidos antigos. Créditos não são mais vendidos: o que sobrou é usado até acabar, e um Pix
+ * antigo que ainda confirmar continua creditando. O convite também dá créditos (sql/040_plano_ilimitado.sql).
+ *
  * Pedidos de créditos e saldo. Creditar e estornar são idempotentes: o pedido só muda de estado uma vez
  * e o índice único (orderId, reason) de credit_ledger barra lançamento repetido. Webhook duplicado,
  * consulta de status e webhook chegando juntos não creditam duas vezes.
@@ -32,23 +34,6 @@ function db() {
   const sql = getSql()
   if (!sql) throw new CreditError("O banco ainda não está configurado.", 503)
   return sql
-}
-
-export async function createOrder(userId: string, pack: CreditPackage, devMode: boolean) {
-  const id = crypto.randomUUID()
-  await db()`
-    INSERT INTO credit_orders (id, "userId", "packageId", credits, "amountCents", "devMode")
-    VALUES (${id}, ${userId}, ${pack.id}, ${pack.credits}, ${pack.amountCents}, ${devMode})
-  `
-  return id
-}
-
-export async function attachPix(orderId: string, pixId: string) {
-  await db()`UPDATE credit_orders SET "pixId" = ${pixId} WHERE id = ${orderId}`
-}
-
-export async function failOrder(orderId: string) {
-  await db()`UPDATE credit_orders SET status = 'FAILED' WHERE id = ${orderId} AND status = 'PENDING'`
 }
 
 export async function expireOrder(orderId: string) {
@@ -142,24 +127,10 @@ export async function creditBalance(userId: string) {
   return Number(rows[0]?.balance ?? 0)
 }
 
-/** Pacote para oferecer a quem está com saldo baixo. null para quem tem saldo ou nunca teve créditos. */
-export async function rechargeOffer(userId: string, balance: number) {
-  if (balance > LOW_BALANCE) return null
-  const rows = await db()`
-    SELECT
-      EXISTS (SELECT 1 FROM credit_ledger WHERE "userId" = ${userId} AND delta > 0) AS "hadCredits",
-      (SELECT "packageId" FROM credit_orders WHERE "userId" = ${userId} AND status = 'PAID'
-       ORDER BY "paidAt" DESC LIMIT 1) AS "lastPackage"
-  `
-  if (!rows[0]?.hadCredits) return null
-  return { packageId: rechargePackage((rows[0].lastPackage as string | null) ?? null).id }
-}
-
 /**
- * Grátis de hoje (fuso de Brasília) já usadas pelo WhatsApp da conta, e a cota do dia: a base, mais o extra da conta
- * com o WhatsApp confirmado, mais o extra dos convites que viraram hoje. Sem o WhatsApp confirmado, o bot trata a
- * pessoa como sem conta: só GUEST_FREE_PER_DAY, e `unlock` diz quantas por dia a confirmação libera.
- * Mesma conta do bot (bot/src/credits.ts). O bot só registra as grátis pedidas pelo número confirmado na conta.
+ * Envios de hoje (fuso de Brasília) já usados pela conta, e a cota do dia: a do plano, a da conta com o WhatsApp
+ * confirmado, ou a de quem não tem conta (o bot trata como sem conta quem não confirmou). `unlock`: quantos por dia a
+ * confirmação libera. Mesma conta do bot (bot/src/credits.ts).
  */
 export async function freeToday(userId: string) {
   const rows = await db()`
@@ -168,19 +139,17 @@ export async function freeToday(userId: string) {
        WHERE "userId" = ${userId} AND reason = 'free'
          AND "createdAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
       )::int AS used,
-      (SELECT "phoneVerified" FROM "user" WHERE id = ${userId}) AS verified,
-      (SELECT count(*) FROM invites
-       WHERE "inviterId" = ${userId}
-         AND "convertedAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
-      )::int AS invites
+      "phoneVerified" AS verified,
+      COALESCE(plano_ativo_ate > NOW(), FALSE) AS plan
+    FROM "user" WHERE id = ${userId}
   `
+  const { envios } = await appConfig()
   const used = Number(rows[0]?.used ?? 0)
   const verified = Boolean(rows[0]?.verified)
-  const account = verified ? ACCOUNT_EXTRA_PER_DAY : 0
-  const invite = verified ? inviteExtraToday(Number(rows[0]?.invites ?? 0)) : 0
-  const perDay = verified ? FREE_PER_DAY + account + invite : GUEST_FREE_PER_DAY
-  const unlock = verified ? 0 : Math.max(0, ACCOUNT_FREE_PER_DAY - GUEST_FREE_PER_DAY)
-  return { used, left: Math.max(0, perDay - used), perDay, verified, unlock, extra: { account, invite } }
+  const plan = Boolean(rows[0]?.plan)
+  const perDay = plan ? envios.plano : verified ? envios.comConta : envios.semConta
+  const unlock = verified ? 0 : Math.max(0, envios.comConta - envios.semConta)
+  return { used, left: Math.max(0, perDay - used), perDay, verified, unlock }
 }
 
 export type FreeToday = Awaited<ReturnType<typeof freeToday>>
@@ -196,7 +165,7 @@ export type StatementEntry = {
   stickerId: string | null
   stickerTitle: string | null
   thumbnailUrl: string | null
-  /** Gasto: de onde veio o pedido ("Pacote Zoeira", "Link do TikTok"). */
+  /** Gasto ou envio: de onde veio o pedido ("Pacote Zoeira", "Link do TikTok", "Plano Ilimitado", "Convite"). */
   note: string | null
 }
 

@@ -1,134 +1,95 @@
 import Link from "next/link"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon, WalletIcon } from "@/components/icons/custom"
-import { creditsHref } from "@/lib/bot-attribution"
 import type { FreeToday } from "@/lib/credits"
+import type { PlanStatus } from "@/lib/plan"
+import { PLAN_LABEL, PLAN_NAME, planHref } from "@/lib/plan-options"
 import { cn } from "@/lib/utils"
 
-function hint(balance: number | null) {
-  if (balance === null) return "Não deu para carregar o saldo agora. Atualize a página."
-  if (balance <= 0) return "Sem créditos por enquanto. Cada crédito vira 1 figurinha com som no WhatsApp, sem selo."
-  if (balance === 1) return "Dá para 1 figurinha com som pelo WhatsApp, sem selo."
-  return `Dá para ${balance} figurinhas com som pelo WhatsApp, sem selo.`
-}
-
 /**
- * Saldo de créditos. Com `buy`, leva para a compra; na própria página de compra, fica só o saldo.
- * `statement` mostra o link do extrato (fora da própria página do extrato).
- * `free` mostra quantas figurinhas grátis do dia ainda sobram (null: não deu para ler).
+ * A carteira: o plano (ou o convite para assinar), o saldo de créditos antigos e de convites, e os envios de hoje.
+ * `plan` null: não deu para ler.
  */
 export function CreditWallet({
   balance,
-  buy = false,
-  statement = true,
   free,
+  plan,
   className,
 }: {
   balance: number | null
-  free?: FreeToday | null
-  buy?: boolean
-  statement?: boolean
+  free: FreeToday | null
+  plan: PlanStatus | null
   className?: string
 }) {
+  const active = Boolean(plan?.active && plan.until)
   return (
-    <section
-      aria-label="Seus créditos"
-      className={cn("rounded-[1.75rem] bg-[#103928] p-5 text-white sm:p-6", className)}
-    >
+    <section aria-label="Sua carteira" className={cn("rounded-[1.75rem] bg-[#103928] p-5 text-white sm:p-6", className)}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-medium text-white/75">
           <AnimatedIcon icon={WalletIcon} size={18} />
           Sua carteira
         </div>
-        {buy ? (
-          <Link
-            href={creditsHref("carteira")}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-bold text-[#103928] outline-none transition-colors hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
-          >
-            <AnimatedIcon icon={DollarSignIcon} size={16} />
-            {balance !== null && balance <= 0 ? "Comprar créditos" : "Comprar mais"}
-          </Link>
-        ) : null}
-      </div>
-
-      <div className="mt-4 flex items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white" aria-hidden="true">
-          <AnimatedIcon icon={DollarSignIcon} size={26} autoplay />
-        </span>
-        <p className="flex items-baseline gap-2">
-          <span className="text-4xl leading-none font-bold tabular-nums">{balance === null ? "—" : balance}</span>
-          <span className="text-base font-semibold text-white/80">{balance === 1 ? "crédito" : "créditos"}</span>
-        </p>
-      </div>
-
-      <p className="mt-3 text-sm leading-relaxed text-white/70">{hint(balance)}</p>
-      {free !== undefined ? <FreeLine free={free} balance={balance} /> : null}
-      {statement ? (
         <Link
-          href="/carteira"
-          className="mt-3 inline-flex h-10 items-center rounded-full text-sm font-semibold text-[#25D366] underline-offset-4 outline-none hover:underline focus-visible:underline"
+          href={planHref("perfil")}
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-bold text-[#103928] outline-none transition-colors hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
         >
-          Ver extrato
+          <AnimatedIcon icon={DollarSignIcon} size={16} />
+          {active ? "Renovar" : "Assinar"}
         </Link>
+      </div>
+
+      {plan?.supporter ? (
+        <p data-testid="supporter-badge" className="mt-3 inline-flex rounded-full bg-white/12 px-3 py-1 text-xs font-bold">
+          ★ Apoiador desde o início
+        </p>
       ) : null}
+
+      <p className="mt-4 text-2xl leading-tight font-bold" data-testid="wallet-plan">
+        {plan === null ? "Não deu para ver o plano agora" : active ? `${PLAN_NAME} ativo` : "Conta grátis"}
+      </p>
+      {active && plan?.until ? (
+        <p className="mt-1 text-sm text-white/70">
+          {plan.option ? `${PLAN_LABEL[plan.option]}, ` : ""}até{" "}
+          {new Date(plan.until).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Não renova sozinho.
+        </p>
+      ) : null}
+
+      {balance !== null && balance > 0 ? (
+        <div className="mt-4 rounded-2xl bg-white/8 px-3 py-2.5">
+          <p className="text-sm font-semibold">
+            <span className="text-2xl font-bold tabular-nums">{balance}</span> {balance === 1 ? "crédito" : "créditos"}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-white/70">
+            Seus créditos não vencem.{" "}
+            {active
+              ? "Enquanto o plano vale, eles ficam guardados."
+              : "Cada envio pelo bot usa 1 crédito; quando acabarem, voltam os envios grátis do dia."}
+          </p>
+        </div>
+      ) : null}
+
+      <FreeLine free={free} balance={balance} active={active} />
     </section>
   )
 }
 
-/**
- * Grátis do dia: uma bolinha por figurinha, cheia enquanto ainda dá para usar. Com saldo, o bot gasta crédito
- * (sem selo) e não mexe nas grátis, que voltam quando o saldo acaba (bot/src/credits.ts).
- */
-function FreeLine({ free, balance }: { free: FreeToday | null; balance: number | null }) {
-  if (balance !== null && balance > 0) {
-    return (
-      <p className="mt-3 rounded-2xl bg-white/8 px-3 py-2.5 text-sm leading-relaxed text-white/80">
-        Enquanto você tem créditos, cada figurinha usa 1 crédito e sai sem selo. As grátis do dia voltam, com selo,
-        quando o saldo acaba.
-      </p>
-    )
-  }
-  if (free === null) {
-    return <p className="mt-3 text-sm text-white/70">Não deu para ver suas grátis de hoje agora.</p>
-  }
+/** Envios de hoje. Com saldo e sem plano, o bot gasta crédito e não mexe nos grátis (bot/src/credits.ts). */
+function FreeLine({ free, balance, active }: { free: FreeToday | null; balance: number | null; active: boolean }) {
+  if (!active && balance !== null && balance > 0) return null
+  if (free === null) return <p className="mt-3 text-sm text-white/70">Não deu para ver os envios de hoje agora.</p>
   if (free.perDay <= 0) return null
-  const label =
-    free.left === 0
-      ? "As grátis de hoje acabaram"
-      : `${free.left} de ${free.perDay} grátis hoje`
+  const what = active ? "envios" : "grátis"
   return (
     <>
-      <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/8 px-3 py-2.5">
-        <span className="flex shrink-0 flex-wrap gap-1" aria-hidden="true">
-          {Array.from({ length: free.perDay }, (_, index) => (
-            <span
-              key={index}
-              className={cn("size-2.5 rounded-full", index < free.left ? "bg-[#25D366]" : "bg-white/20")}
-            />
-          ))}
-        </span>
-        <span className="text-sm font-semibold">{label}</span>
-        <span className="ml-auto shrink-0 text-xs text-white/55">com selo · vira à meia-noite</span>
-      </div>
-      <ExtraNote free={free} />
+      <p className="mt-3 rounded-2xl bg-white/8 px-3 py-2.5 text-sm font-semibold">
+        {free.left === 0 ? "Os envios de hoje acabaram" : `${free.left} de ${free.perDay} ${what} hoje`}
+        <span className="ml-2 text-xs font-normal text-white/55">vira à meia-noite</span>
+      </p>
+      {!free.verified && free.unlock > 0 ? (
+        <p className="mt-2 text-xs text-white/60">
+          Sem o WhatsApp confirmado, são {free.perDay} por dia. Confirme o seu e tenha {free.perDay + free.unlock}.
+        </p>
+      ) : null}
     </>
   )
-}
-
-/** "Inclui +2 do WhatsApp confirmado e +4 de convites.", ou, sem o WhatsApp confirmado, o que a confirmação libera. */
-function ExtraNote({ free }: { free: FreeToday }) {
-  if (!free.verified && free.unlock > 0) {
-    return (
-      <p className="mt-2 text-xs text-white/60">
-        Sem o WhatsApp confirmado, é {free.perDay === 1 ? "1 grátis" : `${free.perDay} grátis`} por dia. Confirme o seu
-        e ganhe {free.perDay + free.unlock} por dia.
-      </p>
-    )
-  }
-  const parts = [
-    free.extra.account > 0 ? `+${free.extra.account} do WhatsApp confirmado` : null,
-    free.extra.invite > 0 ? `+${free.extra.invite} de convites` : null,
-  ].filter(Boolean)
-  if (!parts.length) return null
-  return <p className="mt-2 text-xs text-white/60">Inclui {parts.join(" e ")}.</p>
 }

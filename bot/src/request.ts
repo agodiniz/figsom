@@ -32,10 +32,9 @@ export function parsePhoneCode(text: string): string | undefined {
   return PHONE_CODE.exec(text)?.[1]?.toUpperCase();
 }
 
-export function phoneConfirmedText(name: string, email: string, site: string, accountExtra = 0): string {
+export function phoneConfirmedText(name: string, email: string, site: string, perDay: number): string {
   const first = name.trim().split(/\s+/)[0] || 'tudo certo';
-  const extra = accountExtra > 0 ? ` Agora você ganha *+${accountExtra} grátis por dia*.` : '';
-  return `Pronto, ${first}! Este WhatsApp agora está confirmado na conta ${email}. Seus créditos e suas grátis do dia valem aqui.${extra} Convide amigos e ganhe mais. Saldo, extrato e convite: ${site}/carteira`;
+  return `Pronto, ${first}! Este WhatsApp agora está confirmado na conta ${email}. Aqui você tem ${sends(perDay)} por dia, sem o selo. Sua conta: ${site}/carteira`;
 }
 
 export const PHONE_NOT_CONFIRMED_TEXT =
@@ -149,48 +148,67 @@ export class LruCache<V> {
   }
 }
 
-/** Fila com um trabalho por vez e um pedido pendente por chat. */
+/** Fila com um trabalho por vez e um pedido pendente por chat. Com `priority` (quem tem plano), passa na frente. */
 export class JobQueue {
   private readonly owners = new Set<string>();
-  private tail: Promise<void> = Promise.resolve();
-  private pending = 0;
+  private readonly waiting: { owner: string; priority: boolean; job: () => Promise<void> }[] = [];
+  private running: Promise<void> | undefined;
   constructor(private readonly maxPending: number) {}
 
-  add(owner: string, job: () => Promise<void>): 'queued' | 'full' | 'duplicate' {
+  add(owner: string, job: () => Promise<void>, priority = false): 'queued' | 'full' | 'duplicate' {
     if (this.owners.has(owner)) return 'duplicate';
-    if (this.pending >= this.maxPending) return 'full';
+    if (this.owners.size >= this.maxPending) return 'full';
     this.owners.add(owner);
-    this.pending++;
-    this.tail = this.tail
-      .then(job)
-      .catch(() => undefined)
-      .finally(() => {
-        this.owners.delete(owner);
-        this.pending--;
-      });
+    // Atrás de quem também tem plano, na frente dos outros.
+    const at = priority ? this.waiting.findIndex((item) => !item.priority) : -1;
+    this.waiting.splice(at < 0 ? this.waiting.length : at, 0, { owner, priority, job });
+    this.running ??= this.drain();
     return 'queued';
   }
 
   idle(): Promise<void> {
-    return this.tail;
+    return this.running ?? Promise.resolve();
+  }
+
+  private async drain(): Promise<void> {
+    // Começa na próxima volta, para pedidos que chegam juntos já serem ordenados.
+    await Promise.resolve();
+    for (let next = this.waiting.shift(); next; next = this.waiting.shift()) {
+      try {
+        await next.job();
+      } catch {
+        // Cada trabalho trata o próprio erro; a fila segue.
+      } finally {
+        this.owners.delete(next.owner);
+      }
+    }
+    this.running = undefined;
   }
 }
 
 /** Qual mensagem do bot trouxe a pessoa. O site lê `origem` e o PostHog lê o UTM no $pageview. */
-export type BotOrigem = 'aviso_sem_selo' | 'limite_gratis' | 'pacote_incompleto' | 'conta_gratis' | 'bot';
+export type BotOrigem =
+  | 'aviso_sem_selo' | 'limite_envio' | 'limite_link' | 'pacote' | 'creditos_esgotados' | 'plano_vencendo'
+  | 'conta_gratis' | 'bot';
 
-/** `de=bot` continua primeiro: o site antigo já contava esse link. */
-export function creditsQuery(origem: BotOrigem): string {
+/** Ponto da oferta, como o site e o PostHog chamam. */
+export function offerPoint(origem: BotOrigem): 'limite_envio' | 'limite_link' | 'pacote' | 'perfil' {
+  if (origem === 'limite_link' || origem === 'pacote') return origem;
+  return origem === 'plano_vencendo' || origem === 'bot' || origem === 'aviso_sem_selo' ? 'perfil' : 'limite_envio';
+}
+
+export function planQuery(origem: BotOrigem): string {
   return new URLSearchParams({
     de: 'bot',
     origem,
+    ponto: offerPoint(origem),
     utm_source: 'whatsapp',
     utm_medium: 'bot',
     utm_campaign: origem,
   }).toString();
 }
 
-/** Query do link de um toque. Sem `de`: isso é da página de créditos, para onde o site redireciona. */
+/** Query do link de um toque. Sem `de`: isso é da tela do plano, para onde o site redireciona. */
 export function oneTapQuery(origem: BotOrigem): string {
   return new URLSearchParams({
     origem,
@@ -200,120 +218,121 @@ export function oneTapQuery(origem: BotOrigem): string {
   }).toString();
 }
 
-/** Link da compra a partir do bot: o site conta quem chegou por aqui (link_creditos_do_bot_aberto). */
-export function creditsLink(site: string, origem: BotOrigem = 'bot'): string {
-  return `${site}/creditos?${creditsQuery(origem)}`;
+/** Tela do plano. */
+export function planLink(site: string, origem: BotOrigem = 'bot'): string {
+  return `${site}/plano?${planQuery(origem)}`;
 }
 
-/** Cadastro que volta direto para a compra, com a mesma origem. */
+/** Cadastro que volta direto para o plano, com a mesma origem. */
 export function signUpLink(site: string, origem: BotOrigem = 'bot'): string {
-  return `${site}/cadastro?volta=${encodeURIComponent(`/creditos?${creditsQuery(origem)}`)}`;
+  return `${site}/cadastro?volta=${encodeURIComponent(`/plano?${planQuery(origem)}`)}`;
 }
 
-/** Cadastro que volta para a Carteira: para quem cria a conta pelas grátis, não para comprar. */
+/** Cadastro que volta para a Carteira: para quem cria a conta pelos envios grátis, não para comprar. */
 export function accountLink(site: string, origem: BotOrigem = 'conta_gratis'): string {
   return `${site}/cadastro?volta=${encodeURIComponent(`/carteira?${oneTapQuery(origem)}`)}`;
 }
 
-/** Quantas grátis por dia, por extenso: "1 figurinha grátis", "3 figurinhas grátis". */
-function freeCount(count: number): string {
-  return count === 1 ? '1 figurinha grátis' : `${count} figurinhas grátis`;
+function sends(count: number): string {
+  return count === 1 ? '1 envio grátis' : `${count} envios grátis`;
 }
 
-/** As regras do dia para quem ainda não tem conta: quantas sem conta, quantas a conta libera hoje e por dia. */
+/** As regras do dia para quem ainda não tem conta: sem conta, quantos a conta libera hoje e por dia. */
 export type GuestOffer = { guestPerDay: number; unlock: number; accountPerDay: number };
 
-/** Primeira linha para quem não tem conta e gastou as grátis de hoje: logo depois da última, ou num pedido a mais. */
-function guestOutText(offer: GuestOffer, moment: 'ultima' | 'bloqueado'): string {
-  const rule = offer.guestPerDay === 1 ? 'sem conta, é 1 por dia' : `sem conta, são ${offer.guestPerDay} por dia`;
-  if (moment === 'ultima') {
-    return offer.guestPerDay === 1
-      ? `Essa foi a sua figurinha grátis de hoje: ${rule}.`
-      : `Essa foi a última figurinha grátis de hoje: ${rule}.`;
-  }
-  const rest = offer.guestPerDay === 1 ? 'e a de hoje já foi' : 'e as de hoje já foram';
-  return `Sem conta, ${offer.guestPerDay === 1 ? 'é 1 figurinha grátis' : `são ${freeCount(offer.guestPerDay)}`} por dia, ${rest}.`;
+/** O que acabou: o envio de figurinhas ou a criação por link. */
+export type Limit = 'envio' | 'link';
+
+/** Primeira linha para quem não tem conta e gastou a cota de hoje: logo depois da última, ou num pedido a mais. */
+function guestOutText(offer: GuestOffer, moment: 'ultima' | 'bloqueado', limit: Limit): string {
+  const what = limit === 'link' ? 'criação por link' : 'envio grátis';
+  const whats = limit === 'link' ? 'criações por link' : 'envios grátis';
+  const count = offer.guestPerDay === 1 ? `é 1 ${what}` : `são ${offer.guestPerDay} ${whats}`;
+  if (moment === 'ultima') return `Esse foi o seu último ${what} de hoje: sem conta, ${count} por dia.`;
+  const rest = offer.guestPerDay === 1 ? 'e hoje já foi' : 'e os de hoje já foram';
+  return `Sem conta, ${count} por dia, ${rest}.`;
 }
 
 /**
- * Quem não tem conta gastou as grátis de hoje, e a conta libera mais: o convite para criar a conta, no lugar da oferta
- * de tirar o selo. Leva o link, então vai no máximo uma vez a cada 24 horas (como o de noCreditsText); nas outras vezes,
- * guestShortText.
+ * Quem não tem conta gastou a cota de hoje, e a conta libera mais: o convite para criar a conta, no lugar da oferta do
+ * plano. Leva o link, então vai no máximo uma vez a cada 24 horas; nas outras vezes, guestShortText.
  */
-export function guestLimitText(site: string, offer: GuestOffer, moment: 'ultima' | 'bloqueado', oneTap?: string): string {
-  const gain = `libere mais ${offer.unlock} hoje, sem pagar nada. Com conta, são ${freeCount(offer.accountPerDay)} por dia`;
+export function guestLimitText(
+  site: string, offer: GuestOffer, moment: 'ultima' | 'bloqueado', oneTap?: string, limit: Limit = 'envio',
+): string {
+  const gain = `libere mais ${offer.unlock} hoje, sem pagar nada. Com conta, são ${offer.accountPerDay} por dia, sem o selo`;
   const how = oneTap
     ? `Crie sua conta com *este WhatsApp* e ${gain}. Este link já vem com o seu número e confirma este WhatsApp, sem código (vale 30 minutos): ${oneTap}\n\nJá tem conta? Use o mesmo link e toque em *Entrar*.`
     : `Crie sua conta com *este número de WhatsApp* e ${gain}: ${accountLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
-  return `${guestOutText(offer, moment)}\n\n${how}`;
+  return `${guestOutText(offer, moment, limit)}\n\n${how}`;
 }
 
 /** O mesmo aviso sem link, quando o link já foi nas últimas 24 horas. */
-export function guestShortText(offer: GuestOffer, moment: 'ultima' | 'bloqueado'): string {
-  return `${guestOutText(offer, moment)} Com conta neste WhatsApp, são ${freeCount(offer.accountPerDay)} por dia. Senão, amanhã tem mais.`;
+export function guestShortText(offer: GuestOffer, moment: 'ultima' | 'bloqueado', limit: Limit = 'envio'): string {
+  return `${guestOutText(offer, moment, limit)} Com conta neste WhatsApp, são ${offer.accountPerDay} por dia. Senão, amanhã tem mais.`;
+}
+
+/** Cota de envio do dia acabou: a oferta do plano. `link`: o da tela do plano (ou o de um toque, para quem não tem conta). */
+export function sendLimitText(link: string): string {
+  return `Você usou seus envios grátis de hoje. Amanhã tem mais, ou libere envios ilimitados e pacotes no Plano Ilimitado: ${link}`;
 }
 
 /**
- * Sem cota grátis nem crédito. Quem ainda não tem conta é mandado ao cadastro com este número (e ouve que ganha grátis
- * a mais confirmando o WhatsApp); quem tem, ouve do convite.
+ * Sem cota nem crédito, de novo no mesmo dia: o link já foi no primeiro aviso, então vai só isto. Repetir o link a
+ * cada pedido parece disparo em massa e ajuda o WhatsApp a bloquear o número do bot.
  */
-export function noCreditsText(
-  site: string,
-  freePerDay: number,
-  hasAccount: boolean,
-  accountExtra = 0,
-  /** Link de um toque (/whatsapp/<token>): cadastro com o número preenchido, ou entrar, e o WhatsApp já confirmado. */
-  oneTap?: string,
-): string {
-  const free =
-    freePerDay > 0
-      ? `Suas ${freePerDay === 1 ? 'figurinha grátis' : `${freePerDay} figurinhas grátis`} com som de hoje acabaram. Amanhã tem mais.`
-      : 'As figurinhas com som usam créditos.';
-  const how = hasAccount
-    ? `Para continuar agora, compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${creditsLink(site, 'limite_gratis')}`
-    : oneTap
-      ? `Para continuar agora, crie sua conta e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo. Este link já vem com o seu número e confirma este WhatsApp, sem código (vale 30 minutos): ${oneTap}\n\nJá tem conta? Use o mesmo link e toque em *Entrar*.`
-      : `Para continuar agora, crie sua conta com *este número de WhatsApp* e compre créditos (30 figurinhas por R$ 4,99). Com crédito, elas saem sem o selo: ${signUpLink(site, 'limite_gratis')}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
-  const more = hasAccount
-    ? `Convide amigos pela Carteira e ganhe mais grátis por dia: ${site}/carteira`
-    : accountExtra > 0
-      ? `Ou só crie a conta${oneTap ? ' por esse link' : ' e confirme este WhatsApp'} para ganhar *+${accountExtra} grátis por dia*, sem pagar nada.`
-      : '';
-  return more ? `${free}\n\n${how}\n\n${more}` : `${free}\n\n${how}`;
+export const SEND_LIMIT_SHORT_TEXT = 'Você usou seus envios grátis de hoje. Amanhã tem mais.';
+
+export function fairUseText(limit: number, what: Limit = 'envio'): string {
+  return `Você chegou ao uso justo de hoje: ${limit} ${what === 'link' ? 'criações por link' : 'envios'}. Amanhã tem mais.`;
+}
+
+/** Cota de criação por link acabou. Enviar o vídeo da galeria é pelo site, e não tem limite. */
+export function linkLimitText(site: string, link?: string): string {
+  const text = `Você usou suas criações por link de hoje. Amanhã tem mais, ou crie agora enviando o vídeo da galeria, que não tem limite: ${site}/criar`;
+  return link ? `${text}\n\nPara criar por link sem limite, assine o Plano Ilimitado: ${link}` : text;
+}
+
+export function packOfferText(link?: string): string {
+  const text = 'Pacotes fazem parte do Plano Ilimitado, que também libera envios sem limite.';
+  return link ? `${text} Assine e peça o pacote de novo: ${link}` : text;
+}
+
+export function creditsGoneText(link: string): string {
+  return `Seus créditos acabaram. Para enviar além do limite grátis e mandar pacotes, assine o Plano Ilimitado: ${link}`;
 }
 
 /**
- * Sem cota nem crédito, de novo no mesmo dia: o link já foi no primeiro aviso (noCreditsText), então vai só isto.
- * Repetir o link a cada pedido parece disparo em massa e ajuda o WhatsApp a bloquear o número do bot.
+ * Selo: só em quem não tem conta. Vai uma vez por pessoa, para sempre (bot_notices), na primeira figurinha que sai com
+ * ele e ainda há envio no dia.
  */
-export const NO_FREE_SHORT_TEXT = 'Suas figurinhas grátis com som de hoje acabaram. Amanhã tem mais.';
+export function sealOfferText(site: string, accountPerDay: number, oneTap?: string): string {
+  return `Quer sem o selo? É só criar sua conta grátis, que também passa a ter ${sends(accountPerDay)} por dia: ${oneTap ?? accountLink(site, 'aviso_sem_selo')}`;
+}
 
-/**
- * Oferta de tirar o selo. Vai uma vez por pessoa, para sempre (bot_notices), na primeira figurinha que sai com ele. Quem tem conta vai direto à compra; quem não
- * tem, ao cadastro que volta para a compra.
- */
-export function sealOfferText(site: string, hasAccount: boolean, oneTap?: string): string {
-  return `Quer sem o selo? Com qualquer pacote de créditos (30 por R$ 4,99), todas as suas figurinhas saem sem selo: ${hasAccount ? creditsLink(site, 'aviso_sem_selo') : (oneTap ?? signUpLink(site, 'aviso_sem_selo'))}`;
+export function planExpiringText(site: string, days: number, date: string, over = false): string {
+  const when = days <= 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`;
+  return `Seu Plano Ilimitado ${over ? 'venceu' : 'vence'} ${when} (${date}). Para continuar sem limite, renove: ${planLink(site, 'plano_vencendo')}`;
 }
 
 /** Linha que vai depois de "Pronto!", dizendo quanto sobrou. */
 export function usageText(usage: { freeLeft?: number; balance?: number }): string | undefined {
-  if (usage.balance !== undefined) {
-    return usage.balance === 1 ? 'Usou 1 crédito. Resta 1.' : `Usou 1 crédito. Restam ${usage.balance}.`;
-  }
+  if (usage.balance !== undefined) return `Enviado com 1 crédito. Saldo: ${usage.balance}.`;
   if (usage.freeLeft !== undefined) {
-    if (usage.freeLeft === 0) return 'Essa foi a última figurinha grátis de hoje.';
-    return usage.freeLeft === 1 ? 'Hoje ainda tem 1 grátis.' : `Hoje ainda tem ${usage.freeLeft} grátis.`;
+    if (usage.freeLeft === 0) return 'Esse foi o último envio grátis de hoje.';
+    return usage.freeLeft === 1 ? 'Hoje ainda tem 1 envio grátis.' : `Hoje ainda tem ${usage.freeLeft} envios grátis.`;
   }
   return undefined;
 }
 
 /**
- * Pacote que parou no meio. O link da compra só vai no primeiro aviso de limite do dia (`site`); nos outros, só o
- * texto, como em NO_FREE_SHORT_TEXT.
+ * Pacote que parou no meio. `link`: a tela do plano, só no primeiro aviso de limite do dia. `fairUse`: quem tem plano
+ * chegou ao uso justo.
  */
-export function packShortText(sent: number, total: number, site?: string): string {
-  return site
-    ? `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Compre mais em ${creditsLink(site, 'pacote_incompleto')} e peça o pacote de novo.`
-    : `Mandei ${sent} de ${total} figurinhas: acabaram suas figurinhas grátis de hoje e os créditos. Amanhã tem mais.`;
+export function packShortText(sent: number, total: number, link?: string, fairUse = false): string {
+  const done = `Mandei ${sent} de ${total} figurinhas`;
+  if (fairUse) return `${done}: você chegou ao uso justo de hoje. Peça o pacote de novo amanhã.`;
+  return link
+    ? `${done}: acabaram seus créditos. Para mandar o pacote inteiro, assine o Plano Ilimitado: ${link}`
+    : `${done}: acabaram seus créditos.`;
 }

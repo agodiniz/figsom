@@ -2,14 +2,13 @@ import { createHash, randomInt } from "node:crypto"
 import { posthogVisitor, trackServer } from "@/lib/analytics-server"
 import { displayName } from "@/lib/comments"
 import { getSql } from "@/lib/db"
-import { inviteExtraToday } from "@/lib/free-quota"
+import { appConfig } from "@/lib/app-config"
 
 /**
  * Convite (sql/028_invites.sql). Cada conta tem um código; o link /convite/<código> guarda o código num cookie até a
- * pessoa criar a conta, e o cadastro liga a conta nova a quem convidou. O convite só vira quando a pessoa convidada
- * confirma o WhatsApp e faz a primeira figurinha: recebe pelo bot (bot/src/credits.ts) ou publica no site logada
- * (convertInvite, aqui). A recompensa é grátis a mais no dia, nunca crédito: crédito tiraria o selo, que é o motivo
- * de comprar. O bot lê os convites que valeram direto do banco, então o que o site marca já conta lá.
+ * pessoa criar a conta, e o cadastro liga a conta nova a quem convidou. O convite vale quando a pessoa convidada
+ * confirma o WhatsApp, com um número que nunca foi confirmado antes: quem convidou ganha créditos, até um teto de
+ * contas (figsom_phone_confirmed em sql/040_plano_ilimitado.sql, usada pelo site e pelo bot).
  */
 
 export const INVITE_COOKIE = "figsom_convite"
@@ -103,12 +102,13 @@ export async function recordInvite(inviteeId: string, code: string) {
 
 export type InviteStats = {
   code: string
-  /** Contas criadas pelo link que ainda não confirmaram o WhatsApp e receberam figurinha. */
+  /** Contas criadas pelo link que ainda não valeram. */
   pending: number
   /** Convites que viraram, desde sempre. */
   converted: number
-  /** Grátis a mais hoje pelos convites que viraram hoje. */
-  extraToday: number
+  /** Créditos que cada um dá, e até quantas contas. */
+  credits: number
+  cap: number
 }
 
 export async function inviteStats(userId: string): Promise<InviteStats | null> {
@@ -119,18 +119,17 @@ export async function inviteStats(userId: string): Promise<InviteStats | null> {
   const rows = await sql`
     SELECT
       count(*) FILTER (WHERE "convertedAt" IS NULL)::int AS pending,
-      count(*) FILTER (WHERE "convertedAt" IS NOT NULL)::int AS converted,
-      count(*) FILTER (
-        WHERE "convertedAt" >= date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
-      )::int AS today
+      count(*) FILTER (WHERE "convertedAt" IS NOT NULL)::int AS converted
     FROM invites WHERE "inviterId" = ${userId}
   `
   const row = rows[0] ?? {}
+  const { convite } = await appConfig()
   return {
     code,
     pending: Number(row.pending ?? 0),
     converted: Number(row.converted ?? 0),
-    extraToday: inviteExtraToday(Number(row.today ?? 0)),
+    credits: convite.creditos,
+    cap: convite.teto,
   }
 }
 
@@ -145,36 +144,10 @@ function phoneCandidates(digits: string): string[] {
 }
 
 /**
- * Hash do WhatsApp que fez o convite valer: o mesmo número, com ou sem o 9, dá o mesmo hash. Precisa ser igual a
- * invitePhoneHash de bot/src/credits.ts (tests/invites.test.ts confere), senão o mesmo número faria valer um convite
- * pelo site e outro pelo bot.
+ * Hash do WhatsApp de um convite: o mesmo número, com ou sem o 9, dá o mesmo hash. Igual a invitePhoneHash do bot e a
+ * figsom_phone_hash do banco (os testes conferem).
  */
 export function invitePhoneHash(phone: string): string {
   const canonical = phoneCandidates(phone).sort((a, b) => b.length - a.length)[0]!
   return createHash("sha256").update(`figsom-convite:${canonical}`).digest("hex")
-}
-
-/**
- * A conta publicou uma figurinha no site: se ela tem o WhatsApp confirmado, foi convidada e o convite ainda não
- * valeu, vale agora. Mesma regra de Wallet.convertInvite no bot (o mesmo número não faz valer dois convites).
- * Devolve quem convidou, só na vez em que valeu.
- */
-export async function convertInvite(userId: string): Promise<string | null> {
-  const sql = getSql()
-  if (!sql) return null
-  const users = await sql`
-    SELECT u.phone FROM "user" u
-    JOIN invites i ON i."inviteeId" = u.id AND i."convertedAt" IS NULL
-    WHERE u.id = ${userId} AND u."phoneVerified" AND u.phone IS NOT NULL
-  `
-  const phone = users[0]?.phone
-  if (typeof phone !== "string" || !phone) return null
-  const hash = invitePhoneHash(phone)
-  const rows = await sql`
-    UPDATE invites SET "convertedAt" = NOW(), "phoneHash" = ${hash}
-    WHERE "inviteeId" = ${userId} AND "convertedAt" IS NULL
-      AND NOT EXISTS (SELECT 1 FROM invites WHERE "phoneHash" = ${hash})
-    RETURNING "inviterId"
-  `
-  return (rows[0]?.inviterId as string | undefined) ?? null
 }

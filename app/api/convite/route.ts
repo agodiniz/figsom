@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
-import { ACCOUNT_EXTRA_PER_DAY, INVITE_EXTRA } from "@/lib/free-quota"
+import { appConfig } from "@/lib/app-config"
 import { json, requireUser } from "@/lib/pack-api"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { limitRequest } from "@/lib/shared-rate-limit"
@@ -8,15 +8,16 @@ import { ensureInviteCode, INVITE_COOKIE, inviteCookieOptions, inviterByCode, is
 
 /**
  * GET: o código de convite da conta, para pôr no link das figurinhas que ela compartilha (?c=<código>), e quanto o
- * convite dá. Com o convite desligado (INVITE_EXTRA=0), o código vem null e o site não oferece convite.
+ * convite dá. Com o convite desligado (convite_creditos = 0), o código vem null e o site não oferece convite.
  */
 export async function GET(request: Request) {
   const user = await requireUser(request, "Entre na sua conta para convidar.")
   if (user instanceof NextResponse) return user
   try {
-    if (INVITE_EXTRA <= 0) return json({ code: null })
+    const { convite, envios } = await appConfig()
+    if (convite.creditos <= 0) return json({ code: null })
     const code = await ensureInviteCode(user.id)
-    return json(code ? { code, perInvite: INVITE_EXTRA, accountExtra: ACCOUNT_EXTRA_PER_DAY } : { code: null })
+    return json(code ? { code, credits: convite.creditos, accountPerDay: envios.comConta } : { code: null })
   } catch (error) {
     console.error("invite code failed", safeErrorMessage(error))
     return json({ code: null })

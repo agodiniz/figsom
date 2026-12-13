@@ -4,7 +4,7 @@ import { OldFeedLinks } from "@/components/home/old-feed-links"
 import { InviteLinks } from "@/components/invite/invite-links"
 import { AdsenseLoader } from "@/components/ads/adsense-loader"
 import { AnalyticsIdentify } from "@/components/analytics/identify"
-import { ACCOUNT_FREE_PER_DAY, FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
+import { publicConfig } from "@/lib/public-config"
 import { QuotaConfig } from "@/components/credits/quota-config"
 import { WhatsappConfirmBanner } from "@/components/account/whatsapp-confirm-banner"
 import { WhatsappConfirmPrompt } from "@/components/account/whatsapp-confirm-prompt"
@@ -17,7 +17,6 @@ import { SiteHeader } from "@/components/layout/site-header"
 import { AppUpdate } from "@/components/pwa/app-update"
 import { BotBackNotice } from "@/components/pwa/bot-back-notice"
 import { BotNotice } from "@/components/pwa/bot-notice"
-import { LowBalance } from "@/components/pwa/low-balance"
 import { PendingPixWatcher } from "@/components/pwa/pending-pix"
 import { PublishQueue } from "@/components/pwa/publish-queue"
 import { ServiceWorker } from "@/components/pwa/service-worker"
@@ -58,7 +57,8 @@ export const viewport: Viewport = {
   themeColor: "#FCF5EB",
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const { envios, planos } = await publicConfig()
   return (
     <html lang="pt-BR" data-theme="light" suppressHydrationWarning className={`${figtree.variable} h-full antialiased`}>
       {/* No <head>, e não no <body>: o PostHog insere os scripts dele antes do primeiro `body > script`,
@@ -69,14 +69,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-[#111B21] text-foreground">
         {/* Antes de tudo: os botões do bot e o editor leem a cota sem conta no próprio render. */}
-        <QuotaConfig guestPerDay={GUEST_FREE_PER_DAY} accountPerDay={ACCOUNT_FREE_PER_DAY} />
+        <QuotaConfig guestPerDay={envios.semConta} accountPerDay={envios.comConta} planos={planos} />
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
         <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
           <SiteHeader />
           <BotNotice />
           <BotBackNotice />
           <WhatsappConfirmBanner />
-          <LowBalance />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4">
             {children}
           </main>
@@ -89,7 +88,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <InstallPrompt />
         <WhatsappConfirmPrompt />
         <ServiceWorker />
-        <AnalyticsIdentify freePerDay={FREE_PER_DAY} guestFreePerDay={GUEST_FREE_PER_DAY} />
+        <AnalyticsIdentify freePerDay={envios.comConta} guestFreePerDay={envios.semConta} />
         {/* Links antigos da home (/#figurinha-…, /#feed). O # sobrevive ao redirect de / para /criar. */}
         <OldFeedLinks />
         <InviteLinks />

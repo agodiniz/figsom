@@ -1,16 +1,16 @@
-/** Pix à espera de pagamento, guardado no aparelho para reabrir depois de ir ao banco. */
+/** Pix do plano à espera de pagamento, guardado no aparelho para reabrir depois de ir ao banco. */
+import type { PlanOption } from "@/lib/app-config"
+
 export type PendingPix = {
   userId: string
   orderId: string
-  packageId: string
-  credits: number
+  option: PlanOption
   brCode: string
   qrCode: string
   expiresAt: string
 }
 
 const KEY = "figsom-pix"
-const RECHARGE_KEY = "figsom-recarga"
 /** Quem paga no último minuto ainda é conferido antes de o Pix sumir da tela. */
 export const PIX_GRACE_MS = 2 * 60 * 1000
 
@@ -22,7 +22,8 @@ export function isPixOver(expiresAt: string, now = Date.now()) {
 export function readPendingPix(userId: string): PendingPix | null {
   try {
     const pix = JSON.parse(localStorage.getItem(KEY) ?? "null") as PendingPix | null
-    return pix?.userId === userId && pix.orderId && pix.brCode ? pix : null
+    // Um Pix de créditos guardado por uma versão antiga não tem `option`: não se reabre.
+    return pix?.userId === userId && pix.orderId && pix.brCode && pix.option ? pix : null
   } catch {
     return null
   }
@@ -43,24 +44,5 @@ export function clearPendingPix(orderId: string) {
     if (pix?.orderId === orderId) localStorage.removeItem(KEY)
   } catch {
     // Nada guardado.
-  }
-}
-
-/** O toque em "Recarregar" leva à compra já com o Pix do pacote. Lido uma vez só, para recarregar a página não gerar outro. */
-export function requestRecharge(packageId: string) {
-  try {
-    sessionStorage.setItem(RECHARGE_KEY, packageId)
-  } catch {
-    // Sem armazenamento, abre a compra sem pacote escolhido.
-  }
-}
-
-export function takeRecharge() {
-  try {
-    const packageId = sessionStorage.getItem(RECHARGE_KEY)
-    sessionStorage.removeItem(RECHARGE_KEY)
-    return packageId
-  } catch {
-    return null
   }
 }

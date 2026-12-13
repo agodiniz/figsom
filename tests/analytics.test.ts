@@ -2,11 +2,12 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { ageRange, analyticsPath, videoOrigin } from "../lib/analytics-shared.ts"
 import { captureServer, identifyServer, posthogDistinctId } from "../lib/analytics-server.ts"
-import { botLinkDestination, creditsHref, creditsSearch, readOrigem, sanitizeBotOrigin } from "../lib/bot-attribution.ts"
+import { botLinkDestination, botOfferPoint, BOT_LINK_ORIGINS, planSearch, readOrigem, sanitizeBotOrigin } from "../lib/bot-attribution.ts"
+import { offerPoint, planQuery, type BotOrigem } from "../bot/src/request.ts"
 import { safeReturnPath } from "../lib/return-path.ts"
 
 const AVISO =
-  "de=bot&origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo"
+  "de=bot&origem=aviso_sem_selo&ponto=perfil&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo"
 
 test("faixa de idade e origem do vídeo não guardam o dado cru", () => {
   assert.equal(ageRange(17), "menor")
@@ -33,32 +34,39 @@ test("o caminho do evento não leva o token do WhatsApp", () => {
   assert.ok(!analyticsPath(`/whatsapp/${token}`).includes(token))
 })
 
-test("link do bot leva origem e UTM, e cabe no volta do cadastro", () => {
-  assert.equal(creditsSearch("aviso_sem_selo"), AVISO)
-  assert.equal(creditsSearch("limite_gratis").includes("utm_campaign=limite_gratis"), true)
-  assert.equal(creditsSearch("pacote_incompleto").startsWith("de=bot&origem=pacote_incompleto"), true)
+test("link do bot leva origem, ponto e UTM, e cabe no volta do cadastro", () => {
+  assert.equal(planSearch("aviso_sem_selo"), AVISO)
+  assert.equal(planSearch("limite_envio").includes("ponto=limite_envio"), true)
+  assert.equal(planSearch("limite_gratis").includes("utm_campaign=limite_gratis"), true)
+  assert.equal(planSearch("pacote_incompleto").includes("ponto=pacote"), true)
   assert.equal(sanitizeBotOrigin("aviso_sem_selo"), "aviso_sem_selo")
   assert.equal(sanitizeBotOrigin("menu"), null)
-  assert.equal(creditsSearch("menu"), creditsSearch(null))
-  assert.equal(creditsHref("menu"), "/creditos?origem=menu")
-  assert.equal(creditsHref("SALDO"), "/creditos?origem=site")
+  assert.equal(planSearch("menu"), planSearch(null))
   assert.equal(readOrigem("saldo_baixo"), "saldo_baixo")
   assert.equal(readOrigem("a".repeat(41)), null)
 
   const token = "a".repeat(22)
   const back = `/whatsapp/${token}?origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo`
   assert.equal(safeReturnPath(back), back)
-  const credits = `/creditos?${creditsSearch("pacote_incompleto")}`
-  assert.equal(safeReturnPath(credits), credits)
+  const plan = `/plano?${planSearch("pacote")}`
+  assert.equal(safeReturnPath(plan), plan)
 })
 
-test("o convite do bot para criar a conta termina na Carteira; os outros links, na compra", () => {
+test("o bot e o site montam a mesma query do plano", () => {
+  const old = ["limite_gratis", "pacote_incompleto"]
+  for (const origem of BOT_LINK_ORIGINS.filter((value) => !old.includes(value))) {
+    assert.equal(offerPoint(origem as BotOrigem), botOfferPoint(origem), origem)
+    assert.equal(planQuery(origem as BotOrigem), planSearch(origem), origem)
+  }
+})
+
+test("o convite do bot para criar a conta termina na Carteira; os outros links, no plano", () => {
   const wallet = botLinkDestination("conta_gratis")
   assert.equal(wallet, "/carteira?origem=conta_gratis&utm_source=whatsapp&utm_medium=bot&utm_campaign=conta_gratis")
   assert.equal(safeReturnPath(wallet), wallet)
-  assert.equal(botLinkDestination("limite_gratis"), `/creditos?${creditsSearch("limite_gratis")}`)
-  assert.equal(botLinkDestination("lixo"), `/creditos?${creditsSearch(null)}`)
-  assert.equal(botLinkDestination(null), `/creditos?${creditsSearch(null)}`)
+  assert.equal(botLinkDestination("limite_envio"), `/plano?${planSearch("limite_envio")}`)
+  assert.equal(botLinkDestination("lixo"), `/plano?${planSearch(null)}`)
+  assert.equal(botLinkDestination(null), `/plano?${planSearch(null)}`)
 })
 
 test("o servidor espera o envio e identifica com o id da conta", async () => {
@@ -91,7 +99,7 @@ test("o servidor espera o envio e identifica com o id da conta", async () => {
   assert.equal(sent[1]!.distinct_id, "user-1")
   assert.equal(sent[1]!.properties.pacote, "p30")
   assert.equal(sent[1]!.properties.valor, 4.99)
-  assert.equal(sent[1]!.properties.cota_base, 3)
+  assert.equal(sent[1]!.properties.cota_base, 5)
   assert.equal(sent[2]!.properties.$anon_distinct_id, undefined)
   assert.ok(!JSON.stringify(sent).includes("@"))
 })

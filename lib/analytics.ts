@@ -29,18 +29,19 @@ export type ClientEvent =
   | "link_enviado"
   | "link_falhou"
   | "link_creditos_do_bot_aberto"
-  | "creditos_visitado"
   | "cadastro_iniciado"
   | "cadastro_idade_barrada"
   | "login_iniciado"
-  | "pacote_escolhido"
   | "convite_copiado"
   | "convite_enviado_whatsapp"
   | "convite_compartilhado"
   | "pacote_compartilhado"
-  | "oferta_creditos_mostrada"
-  | "oferta_creditos_clicada"
+  | "oferta_mostrada"
+  | "oferta_clicada"
   | "oferta_creditos_ignorada"
+  | "convite_conta_mostrado"
+  | "convite_conta_clicado"
+  | "limite_link_atingido"
   | EditorClientEvent
   | FeedClientEvent
 

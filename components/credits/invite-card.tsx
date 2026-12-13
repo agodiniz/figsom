@@ -15,27 +15,21 @@ import { openConfirmPrompt } from "@/lib/phone-status"
 import { cn } from "@/lib/utils"
 
 /**
- * Convite, na página /convidar (sql/028_invites.sql). A recompensa é grátis a mais no dia em que o convite vale, nunca
- * crédito. Só vale quando a pessoa convidada confirma o WhatsApp e faz a primeira figurinha (recebe pelo bot ou publica
- * no site).
+ * Convite, na página /convidar (sql/028_invites.sql). A recompensa são créditos, quando a pessoa convidada cria a
+ * conta e confirma o WhatsApp com um número novo, até um teto de contas.
  *
- * Ordem da tela: o que a pessoa ganha e quanto já ganhou hoje; o aviso que faz perder as grátis (WhatsApp não
- * confirmado), antes dos botões; o link e os jeitos de mandar; como o convite vale; e quem já entrou (só depois do
- * primeiro convite: "0 amigos" desanima).
+ * Ordem da tela: o que a pessoa ganha; o aviso de WhatsApp não confirmado; o link e os jeitos de mandar; como o
+ * convite vale; e quem já entrou (só depois do primeiro convite: "0 amigos" desanima).
  */
 export function InviteCard({
   stats,
-  accountExtra,
-  perInvite,
-  maxPerDay,
+  accountPerDay,
   verified,
 }: {
   stats: InviteStats
-  /** Grátis a mais por dia de quem confirma o WhatsApp (o que a pessoa convidada ganha). */
-  accountExtra: number
-  perInvite: number
-  maxPerDay: number
-  /** O WhatsApp desta conta está confirmado: sem isso, o bot não sabe de quem são as grátis. */
+  /** Envios por dia de quem confirma o WhatsApp (o que a pessoa convidada ganha). */
+  accountPerDay: number
+  /** O WhatsApp desta conta está confirmado: sem isso, o bot não sabe de quem são os créditos. */
   verified: boolean
 }) {
   const [copied, setCopied] = useState(false)
@@ -46,7 +40,7 @@ export function InviteCard({
   const path = `/convite/${stats.code}`
   const link = () => `${window.location.origin}${path}`
   const message = () => {
-    const gift = accountExtra > 0 ? ` Cria a conta, confirma o Zap e ganha +${accountExtra} grátis por dia.` : ""
+    const gift = ` Cria a conta, confirma o Zap e manda ${accountPerDay} por dia de graça.`
     return `Faz figurinha com som pro WhatsApp aqui, de graça: ${link()}${gift}`
   }
 
@@ -75,7 +69,7 @@ export function InviteCard({
     }
   }
 
-  const reachedCap = maxPerDay > 0 && stats.extraToday >= maxPerDay
+  const reachedCap = stats.converted >= stats.cap
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
@@ -89,19 +83,15 @@ export function InviteCard({
             <AnimatedIcon icon={StickerIcon} size={26} autoplay />
           </span>
           <h2 id="convite-titulo" className="flex items-baseline gap-2">
-            <span className="text-4xl leading-none font-bold tabular-nums">+{perInvite}</span>
-            <span className="text-lg font-semibold">figurinhas grátis</span>
+            <span className="text-4xl leading-none font-bold tabular-nums">+{stats.credits}</span>
+            <span className="text-lg font-semibold">créditos</span>
           </h2>
         </div>
         <p className="mt-3 text-sm leading-relaxed text-white/70">
-          No dia em que o convite vale, até +{maxPerDay} por dia.
-          {accountExtra > 0 ? ` E quem entra ganha +${accountExtra} grátis todo dia.` : null}
+          Cada crédito é 1 envio além do limite do dia, e não vence. Vale para até {stats.cap} amigos.
         </p>
-        <TodayMeter extraToday={stats.extraToday} perInvite={perInvite} maxPerDay={maxPerDay} />
         {reachedCap ? (
-          <p className="mt-2 text-xs leading-relaxed text-white/60">
-            Você chegou ao máximo de hoje. Os convites que valerem amanhã contam de novo.
-          </p>
+          <p className="mt-2 text-xs leading-relaxed text-white/60">Você chegou ao máximo de amigos que dão créditos.</p>
         ) : null}
       </section>
 
@@ -111,8 +101,8 @@ export function InviteCard({
           className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-[#FFF3D6] p-4 text-sm leading-relaxed text-[#5c3d00]"
         >
           <p className="min-w-48 flex-1">
-            <strong className="font-semibold">Confirme o seu WhatsApp primeiro.</strong> Sem isso, as grátis dos
-            convites não chegam no seu número.
+            <strong className="font-semibold">Confirme o seu WhatsApp primeiro.</strong> Sem isso, os créditos dos
+            convites não valem no seu número.
           </p>
           <button
             type="button"
@@ -189,8 +179,8 @@ export function InviteCard({
         <ol className="mt-3 grid gap-3">
           <Step n={1} title="Seu amigo abre o link e cria a conta" />
           <Step n={2} title="Confirma o WhatsApp no nosso bot" />
-          <Step n={3} title="Faz a primeira figurinha, no bot ou no site">
-            Na hora, você ganha +{perInvite} grátis para usar naquele dia.
+          <Step n={3} title="Os créditos entram na sua conta">
+            Na hora, {stats.credits} créditos. Vale para número de WhatsApp que ainda não foi usado em outra conta.
           </Step>
         </ol>
       </section>
@@ -199,7 +189,7 @@ export function InviteCard({
         <section aria-label="Seus convites" className="grid grid-cols-2 gap-3">
           <Stat label="Já entraram" value={stats.converted} unit={stats.converted === 1 ? "amigo" : "amigos"} highlight />
           <Stat
-            label="Falta a 1ª figurinha"
+            label="Falta confirmar o Zap"
             value={stats.pending}
             unit={stats.pending === 1 ? "conta criada" : "contas criadas"}
           />
@@ -211,25 +201,6 @@ export function InviteCard({
 
 function subscribeNothing() {
   return () => {}
-}
-
-/** Quanto do teto de hoje já entrou: um trecho por convite que ainda pode valer hoje. */
-function TodayMeter({ extraToday, perInvite, maxPerDay }: { extraToday: number; perInvite: number; maxPerDay: number }) {
-  if (perInvite <= 0 || maxPerDay <= 0) return null
-  const slots = Math.max(1, Math.ceil(maxPerDay / perInvite))
-  const filled = Math.min(slots, Math.ceil(extraToday / perInvite))
-  return (
-    <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/8 px-3 py-2.5">
-      <span className="flex flex-1 gap-1.5" aria-hidden="true">
-        {Array.from({ length: slots }, (_, index) => (
-          <span key={index} className={cn("h-2 flex-1 rounded-full", index < filled ? "bg-[#25D366]" : "bg-white/20")} />
-        ))}
-      </span>
-      <span className="shrink-0 text-sm font-semibold tabular-nums">
-        +{extraToday} de +{maxPerDay} hoje
-      </span>
-    </div>
-  )
 }
 
 function Step({ n, title, children }: { n: number; title: string; children?: ReactNode }) {

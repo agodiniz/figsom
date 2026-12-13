@@ -101,7 +101,7 @@ export function WhatsappSendButton({
   }
 
   function onCreate() {
-    track("mp4_baixado", { botao: "criar_figurinha", com_selo: withSeal })
+    track("mp4_baixado", { botao: "criar_figurinha", com_selo: withSeal, com_marca: withSeal })
     onUse?.("criar_figurinha")
     const ready = readyFile()
     if (isIOSDevice() && ready) {
@@ -121,7 +121,7 @@ export function WhatsappSendButton({
   }
 
   function onSendVideo() {
-    track("mp4_baixado", { botao: "enviar_video", com_selo: withSeal })
+    track("mp4_baixado", { botao: "enviar_video", com_selo: withSeal, com_marca: withSeal })
     onUse?.("enviar_video")
     const ready = readyFile()
     if (ready && shareWhatsappFile(ready, { onFail: fallbackVideo })) {
@@ -193,7 +193,7 @@ export function WhatsappSendButton({
         href={downloadHref}
         download={downloadName}
         onClick={() => {
-          track("mp4_baixado", { botao: "baixar", com_selo: withSeal })
+          track("mp4_baixado", { botao: "baixar", com_selo: withSeal, com_marca: withSeal })
           onUse?.("baixar")
         }}
         className={optionClass(false)}

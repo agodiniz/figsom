@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { abacateApiKey, abacateWebhookSecret, isDevKey, parsePaymentEvent, verifyWebhook } from "@/lib/abacatepay"
 import { markPaid, markRefunded } from "@/lib/credits"
+import { markPlanPaid, markPlanRefunded } from "@/lib/plan"
 import { safeErrorMessage } from "@/lib/sanitize"
 
 /**
@@ -28,11 +29,13 @@ export async function POST(request: Request) {
 
   try {
     if (event.event === "transparent.completed" && event.status === "PAID") {
-      const credited = await markPaid(event.pixId, event.amountCents)
+      // O Pix é do plano ou de um pedido de créditos antigo.
+      const credited =
+        (await markPaid(event.pixId, event.amountCents)) || (await markPlanPaid(event.pixId, event.amountCents))
       return reply({ ok: true, credited })
     }
     if (event.event === "transparent.refunded") {
-      const refunded = await markRefunded(event.pixId)
+      const refunded = (await markRefunded(event.pixId)) || (await markPlanRefunded(event.pixId))
       return reply({ ok: true, refunded })
     }
     return reply({ ok: true, ignored: event.event })

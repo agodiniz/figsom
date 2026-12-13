@@ -6,14 +6,16 @@ import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { CompassIcon } from "@/components/icons/custom"
 import { Button } from "@/components/ui/button"
 import { freeRuleLabel } from "@/lib/free-quota"
+import { publicConfig } from "@/lib/public-config"
 
-export function Hero() {
+export async function Hero() {
+  const { envios } = await publicConfig()
   return (
     <section className="grid items-center gap-10 pt-10 pb-4 sm:pt-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
       <div>
         <p className="inline-flex items-center gap-2 rounded-full bg-[#E6FFDA] px-3 py-1 text-sm font-semibold text-[#103928]">
           <span className="size-2 rounded-full bg-[#25D366]" aria-hidden="true" />
-          {freeRuleLabel()}, no WhatsApp
+          {freeRuleLabel(envios)}, no WhatsApp
         </p>
         <h1 className="mt-5 max-w-2xl text-[2.6rem] leading-[1.05] font-bold tracking-tight text-balance text-[#111B21] sm:text-6xl">
           Seu vídeo vira

@@ -117,22 +117,15 @@ export class OnceNotice {
   }
 }
 
-/** Figurinhas grátis por pessoa por dia, contando os dois números. */
+/** Envios por pessoa por dia, contando os dois números. */
 export class SharedDailyQuota implements Quota {
-  private readonly local: DailyQuota;
+  private readonly local = new DailyQuota();
   constructor(
-    private readonly perDay: number,
     private readonly store: HitStore,
     private readonly onError: OnError,
-  ) {
-    this.local = new DailyQuota(perDay);
-  }
+  ) {}
 
-  get limit(): number {
-    return this.perDay;
-  }
-
-  async left(key: string, limit = this.perDay): Promise<number> {
+  async left(key: string, limit: number): Promise<number> {
     try {
       return Math.max(0, limit - (await this.store.countToday('free', hitKeyHash(key))));
     } catch (error) {
@@ -149,4 +142,45 @@ export class SharedDailyQuota implements Quota {
       this.onError(`Não consegui gravar a grátis compartilhada: ${errorText(error)}`);
     }
   }
+}
+
+/** Quem cria por link: a conta (vale para o site e o bot) ou, sem conta, o número. */
+export function linkSubject(userId: string | undefined, person: string): string {
+  return userId ? `user:${userId}` : `tel:${person}`;
+}
+
+/** Igual a linkKeyHash de lib/link-quota.ts do site (tests/plan.test.ts confere). */
+export function linkKeyHash(subject: string): string {
+  return createHash('sha256').update(`figsom-link:${subject}`).digest('hex');
+}
+
+/** `ok`: pode criar (`release` devolve a vaga se falhar). Sem `ok`, `used` é a cota toda. */
+export type LinkSlot = { ok: true; release: () => Promise<void> } | { ok: false; used: number };
+
+export function createLinkQuota(databaseUrl: string, onError: OnError) {
+  const sql = neon(databaseUrl);
+  return {
+    async take(subject: string, max: number): Promise<LinkSlot> {
+      const key = linkKeyHash(subject);
+      try {
+        const rows = (await sql`SELECT figsom_take_daily('link-dia', ${key}, ${max}) AS at`) as { at: string | null }[];
+        const at = rows[0]?.at;
+        if (!at) return { ok: false, used: max };
+        return {
+          ok: true,
+          release: async () => {
+            try {
+              await sql`DELETE FROM bot_hits WHERE bucket = 'link-dia' AND "keyHash" = ${key} AND at = ${at}::timestamptz`;
+            } catch (error) {
+              onError(`Não consegui devolver a criação por link: ${errorText(error)}`);
+            }
+          },
+        };
+      } catch (error) {
+        // Sem banco, atende: travar o bot por causa do contador seria pior.
+        onError(`Limite de link falhou: ${errorText(error)}`);
+        return { ok: true, release: async () => undefined };
+      }
+    },
+  };
 }

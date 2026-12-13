@@ -402,10 +402,9 @@ test("service worker guarda a versão instalada do ffmpeg", async () => {
   assert.ok(worker.includes(`"figsom-ffmpeg-${core.version}"`))
 })
 
-test("novidades não vistas, Pix vencido e pacote de recarga", async () => {
+test("novidades não vistas e Pix vencido", async () => {
   const { unseenNotes } = await import("../lib/changelog.ts")
   const { isPixOver, PIX_GRACE_MS } = await import("../lib/pending-pix.ts")
-  const { rechargePackage } = await import("../lib/credit-packages.ts")
   const notes = ["c", "b", "a"].map((id) => ({ id, title: id, items: [] }))
   assert.deepEqual(unseenNotes(notes, "a").map((note) => note.id), ["c", "b"])
   assert.deepEqual(unseenNotes(notes, "c"), [])
@@ -414,8 +413,6 @@ test("novidades não vistas, Pix vencido e pacote de recarga", async () => {
   assert.equal(isPixOver("2026-12-02T12:00:00Z", at + PIX_GRACE_MS - 1), false)
   assert.equal(isPixOver("2026-12-02T12:00:00Z", at + PIX_GRACE_MS + 1), true)
   assert.equal(isPixOver("inválido", at), true)
-  assert.equal(rechargePackage("p200").id, "p200")
-  assert.equal(rechargePackage("não existe").id, "p70")
 })
 
 test("toda tela de abertura do iPhone existe", async () => {

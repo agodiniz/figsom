@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { isDevKey, parsePaymentEvent, signWebhookBody, verifyWebhook } from "../lib/abacatepay.ts"
-import { CREDIT_PACKAGES, findCreditPackage, pixDescription } from "../lib/credit-packages.ts"
+import { CREDIT_PACKAGES } from "../lib/credit-packages.ts"
+import { PLAN_OPTIONS, planPixDescription } from "../lib/plan-options.ts"
 
 const SECRET = "a".repeat(64)
 
@@ -60,13 +61,7 @@ test("dev keys are told apart from production keys", () => {
   assert.equal(isDevKey("abc_prod_123"), false)
 })
 
-test("credit packages have unique ids, at least R$ 1,00 and a Pix text the bank accepts", () => {
+test("the Pix text of each plan option is plain ASCII, as the banks require", () => {
+  for (const option of PLAN_OPTIONS) assert.match(planPixDescription(option), /^[\x20-\x7E]+$/)
   assert.equal(new Set(CREDIT_PACKAGES.map((pack) => pack.id)).size, CREDIT_PACKAGES.length)
-  for (const pack of CREDIT_PACKAGES) {
-    assert.ok(pack.amountCents >= 100)
-    assert.match(pixDescription(pack), /^[\x20-\x7E]+$/)
-  }
-  assert.equal(findCreditPackage("p70")?.credits, 70)
-  assert.equal(findCreditPackage("nope"), null)
-  assert.equal(findCreditPackage(70), null)
 })

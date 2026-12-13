@@ -158,7 +158,7 @@ export function ReceiveAction({
         href={downloadHref}
         download="figurinha-com-audio-whatsapp.mp4"
         className={primary}
-        onClick={() => track("mp4_baixado", { botao: "baixar", com_selo: comSelo })}
+        onClick={() => track("mp4_baixado", { botao: "baixar", com_selo: comSelo, com_marca: comSelo })}
       >
         <AnimatedIcon icon={DownloadIcon} />
         Baixar figurinha

@@ -12,8 +12,14 @@ export type BotEvent =
   | 'aviso_sem_selo_enviado'
   | 'limite_gratis_mostrado'
   | 'whatsapp_confirmado'
-  | 'extra_gratis_usado'
-  | 'convite_convertido';
+  | 'convite_convertido'
+  | 'limite_envio_atingido'
+  | 'limite_link_atingido'
+  | 'oferta_mostrada'
+  | 'convite_conta_mostrado'
+  | 'creditos_esgotados'
+  | 'pacote_enviado'
+  | 'plano_vencido';
 
 export type Properties = Record<string, string | number | boolean | null | undefined>;
 

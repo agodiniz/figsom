@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto"
+import { trackServer } from "@/lib/analytics-server"
+import { appConfig } from "@/lib/app-config"
 import { getSql } from "@/lib/db"
+import { safeErrorMessage } from "@/lib/sanitize"
 
 /**
  * Link de um toque do bot (sql/029_whatsapp_links.sql). O bot manda /whatsapp/<token> no chat de quem pediu; o token
@@ -71,5 +74,21 @@ export async function confirmWithLink(userId: string, token: string): Promise<bo
         AND EXISTS (SELECT 1 FROM whatsapp_links WHERE "tokenHash" = ${hash} AND "usedBy" = ${userId})
     `,
   ])
-  return (confirmed as unknown[]).length > 0
+  if ((confirmed as unknown[]).length === 0) return false
+  await rewardInvite(userId)
+  return true
+}
+
+/** O convite vale na confirmação do número. Falha aqui nunca desfaz a confirmação. */
+async function rewardInvite(userId: string) {
+  const sql = getSql()
+  if (!sql) return
+  try {
+    const { convite } = await appConfig()
+    const rows = await sql`SELECT figsom_phone_confirmed(${userId}, ${convite.creditos}, ${convite.teto}) AS "inviterId"`
+    const inviterId = rows[0]?.inviterId as string | null | undefined
+    if (inviterId) await trackServer("convite_convertido", userId, { quem_convidou: inviterId })
+  } catch (error) {
+    console.error("invite reward failed", safeErrorMessage(error))
+  }
 }

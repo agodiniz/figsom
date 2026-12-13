@@ -53,19 +53,20 @@ export default function PrivacidadePage() {
 
       <LegalSection title="3. Conta">
         <p>
-          A conta é opcional e serve para comprar créditos, montar pacotes e guardar as figurinhas que você criou. No cadastro, guardamos nome, e-mail,
+          A conta é opcional e serve para assinar o Plano Ilimitado, montar pacotes e guardar as figurinhas que você criou. No cadastro, guardamos nome, e-mail,
           celular, idade e a senha (só em forma de hash, nunca em texto aberto). Cada sessão registra o endereço IP
-          e o navegador usados para entrar, para proteger a conta. Suas figurinhas, seus pacotes, pedidos de crédito e o extrato
-          ficam ligados à conta.
+          e o navegador usados para entrar, para proteger a conta. Suas figurinhas, seus pacotes, pedidos do plano (e de créditos
+          antigos) e o extrato ficam ligados à conta.
         </p>
       </LegalSection>
 
       <LegalSection title="4. WhatsApp">
         <p>
           Quando você fala com o nosso número no WhatsApp, o WhatsApp mostra o seu número para nós. Ele é usado para
-          mandar a figurinha pedida, para um limite de pedidos e para a cota grátis do dia. Para esses dois, guardamos
+          mandar a figurinha pedida, para um limite de pedidos e para os limites diários. Para esses dois, guardamos
           só um resumo (hash) do número, sem o número em texto aberto, e apagamos depois de 2 dias.
-          Também procuramos uma conta com esse celular, para usar os créditos dela.
+          Também procuramos uma conta com esse celular, para usar o plano ou os créditos dela. Quando o plano está perto
+          de vencer, o nosso número manda um aviso.
         </p>
         <p>
           Se o número não é de nenhuma conta, não gravamos o número além desse resumo, com uma exceção: quando o bot
@@ -88,18 +89,18 @@ export default function PrivacidadePage() {
           compartilhou, fica ligado a ela, e ela vê em Convidar amigos quantos convites valeram, sem o seu nome nem o seu
           número. Os links de figurinha que você compartilha com a conta aberta levam o seu código de convite, e quem
           abre um convite seu vê o seu nome curto (como &ldquo;Tiago D.&rdquo;) ao criar a conta. Para o mesmo
-          WhatsApp não valer dois convites, guardamos um resumo (hash) do número que confirmou o convite.
+          número não valer como convite duas vezes, guardamos um resumo (hash) de cada número já confirmado em uma conta.
         </p>
         <p>
-          Quem não tem crédito na conta recebe a figurinha com o selo &ldquo;Figurinhas com áudio&rdquo; no canto.
-          Com crédito, ela vai sem selo.
+          Quem não tem conta recebe a figurinha com o selo &ldquo;Figurinhas com áudio&rdquo; no canto. Com conta, ela
+          vai sem selo.
           {MP4_SEAL ? " O mesmo vale para o vídeo que você baixa ou envia pela galeria do site." : null}
         </p>
       </LegalSection>
 
       <LegalSection title="5. Pagamentos">
         <p>
-          A compra de créditos é processada pelo Asaas. Guardamos o pedido, o valor e o status do pagamento,
+          O pagamento do plano é processado por um provedor de Pix (Asaas). Guardamos o pedido, o valor e o status do pagamento,
           mas não recebemos os dados do seu banco. O pagamento acontece no aplicativo que você usar para ler o
           código Pix.
         </p>
@@ -108,7 +109,7 @@ export default function PrivacidadePage() {
       <LegalSection title="6. Para que usamos e com qual base legal">
         <LegalList>
           <li>
-            <strong>Executar o serviço que você pediu</strong> (conta, créditos, pacotes, envio da figurinha no
+            <strong>Executar o serviço que você pediu</strong> (conta, plano, pacotes, envio da figurinha no
             WhatsApp): execução de contrato.
           </li>
           <li>
@@ -164,7 +165,8 @@ export default function PrivacidadePage() {
           <li>Figurinhas públicas: enquanto estiverem no feed. Privadas: até você pedir a remoção.</li>
           <li>Dados da conta, pacotes e extrato: enquanto a conta existir.</li>
           <li>Registros de compra: pelo prazo que a lei fiscal e o Código de Defesa do Consumidor pedem.</li>
-          <li>Cota e limite de pedidos do WhatsApp, com o hash do número: 2 dias, depois apagado.</li>
+          <li>Limites diários e de pedidos, com o hash do número, da conta ou do aparelho: 2 dias, depois apagado.</li>
+          <li>Hash dos números de WhatsApp já confirmados (para o convite): enquanto o serviço existir.</li>
           <li>Código de rastreio de cada figurinha enviada, com o hash do número que pediu: 6 meses, depois apagado.</li>
           <li>IP de quem publicou uma figurinha: 6 meses, depois apagado.</li>
           <li>Pedidos de remoção de conteúdo: pelo tempo de resolver o pedido e de responder a eventual processo.</li>
@@ -173,7 +175,8 @@ export default function PrivacidadePage() {
 
       <LegalSection title="9. Cookies">
         <p>
-          Cookies essenciais mantêm você conectado e registram a sua escolha sobre cookies. Os de medição
+          Cookies essenciais mantêm você conectado, registram a sua escolha sobre cookies e, sem conta, contam as criações
+          por link do dia neste aparelho. Os de medição
           (figsom_measure e o do PostHog), a gravação da sessão e os anúncios do Google AdSense, com os cookies
           dele, só entram se você aceitar; sem isso, a medição é anônima, não há anúncios e nada é gravado no seu
           navegador. Os detalhes e o lugar para mudar a escolha estão em{" "}

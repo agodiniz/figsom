@@ -18,7 +18,7 @@ Nenhum evento leva e-mail, telefone, senha, código Pix ou token de `/whatsapp/<
 
 Sem o cookie (a pessoa não aceitou a medição), só o `identify` do navegador junta a visita anônima à conta. O `$identify` do servidor ainda marca a pessoa, então o Pix e o cadastro não ficam num id solto.
 
-Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas grátis por dia), `mp4_com_selo` e `logado`. O servidor e o bot também mandam `cota_base`.
+Propriedades fixas do navegador, em todo evento de lá: `cota_base` (envios grátis por dia com conta), `mp4_com_selo` e `logado`. O servidor e o bot também mandam `cota_base`.
 
 ## Funil
 
@@ -27,27 +27,30 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas 
 | `$pageview` | Cada página, inclusive troca pelo histórico | URL, UTM, `$pathname` | Navegador |
 | `criar_aberto` | `/criar` abriu e a sessão já foi lida | `logado` | Navegador |
 | `link_enviado` | A pessoa mandou um link de vídeo que a plataforma aceita e a busca começou | `plataforma` (`tiktok`, `instagram`, `youtube`), `logado` | Navegador |
-| `link_falhou` | O link não entrou: nenhum link no texto, link de outro site, plataforma pausada, sem rede, resposta ruim ou conexão caiu | `plataforma`, `erro` (`sem_link`: o texto colado ou digitado não tem link nenhum, quase sempre Colar antes de copiar o link no app; `invalido`: link de outro site; `pausado`, `offline`, `resposta`, `conexao`), `logado`, `dominio` só em `invalido` (a rede do link: `kwai`, `facebook`, `x`, `threads`, `pinterest`, `whatsapp`, `tiktok`, `instagram`, `youtube` ou `outro`; nunca o link); em `resposta`, `status` (HTTP) e `motivo`: cada fonte do servidor que falhou, `fonte:código` separados por `\|` (`yt-dlp:bloqueado\|instagram-url-direct:bloqueado`, `download:http_403`; códigos `tempo`, `bloqueado`, `indisponivel`, `sem_video`, `sem_ytdlp`, `fotos`, `recusado_usuario`, `erro`, `html`, `rede`, `http_<status>`; `sem_fonte` ou `sem_motivo` quando não veio) | Navegador |
-| `figurinha_criada` | O MP4 da figurinha ficou pronto neste aparelho | `origem` (`tiktok`, `instagram`, `youtube`, `link`, `arquivo`), `duracao`, `velocidade`, `logado`, `visibilidade` (`publica`, `privada`), `rota` (`webcodecs`, `capture`, `ffmpeg`), `tempo_exportacao_ms` | Navegador |
+| `link_falhou` | O link não entrou: nenhum link no texto, link de outro site, plataforma pausada, sem rede, resposta ruim ou conexão caiu | `plataforma`, `erro` (`sem_link`: o texto colado ou digitado não tem link nenhum, quase sempre Colar antes de copiar o link no app; `invalido`: link de outro site; `pausado`, `offline`, `resposta`, `conexao`), `logado`, `dominio` só em `invalido` (a rede do link: `kwai`, `facebook`, `x`, `threads`, `pinterest`, `whatsapp`, `tiktok`, `instagram`, `youtube` ou `outro`; nunca o link) e `formato` (`link_curto`, `texto_com_link`, `so_link`, `sem_link`; nunca o texto); em `resposta`, `status` (HTTP) e `motivo`: cada fonte do servidor que falhou, `fonte:código` separados por `\|` (`yt-dlp:bloqueado\|instagram-url-direct:bloqueado`, `download:http_403`; códigos `tempo`, `bloqueado`, `indisponivel`, `sem_video`, `sem_ytdlp`, `fotos`, `recusado_usuario`, `erro`, `html`, `rede`, `http_<status>`; `sem_fonte` ou `sem_motivo` quando não veio) | Navegador |
+| `figurinha_criada` | O MP4 da figurinha ficou pronto neste aparelho | `origem` (`tiktok`, `instagram`, `youtube`, `link`, `arquivo`), `duracao`, `velocidade`, `logado`, `visibilidade` (`publica`, `privada`), `rota` (`webcodecs`, `capture`, `ffmpeg`), `tempo_exportacao_ms`, `com_marca` | Navegador |
 | `figurinha_falhou` | Não deu para chegar nesse MP4 | `erro` (`arquivo`, `curto`, `leitura`, `exportacao`), `origem`, `logado`; em `exportacao`, `etapa` e `causa` como em `exportar_falhou`; em `leitura`, `causa` quando o navegador não deixou ler o arquivo | Navegador |
-| `mp4_baixado` | Toque em baixar, criar no WhatsApp ou enviar como vídeo | `botao` (`baixar`, `criar_figurinha`, `enviar_video`), `com_selo` | Navegador |
+| `mp4_baixado` | Toque em baixar, criar no WhatsApp ou enviar como vídeo | `botao` (`baixar`, `criar_figurinha`, `enviar_video`, `oferta_creditos`), `com_marca` (e o antigo `com_selo`) | Navegador |
 | `bot_pedido_aberto` | Toque em "Receber no WhatsApp" / "Receber com som" (abre o WhatsApp) | `lugar` (`criar`, `galeria`), `com_selo` | Navegador |
-| `figurinha_enviada_bot` | O bot entregou a figurinha | `com_selo`, `com_som`, `pagamento` (`credito`, `gratis`, `nada`, `nada_sem_som`), `origem`, `tem_conta` | Bot |
+| `figurinha_enviada_bot` | O bot entregou a figurinha | `com_marca`, `com_selo`, `com_som`, `pagamento` (`plano`, `credito`, `gratis`, `nada`, `nada_sem_som`), `origem`, `tem_conta` | Bot |
 | `aviso_sem_selo_enviado` | O bot mandou o texto de tirar o selo (uma vez por pessoa, para sempre) | `pedido` (origem do pedido), `tem_conta` | Bot |
-| `limite_gratis_mostrado` | A grátis do dia acabou | `momento` (`ultima` na figurinha que zerou a cota, `bloqueado` quando o pedido seguinte foi recusado), `tinha_conta`, `pedido`, `com_link` (a mensagem levou o link da compra: só no primeiro `bloqueado` em 24 horas), `tem_conta` | Bot |
-| `creditos_visitado` | `/creditos` abriu | `origem` (abaixo), `logado`, `pacote` (id, ou null) | Navegador |
-| `link_creditos_do_bot_aberto` | Essa visita veio do bot (`de=bot` ou `utm_medium=bot`) | `origem`, `logado` | Navegador |
-| `pacote_escolhido` | Toque num pacote. Não dispara quando o pacote abre sozinho pela URL (`?pacote=`) nem ao gerar outro Pix do mesmo pedido | `pacote`, `valor` (reais), `logado` | Navegador |
-| `pix_gerado` | O QR do Pix foi criado | `pacote`, `valor`, `cota_base` | Servidor |
-| `pix_pago` | O webhook marcou o pedido como pago | `pacote`, `valor`, `cota_base` | Servidor |
-| `pix_expirou` | O Pix venceu ou a pessoa fechou | `pacote`, `valor`, `motivo` (`venceu`, `fechou`), `cota_base` | Servidor |
+| `limite_envio_atingido` | O envio não coube no dia (ou a figurinha entregue zerou a cota) | `tem_conta`, `envios_hoje` | Bot |
+| `limite_gratis_mostrado` | A mesma situação, com o momento | `momento` (`ultima`, `bloqueado`), `tinha_conta`, `pedido`, `com_link`, `tem_conta` | Bot |
+| `limite_link_atingido` | A criação por link não coube no dia | `tem_conta`, `links_hoje`, `canal` (`site`, `bot`) | Navegador e bot |
+| `oferta_mostrada` | A oferta do Plano Ilimitado apareceu (tela `/plano`, folha do editor, aviso ou link do bot) | `ponto` (`limite_envio`, `limite_link`, `pacote`, `anuncio`, `perfil`), `tem_conta`; no editor, também `lugar` e `motivo` | Navegador e bot |
+| `oferta_clicada` | Toque na oferta | `ponto`, `opcao` (`mensal`, `trimestral`, `anual`, ou null no link para a tela), `tem_conta` | Navegador |
+| `convite_conta_mostrado` / `convite_conta_clicado` | O convite para criar a conta | `ponto` | Navegador e bot |
+| `creditos_esgotados` | O saldo de créditos antigos chegou a zero (o bot avisa uma vez) | `creditos_comprados` | Bot |
+| `pacote_enviado` | O bot entregou um pacote | `acesso` (`plano`, `credito`), `qtd_figurinhas` | Bot |
+| `link_creditos_do_bot_aberto` | A visita a `/plano` veio do bot (`de=bot`) | `origem`, `logado` | Navegador |
+| `pix_gerado` | O QR do Pix do plano foi criado | `plano` (`plano_ilimitado`), `opcao`, `valor`, `renovacao`, `cota_base` | Servidor |
+| `pix_pago` | O pagamento foi confirmado | o mesmo; `plano` `p30`/`p70` só em Pix de créditos antigo (`pacote`) | Servidor |
+| `pix_expirou` | O Pix venceu ou a pessoa fechou | o mesmo, mais `motivo` (`venceu`, `fechou`) | Servidor |
+| `plano_ativado` | O plano passou a valer | `origem` (`compra`), `opcao` | Servidor |
+| `plano_vencido` | O bot avisou que o plano venceu | `opcao` | Bot |
+| `convite_convertido` | A pessoa convidada confirmou um WhatsApp novo | `quem_convidou` | Servidor e bot |
 
-`origem` em `/creditos`:
-
-- Do bot, na query e no UTM (`utm_source=whatsapp`, `utm_medium=bot`, `utm_campaign` igual à origem): `aviso_sem_selo`, `limite_gratis`, `pacote_incompleto`. Link antigo, sem origem, cai em `bot`. O `de=bot` continua, para o evento antigo.
-- Do site: `menu`, `home`, `carteira`, `saldo_baixo`, `rodape`, `pix_pendente`. Sem origem conhecida: `site`.
-
-O `$pageview` dessa URL leva o UTM, então o clique do aviso sem selo aparece mesmo se o evento nosso se perder.
+Origem da visita a `/plano`: do bot, na query e no UTM (`utm_source=whatsapp`, `utm_medium=bot`, `utm_campaign` igual à origem); do site, o `ponto`. O cadastro leva UTM e referrer pelas propriedades iniciais que o `posthog-js` grava sozinho (`$initial_referrer`, `$initial_utm_*`), sem código nosso.
 
 ## Editor (v4)
 

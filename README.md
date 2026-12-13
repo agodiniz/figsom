@@ -87,10 +87,10 @@ publicada quando o app estiver aberto com conexão. O campo `envio` (em `sourceH
 `/api/versao` diz a versão no ar. O app aberto compara com a sua e mostra **Atualizar** com as novidades de
 [lib/changelog.ts](lib/changelog.ts): acrescente uma entrada no topo a cada mudança que as pessoas percebam.
 
-### Pix e saldo
+### Pix
 
-O Pix à espera fica no aparelho ([lib/pending-pix.ts](lib/pending-pix.ts)) e reabre com o mesmo QR Code; fechar a janela
-cancela. Com 5 créditos ou menos, quem já teve créditos vê **Recarregar**, com o último pacote comprado.
+O Pix do plano à espera fica no aparelho ([lib/pending-pix.ts](lib/pending-pix.ts)) e reabre com o mesmo QR Code; fechar
+a janela cancela.
 
 ## Variáveis
 
@@ -103,10 +103,10 @@ Copie `.env.example` para `.env.local`. Sem elas o app abre: o feed avisa que o 
 | `BETTER_AUTH_URL` | URL pública do site. Na Vercel, cai na URL de produção se ficar vazia |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Opcional. Outras origens aceitas no login, separadas por vírgula |
 | `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` / `R2_PUBLIC_URL` | Cloudflare R2, onde a publicação grava vídeo e capa. `R2_PUBLIC_URL` é a URL `pub-….r2.dev` do bucket. Sem elas, a publicação fica desligada |
-| `ASAAS_API_KEY` | Chave do Asaas (`$aact_prod_`; `$aact_hmlg_` usa o sandbox). Créditos por Pix. No `.env`, escreva `\$aact_...` |
+| `ASAAS_API_KEY` | Chave do Asaas (`$aact_prod_`; `$aact_hmlg_` usa o sandbox). Plano por Pix. No `.env`, escreva `\$aact_...` |
 | `ASAAS_WEBHOOK_TOKEN` | Token de autenticação do webhook do Asaas, o mesmo do painel |
 | `ASAAS_PIX_KEY` | Opcional. Chave Pix que recebe. Sem ela, usa a primeira chave ativa da conta |
-| `ABACATEPAY_API_KEY` | Alternativa ao Asaas, usada só sem `ASAAS_API_KEY`. Chave da AbacatePay (`abc_dev_` no Modo Teste). Créditos por Pix |
+| `ABACATEPAY_API_KEY` | Alternativa ao Asaas, usada só sem `ASAAS_API_KEY`. Chave da AbacatePay (`abc_dev_` no Modo Teste). Plano por Pix |
 | `ABACATEPAY_WEBHOOK_SECRET` | Secret do webhook v2, o mesmo do painel da AbacatePay |
 | `NEXT_PUBLIC_FIGSOM_BOT_NUMBER` | Opcional. Número do bot (`bot/`), só dígitos com DDI. Mostra **Receber com som no WhatsApp** |
 | `SMTP_USER` / `SMTP_PASSWORD` | Opcional. Gmail e senha de app do Google. Liga a confirmação de e-mail e **Esqueci a senha** (até ~500 e-mails/dia) |
@@ -125,7 +125,7 @@ As figurinhas enviadas pelo app antes da mudança para o R2 ainda apontam para o
 1. Na Vercel, importe https://github.com/agodiniz/figsom e preencha as variáveis.
 2. Crie o banco no Neon e rode `npm run migrate`.
 3. Crie um bucket no Cloudflare R2 com a Public Development URL ligada, CORS de GET e HEAD para o site, e um token "Object Read & Write" só nele.
-4. Preencha `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN` e cadastre o webhook (veja Créditos por Pix).
+4. Preencha `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN` e cadastre o webhook (veja Plano Ilimitado e Pix).
 
 ## Arquivo do WhatsApp
 
@@ -180,10 +180,10 @@ conta e no topo no desktop) e mostra o que aconteceu com as figurinhas da pessoa
 - **Amigos**: quem reagiu ou comentou nas suas na semana, sem ordem nem contagem de quem fez mais.
 - **Destaques**: duas figurinhas da galera com mais envios e reações na semana.
 - **Pacote do grupo**: o pacote mexido por último, com quantas pessoas abriram o link dele.
-- **Chame um amigo**: o convite, com o extra de grátis do dia.
+- **Chame um amigo**: o convite, que dá créditos.
 
-O selo do topo mostra os créditos ou, com o saldo zerado, a cota grátis do dia ("2 de 3"). A home não tem ofensiva,
-missão, ranking, placar nem pontos, e nada ali dá crédito ou figurinha sem selo.
+O selo do topo mostra "Ilimitado", os créditos ou, sem nenhum dos dois, os envios grátis do dia ("2 de 5"). A home
+não tem ofensiva, missão, ranking, placar nem pontos.
 
 ### Pacote do grupo
 
@@ -194,7 +194,7 @@ Cada pessoa conta uma vez por pacote, pela conta ou, sem conta, por um hash do I
 
 ### WhatsApp confirmado
 
-O celular do cadastro não é conferido, então o bot só usa os créditos e as grátis de uma conta depois que o próprio
+O celular do cadastro não é conferido, então o bot só usa o plano, os créditos e os envios de uma conta depois que o próprio
 WhatsApp confirma: em **Carteira** ou **Créditos**, **Confirmar pelo WhatsApp** gera um código de uso único
 (`CONFIRMAR-…`, vale 30 minutos) e abre o bot com ele escrito. O bot confere que a mensagem veio do celular
 cadastrado na conta e marca `phoneVerified` (`sql/014_phone_verification.sql`). Cada número confirmado pertence
@@ -219,12 +219,41 @@ junta figurinhas do feed e as privadas de quem criou. Apagar um pacote não apag
 `pack_stickers` estão em `sql/004_packs.sql`. Quem tiver o código `PACOTE-<id>` recebe as
 figurinhas do pacote, inclusive as privadas.
 
-## Créditos por Pix (Asaas ou AbacatePay)
+## Limites
 
-Quem entra compra créditos por Pix. 1 crédito = 1 figurinha com som entregue pelo bot, e créditos não expiram.
-Os pacotes ficam em [lib/credit-packages.ts](lib/credit-packages.ts) (30 por R$ 4,99, 70 por R$ 9,90, 200 por
-R$ 24,90, 450 por R$ 49,90). O provedor sai de [lib/pix.ts](lib/pix.ts): Asaas quando `ASAAS_API_KEY` existe,
-senão AbacatePay. Pedidos antigos continuam conferidos no provedor que os criou (o `pixId` do Asaas começa com `asaas:`).
+Os limites valem por dia e viram à meia-noite de Brasília. Ficam na tabela `app_config`
+(`sql/040_plano_ilimitado.sql`), lida pelo site ([lib/app-config.ts](lib/app-config.ts)) e pelo bot
+(`bot/src/app-config.ts`) com cache de 1 minuto: mudar um número não pede deploy.
+
+| Chave | Padrão | O que é |
+| --- | --- | --- |
+| `envios_dia_sem_conta` / `_com_conta` / `_plano` | 1 / 5 / 50 | Figurinhas pelo bot |
+| `links_dia_sem_conta` / `_com_conta` / `_plano` | 1 / 5 / 50 | Criações a partir de link (site e bot). Só conta o que dá certo |
+| `links_dia_ip_sem_conta` | 10 | Teto por IP, para quem apaga o cookie do aparelho |
+| `pacotes_gratis` | `false` | Pacotes sem plano nem crédito |
+| `convite_creditos` / `convite_teto` | 15 / 10 | Créditos por convite e até quantos amigos. 0 créditos desliga o convite |
+| `planos` | R$ 9,90/30d, R$ 19,90/90d, R$ 49,90/365d | Preço em centavos e dias de cada opção |
+
+```sql
+UPDATE app_config SET value = '6'::jsonb WHERE key = 'envios_dia_com_conta';
+```
+
+Criar enviando um vídeo do aparelho não tem limite. Sem conta, a figurinha e o MP4 levam o selo; com conta, não.
+
+## Plano Ilimitado e Pix
+
+O plano (tela [/plano](app/(internas)/plano/page.tsx), `?ponto=` diz de onde a pessoa veio) é pago por Pix, sem
+renovação automática. Exige conta com o WhatsApp confirmado. Renovar antes do fim soma ao período atual; o estorno
+tira só o que o pedido deu e ainda não passou. Ativar e estornar são funções do banco (`figsom_plan_paid`,
+`figsom_plan_refund`), idempotentes, e o valor pago precisa ser o do pedido.
+
+- `POST /api/plano/pix` com `{ "opcao": "mensal" }`: cria o pedido (`plan_orders`) e o Pix.
+- `GET /api/plano/pix?pedido=<id>`: status e plano. Se o webhook atrasar, consulta o provedor e ativa.
+- `DELETE /api/plano/pix?pedido=<id>`: a pessoa fechou o Pix.
+
+Créditos não são mais vendidos. Os saldos antigos valem até acabar (quem tem plano não gasta), e um Pix antigo de
+créditos que confirmar depois ainda credita. O provedor sai de [lib/pix.ts](lib/pix.ts): Asaas quando `ASAAS_API_KEY`
+existe, senão AbacatePay. Pedidos são conferidos no provedor que os criou (o `pixId` do Asaas começa com `asaas:`).
 
 ### Asaas
 
@@ -233,7 +262,7 @@ O QR estático não pede cliente nem CPF: quando alguém paga, o Asaas cria a co
 apontando para o QR. Precisa de uma chave Pix ativa na conta.
 
 - `POST /api/webhooks/asaas`: confere o header `asaas-access-token`, credita no `PAYMENT_RECEIVED`/`PAYMENT_CONFIRMED`
-  e estorna no `PAYMENT_REFUNDED`. Eventos que não são de QR dos créditos recebem 200, porque o Asaas pausa a fila
+  e estorna no `PAYMENT_REFUNDED`. Eventos que não são de QR do site recebem 200, porque o Asaas pausa a fila
   depois de 15 falhas seguidas.
 
 No painel do Asaas (Integrações > Webhooks), cadastre `https://<site>/api/webhooks/asaas` com os eventos acima e o
@@ -243,9 +272,6 @@ token de `ASAAS_WEBHOOK_TOKEN`.
 
 Usa a API v2 da AbacatePay, checkout transparente ([lib/abacatepay.ts](lib/abacatepay.ts)).
 
-- `GET /api/creditos`: saldo, pacotes e, com saldo baixo, o pacote sugerido (`recharge`).
-- `POST /api/creditos/pix` com `{ "pacote": "p70" }`: cria o pedido e o Pix e devolve `pix.brCode` (copia e cola) e `pix.qrCode` (imagem).
-- `GET /api/creditos/pix?pedido=<id>`: status do pedido e saldo. Se o webhook atrasar, consulta o provedor e credita.
 - `POST /api/webhooks/abacatepay`: webhook v2. Confere `X-Webhook-Secret` e a assinatura HMAC `X-Webhook-Signature` do corpo cru, e credita no `transparent.completed` e estorna no `transparent.refunded`.
 
 O saldo é a soma de `credit_ledger` (`sql/007_credits.sql`). Creditar é idempotente: webhook repetido ou
@@ -257,46 +283,20 @@ No painel da AbacatePay, cadastre um webhook v2 com URL `https://<site>/api/webh
 desenvolvimento, `abacatepay listen --forward-to http://localhost:43123/api/webhooks/abacatepay` repassa os
 eventos do Modo Teste, e `POST /v2/transparents/simulate-payment?id=<pix_char_…>` marca um Pix como pago.
 
-## Grátis a mais e convite
+## Convite
 
-As grátis do dia vêm em três camadas, nesta ordem, contadas igual no site ([lib/free-quota.ts](lib/free-quota.ts)) e
-no bot (`bot/src/credits.ts`), com as mesmas variáveis:
+Página **Convidar amigos** (`/convidar`): link `/convite/<código>` (8 letras, `sql/028_invites.sql`), copiar ou mandar
+no Zap. O link guarda o código no cookie `figsom_convite` (30 dias) e leva ao cadastro, que liga a conta nova a quem
+convidou ([lib/invites.ts](lib/invites.ts)). Com conta, todo link de figurinha compartilhado leva `?c=<código>`
+([lib/invite-link.ts](lib/invite-link.ts)) e vale do mesmo jeito.
 
-- `FREE_PER_DAY` (3): todo WhatsApp. Sem conta, só `FREE_GUEST_PER_DAY` (1) delas: o resto sai depois de criar a
-  conta e confirmar o WhatsApp. Número de conta é mais difícil de usar para abuso, e abuso faz o WhatsApp bloquear o
-  bot. Quem usou a grátis sem conta e confirma a conta no mesmo dia fica com o que falta (5 − 1 = 4). Para desligar
-  o teto, `FREE_GUEST_PER_DAY` igual a `FREE_PER_DAY` nos dois.
-- `ACCOUNT_EXTRA_PER_DAY` (2): a conta com o WhatsApp **confirmado no bot**. Conta só com e-mail não ganha: nasceria
-  conta falsa.
-- `INVITE_EXTRA` (2) por convite que valeu hoje, até `INVITE_EXTRA_MAX_PER_DAY` (6), para quem convidou.
+O convite **vale** quando a pessoa convidada confirma o WhatsApp (pelo código no bot ou pelo link de um toque) com um
+número que **nunca** foi confirmado em conta nenhuma: quem convidou ganha `convite_creditos` créditos, até
+`convite_teto` amigos. A regra é uma função do banco (`figsom_phone_confirmed`), usada pelo site e pelo bot, e o hash
+dos números já confirmados fica em `phone_history`. Vários chips ainda permitem fraude; o teto limita o prejuízo.
 
-Todas saem com selo e só valem sem saldo: com crédito, o bot gasta crédito. **A recompensa do convite nunca é
-crédito**, porque qualquer saldo tira o selo.
-
-O convite tem página própria, **Convidar amigos** (`/convidar`, no menu da conta e no atalho da home): link
-`/convite/<código>` (8 letras, `sql/028_invites.sql`), copiar ou mandar no Zap, quantos valeram e os extras de hoje. A
-Carteira fica só com saldo, grátis do dia e extrato. O link guarda o código no cookie `figsom_convite` (30 dias) e leva
-ao cadastro, que liga a conta nova a quem convidou ([lib/invites.ts](lib/invites.ts)), mostra o nome curto de quem
-convidou e depois volta para a home, onde a faixa do topo pede para confirmar o WhatsApp.
-
-**Link de figurinha também é convite.** Com conta, [components/invite/invite-links.tsx](components/invite/invite-links.tsx)
-busca uma vez o código em `GET /api/convite` (guardado no `sessionStorage`), e todo link de figurinha compartilhado
-(`galleryStickerUrl`: o "Compartilhar" e a mensagem do Zap) leva `?c=<código>` ([lib/invite-link.ts](lib/invite-link.ts)).
-Quem abre sem conta manda o código a `POST /api/convite`, que grava o mesmo cookie; o `?c=` sai da barra de endereço.
-
-Outros lugares: depois de publicar no editor, "Mostra pra um amigo" manda a figurinha no Zap com o código
-([components/invite/invite-nudge.tsx](components/invite/invite-nudge.tsx)); em `/creditos`, quando as grátis do dia
-acabam, um aviso leva ao convite.
-
-O convite só **vale** quando a pessoa convidada confirma o WhatsApp e faz a primeira figurinha: **recebe pelo bot**
-(`Wallet.convertInvite`) **ou publica no site logada** (`convertInvite` em [lib/invites.ts](lib/invites.ts), chamado
-depois da resposta de `POST /api/stickers`). Os dois marcam `convertedAt` e um hash do número com a mesma regra
-(`invitePhoneHash`, conferido em `tests/invites.test.ts`), e o mesmo número não faz valer dois convites. O bot lê os
-convites do banco, então o que o site marca já dá as grátis no bot. Abrir o link ou só criar a conta não conta.
-
-Eventos: `convite_aberto` (servidor, `origem`: link ou figurinha), `convite_copiado`, `convite_enviado_whatsapp` e
-`convite_compartilhado` (folha de compartilhar do aparelho) (navegador; `origem: figurinha_criada` quando vem do editor), `convite_convertido` (bot, ou servidor com
-`origem: site`) e `extra_gratis_usado` (bot, `motivo`: conta ou convite).
+Eventos: `convite_aberto`, `convite_copiado`, `convite_enviado_whatsapp`, `convite_compartilhado` e
+`convite_convertido` (`quem_convidou`).
 
 ## Link de um toque do bot
 
@@ -308,41 +308,20 @@ dia.
 - **Sem conta conectada**: o link guarda o token no cookie `figsom_whatsapp` e abre o cadastro com o celular
   preenchido. A conta já nasce com o WhatsApp confirmado (hook de criação em [lib/auth.ts](lib/auth.ts)), sem o
   código `CONFIRMAR-`. Quem já tem conta toca em **Entrar** e volta ao link, já conectado.
-- **Com conta conectada**: confirma o WhatsApp e segue para `/creditos?de=bot`.
+- **Com conta conectada**: confirma o WhatsApp e segue para `/plano?de=bot` (ou para a Carteira, no convite de criar a conta).
 
 Só confirma se o celular da conta for o do link. Assim, um link aberto por outra pessoa, ou empurrado de outro site
 para quem está conectado, não troca o número de ninguém. Como na confirmação pelo código, outra conta que tinha esse
 número confirmado perde a confirmação. Evento: `whatsapp_confirmado` com `via: link`.
 
-## Testes do item 7: 1 grátis por dia e selo no MP4
+## Selo no MP4 do site
 
-Os dois ficam desligados e se ligam por variável. Ligue um de cada vez, depois de pelo menos 7 dias de linha de base
-com o resto do funil no ar, para o PostHog mostrar o efeito de cada um.
-
-**1 grátis por dia.** Troque `FREE_PER_DAY=1` no bot (Railway) **e** no site (Vercel), e reimplante os dois. Todo
-evento leva `cota_base` com o valor em uso (bot, servidor e navegador), então dá para filtrar os períodos no PostHog.
-Para voltar, `FREE_PER_DAY=3` nos dois.
-
-**1 grátis sem conta.** Ligado por padrão (`FREE_GUEST_PER_DAY=1`, bot e site). Todo evento leva também
-`cota_sem_conta`, e `limite_gratis_mostrado` leva `oferta` (`conta` ou `compra`). Quem não tem conta recebe, junto da
-grátis do dia, o convite para criar a conta com o link de um toque (`origem=conta_gratis`, que termina na Carteira),
-no lugar da oferta de tirar o selo. Esse link divide com o aviso de limite a vez de uma a cada 24 horas.
-
-**Selo no MP4 do site.** `NEXT_PUBLIC_MP4_COM_SELO=1` na Vercel e novo deploy ([lib/mp4-seal.ts](lib/mp4-seal.ts),
-`sql/030_sealed_stickers.sql`). Com a chave ligada:
-
-- O editor grava, ao publicar, uma cópia do MP4 do WhatsApp com o selo do bot ([public/selo.png](public/selo.png), a
-  mesma imagem de `bot/assets/selo.png`), em `stickers/<id>-wa-selo.mp4`, na coluna `sealedUrl`. Gerar a cópia leva
-  alguns segundos a mais no celular. Se falhar, a figurinha sai só com o arquivo limpo.
-- "Baixar", "Enviar como vídeo" e "Criar figurinha no WhatsApp", na galeria, entregam a cópia com selo a quem está
-  sem crédito: sem conta, saldo zero ou saldo ainda não lido. O "Baixar figurinha" do editor (quando o bot está fora)
-  faz o mesmo.
-- O bot não muda: lê o `whatsappUrl` limpo e põe o selo ele mesmo, conforme o crédito.
-- Figurinha feita antes da chave não tem cópia com selo e continua limpa para todo mundo.
-- É um freio, não uma tranca: a prévia do feed continua sendo o vídeo limpo.
-
-Evento: `mp4_baixado` com `com_selo`. Os do navegador levam também `mp4_com_selo` (a chave). Desligar a chave volta
-tudo ao limpo na hora do deploy, inclusive as figurinhas que já têm cópia.
+O editor grava, ao publicar, uma cópia do MP4 do WhatsApp com o selo do bot ([public/selo.png](public/selo.png), a
+mesma imagem de `bot/assets/selo.png`), em `stickers/<id>-wa-selo.mp4`, na coluna `sealedUrl`
+([lib/mp4-seal.ts](lib/mp4-seal.ts), `sql/030_sealed_stickers.sql`). "Baixar", "Enviar como vídeo", "Criar figurinha no
+WhatsApp" e a tela de resultado entregam essa cópia a quem **não tem conta**. Figurinha antiga sem cópia continua
+limpa, e a prévia do feed é sempre o vídeo limpo: é um freio, não uma tranca. `NEXT_PUBLIC_MP4_COM_SELO=0` desliga
+(novo deploy). Evento: `mp4_baixado` com `com_marca`.
 
 ## Busca e categorias
 
@@ -462,7 +441,7 @@ depois de 6 meses ([lib/publish-log.ts](lib/publish-log.ts)). Só entregue com o
   e 15 por dia; com conta: 8 e 40), denunciar, link de vídeo e remoção.
 - **E-mails**: até 3 por hora e 8 por dia para o mesmo endereço, e `EMAIL_DAILY_LIMIT` no total (padrão 450,
   abaixo dos ~500 do Gmail).
-- **Selo e rastreio no bot**: figurinha de quem não tem crédito sai com o selo do site; toda figurinha enviada
+- **Selo e rastreio no bot**: figurinha de quem não tem conta sai com o selo do site; toda figurinha enviada
   leva um código de rastreio no arquivo, ligado ao envio em `sticker_sends` por 6 meses. Para descobrir de onde
   saiu uma figurinha que está circulando: `npm run rastrear -- figurinha.webp` na pasta `bot`
   ([bot/README.md](bot/README.md)).
@@ -494,4 +473,4 @@ e publica no feed. O dono do projeto tem autorização da LoveCell para usar ess
 
 `/termos` e `/privacidade` estão marcados como texto provisório. O aviso de cookies aparece na primeira visita. Cookies essenciais ficam sempre ligados. O cookie de medição só é gravado depois do aceite, e nenhum script de análise é carregado. Dá para mudar em **Preferências de cookies**, no rodapé.
 
-Publicar aceita 8 envios a cada 10 minutos. Gerar Pix de créditos aceita 10 a cada 10 minutos por conta, o feed em `/api/stickers` aceita 120 e o proxy de mídia aceita 300. O limite fica na memória da instância (não atravessa várias funções da Vercel) e usa o hash do IP que a plataforma informa (`x-real-ip`, ou o último salto de `x-forwarded-for`). O endereço em texto aberto não é gravado. O proxy só busca `https://<loja>.public.blob.vercel-storage.com` ou `https://pub-<32 hex>.r2.dev` se a URL estiver numa linha da tabela `stickers`, e para em 8 MB. Os cabeçalhos de segurança incluem CSP, `X-Frame-Options: DENY` e `nosniff`. Não há COOP nem COEP, para o ffmpeg de uma thread abrir no Safari.
+Publicar aceita 8 envios a cada 10 minutos. Gerar Pix do plano aceita 10 a cada 10 minutos por conta, o feed em `/api/stickers` aceita 120 e o proxy de mídia aceita 300. O limite fica na memória da instância (não atravessa várias funções da Vercel) e usa o hash do IP que a plataforma informa (`x-real-ip`, ou o último salto de `x-forwarded-for`). O endereço em texto aberto não é gravado. O proxy só busca `https://<loja>.public.blob.vercel-storage.com` ou `https://pub-<32 hex>.r2.dev` se a URL estiver numa linha da tabela `stickers`, e para em 8 MB. Os cabeçalhos de segurança incluem CSP, `X-Frame-Options: DENY` e `nosniff`. Não há COOP nem COEP, para o ffmpeg de uma thread abrir no Safari.

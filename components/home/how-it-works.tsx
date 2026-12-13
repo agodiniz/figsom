@@ -6,6 +6,7 @@ import { ScissorsIcon } from "@/components/icons/custom"
 import { Link2Icon } from "@/components/icons/link-2"
 import { SendIcon } from "@/components/icons/send"
 import { freeRuleLabel } from "@/lib/free-quota"
+import { publicConfig } from "@/lib/public-config"
 
 type Step = {
   icon: IconComponent
@@ -37,14 +38,15 @@ const STEPS: Step[] = [
   {
     icon: SendIcon,
     title: ["Receba no WhatsApp", "com o som original"],
-    text: `Nosso número te manda a figurinha pronta para salvar. Grátis: ${freeRuleLabel()}. Depois, 1 crédito cada.`,
+    text: "Nosso número te manda a figurinha pronta para salvar, com o som original.",
     href: "/feed",
     cta: "Ver exemplos",
     ctaIcon: CompassIcon,
   },
 ]
 
-export function HowItWorks() {
+export async function HowItWorks() {
+  const { envios } = await publicConfig()
   return (
     <section className="mt-16" aria-labelledby="como-funciona">
       <h2 id="como-funciona" className="text-3xl font-bold tracking-tight sm:text-4xl">
@@ -65,7 +67,7 @@ export function HowItWorks() {
                 <br />
                 {step.title[1]}
               </h3>
-              <p className="mt-3 flex-1 leading-relaxed text-[#111B21]/70">{step.text}</p>
+              <p className="mt-3 flex-1 leading-relaxed text-[#111B21]/70">{step.title[0] === "Receba no WhatsApp" ? `${step.text} ${freeRuleLabel(envios)}.` : step.text}</p>
               <Link
                 href={step.href}
                 className="mt-6 inline-flex h-11 items-center gap-1.5 self-start rounded-full border border-[#111B21] px-5 text-sm font-semibold transition-colors hover:bg-[#111B21]/5"

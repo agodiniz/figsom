@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto"
-import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
+import { appConfig } from "@/lib/app-config"
 
 /**
  * Eventos do funil que só o servidor vê, mandados direto à API de captura do PostHog. O distinct_id é o id da
- * conta, o mesmo que o navegador usa em posthog.identify. Todo evento leva `cota_base` (FREE_PER_DAY) e `cota_sem_conta` (GUEST_FREE_PER_DAY), como os
+ * conta, o mesmo que o navegador usa em posthog.identify. Todo evento leva `cota_base` (envios por dia com conta) e `cota_sem_conta`, como os
  * do bot, para comparar períodos com cotas grátis diferentes.
  *
  * O envio é esperado (await) antes da função da Vercel responder. `after()` perdia o evento quando a função
@@ -19,6 +19,7 @@ export type ServerEvent =
   | "convite_aberto"
   | "convite_convertido"
   | "whatsapp_confirmado"
+  | "plano_ativado"
   | "perfil_ativado"
   | "perfil_apelido_trocado"
   | "perfil_desativado"
@@ -47,6 +48,7 @@ export async function captureServer(event: ServerEvent | "$identify", distinctId
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY
   if (!key || !distinctId) return
   try {
+    const { envios } = await appConfig()
     await fetch(`https://${region}.i.posthog.com/i/v0/e/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -55,7 +57,7 @@ export async function captureServer(event: ServerEvent | "$identify", distinctId
         event,
         distinct_id: distinctId,
         timestamp: new Date().toISOString(),
-        properties: { cota_base: FREE_PER_DAY, cota_sem_conta: GUEST_FREE_PER_DAY, ...properties, $lib: "figsom-servidor" },
+        properties: { cota_base: envios.comConta, cota_sem_conta: envios.semConta, ...properties, $lib: "figsom-servidor" },
       }),
       signal: AbortSignal.timeout(2000),
     })

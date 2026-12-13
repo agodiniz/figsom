@@ -53,15 +53,15 @@ test('limites compartilhados: banco fora usa a memória e avisa', async () => {
   assert.equal(errors.length, 2);
 });
 
-test('cota grátis compartilhada: grátis usada num número some no outro', async () => {
+test('contagem compartilhada: envio usado num número conta no outro', async () => {
   const store = memoryStore();
-  const principal = new SharedDailyQuota(2, store, () => undefined);
-  const reserva = new SharedDailyQuota(2, store, () => undefined);
+  const principal = new SharedDailyQuota(store, () => undefined);
+  const reserva = new SharedDailyQuota(store, () => undefined);
   await principal.use('5511912345678');
-  assert.equal(await reserva.left('5511912345678'), 1);
+  assert.equal(await reserva.left('5511912345678', 2), 1);
   await reserva.use('5511912345678');
-  assert.equal(await principal.left('5511912345678'), 0);
-  assert.equal(await principal.left('outra'), 2);
+  assert.equal(await principal.left('5511912345678', 2), 0);
+  assert.equal(await principal.left('outra', 2), 2);
 });
 
 test('aviso de uma vez: só a primeira figurinha da pessoa leva o link, nos dois números', async () => {

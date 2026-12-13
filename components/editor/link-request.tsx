@@ -4,9 +4,11 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { ClipboardPasteIcon } from "@/components/icons/custom"
 import { Spinner } from "@/components/icons/spinner"
 import { ArrowRightIcon } from "@/components/icons/arrow-right"
+import Link from "next/link"
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
+import { PLAN_NAME, planHref } from "@/lib/plan-options"
 import {
   linkSite,
   looksLikeUrl,
@@ -17,7 +19,8 @@ import {
   VIDEO_PLATFORM_NAME,
 } from "@/lib/whatsapp-bot"
 
-const NOT_A_LINK = "Esse não parece um link de vídeo do TikTok ou do Instagram."
+const NOT_A_LINK =
+  "Aceitamos links do TikTok e do Instagram. No app, toque em Compartilhar › Copiar link e cole aqui."
 /** Colar com outra coisa copiada: a pessoa ainda não copiou o link no app. */
 const NO_LINK_COPIED =
   "O que está copiado não é um link. No TikTok ou no Instagram, toque em Compartilhar › Copiar link e volte aqui."
@@ -32,8 +35,11 @@ const NO_LINK_COPIED =
  */
 export function LinkRequest({
   onFile,
+  onPickFile,
   busy,
 }: {
+  /** Abre a escolha de um vídeo da galeria, a saída quando o link não dá. */
+  onPickFile: () => void
   /** `link` é o endereço do vídeo: vai junto na publicação para a figurinha aparecer na busca por link. */
   onFile: (file: File, link: string) => Promise<void> | void
   busy: boolean
@@ -44,6 +50,8 @@ export function LinkRequest({
   const [loading, setLoading] = useState<{ text: string; percent: number | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [keyboardHint, setKeyboardHint] = useState(false)
+  // Limite de criação por link de hoje: mostra a saída pela galeria e o plano.
+  const [limit, setLimit] = useState<{ temConta: boolean; plano: boolean } | null>(null)
   const { data: session } = authClient.useSession()
   const logado = Boolean(session?.user)
   const parsed = parseVideoLink(link)
@@ -57,15 +65,16 @@ export function LinkRequest({
   /**
    * Texto sem link de vídeo aceito. Link de outro site: "invalido". Nenhum link (Colar com outra coisa copiada, ou
    * texto digitado): "sem_link", com o passo de copiar o link no app, porque o problema não é o link.
+   * Vai ao PostHog só o domínio e o formato do que foi colado, nunca o texto.
    */
   function reject(text: string) {
     if (looksLikeUrl(text)) {
       setError(NOT_A_LINK)
       // Só a rede (kwai, facebook, x… ou "outro"), nunca o link: diz qual plataforma as pessoas querem.
-      failLink("nenhuma", "invalido", { dominio: linkSite(text) ?? "outro" })
+      failLink("nenhuma", "invalido", { dominio: linkSite(text) ?? "outro", formato: pastedFormat(text) })
     } else {
       setError(NO_LINK_COPIED)
-      failLink("nenhuma", "sem_link")
+      failLink("nenhuma", "sem_link", { formato: "sem_link" })
     }
   }
 
@@ -87,6 +96,7 @@ export function LinkRequest({
       return
     }
     setError(null)
+    setLimit(null)
     setKeyboardHint(false)
     track("link_enviado", { plataforma: target.platform, logado })
     setLoading({ text: `Buscando o vídeo do ${name}…`, percent: null })
@@ -97,21 +107,36 @@ export function LinkRequest({
         body: JSON.stringify({ url: target.url }),
       })
       if (!response.ok || !response.body) {
-        const data = (await response.json().catch(() => null)) as { error?: string; motivo?: unknown } | null
+        const data = (await response.json().catch(() => null)) as {
+          error?: string
+          motivo?: unknown
+          limite?: boolean
+          temConta?: boolean
+          plano?: boolean
+          usados?: number
+        } | null
         setError(data?.error ?? `Não consegui pegar esse vídeo do ${name}.`)
+        if (data?.limite) {
+          const temConta = Boolean(data.temConta)
+          setLimit({ temConta, plano: Boolean(data.plano) })
+          track("limite_link_atingido", { tem_conta: temConta, links_hoje: data.usados ?? null, canal: "site" })
+          if (!data.plano) track("oferta_mostrada", { ponto: "limite_link", tem_conta: temConta })
+          if (!temConta) track("convite_conta_mostrado", { ponto: "limite_link" })
+          return
+        }
         // O motivo de cada fonte, em códigos do servidor (app/api/link-video): é o que diz por que o download falhou.
         const motivo = typeof data?.motivo === "string" && /^[\w:|-]{1,200}$/.test(data.motivo) ? data.motivo : "sem_motivo"
         failLink(target.platform, "resposta", { status: String(response.status), motivo })
         return
       }
       const blob = await readWithProgress(response, (percent) =>
-        setLoading({ text: `Baixando o vídeo do ${name}…`, percent }),
+        setLoading({ text: "Carregando o vídeo…", percent }),
       )
       setLoading(null)
       await onFile(new File([blob], `${target.platform}.mp4`, { type: "video/mp4" }), target.url)
       setLink("")
     } catch {
-      setError(`A conexão caiu enquanto baixava o vídeo do ${name}. Tenta de novo.`)
+      setError("A conexão caiu enquanto carregava o vídeo. Tenta de novo.")
       failLink(target.platform, "conexao")
     } finally {
       setLoading(null)
@@ -214,7 +239,7 @@ export function LinkRequest({
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          placeholder="Toque aqui e cole o link"
+          placeholder="Cole o link do TikTok ou do Instagram"
           value={link}
           disabled={disabled}
           onPaste={(event) => {
@@ -223,6 +248,7 @@ export function LinkRequest({
           onChange={(event) => {
             setLink(event.target.value)
             setError(null)
+            setLimit(null)
           }}
           onBlur={() => setKeyboardHint(false)}
           className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#111B21]/45 disabled:opacity-60"
@@ -269,9 +295,38 @@ export function LinkRequest({
           </div>
         </div>
       ) : error ? (
-        <p role="alert" className="text-sm font-medium text-[#9b1c1c]">
-          {error}
-        </p>
+        <div className="grid justify-items-start gap-2">
+          <p role="alert" className="text-sm font-medium text-[#9b1c1c]">
+            {error}
+          </p>
+          <button
+            type="button"
+            data-testid="link-gallery"
+            onClick={onPickFile}
+            className="inline-flex h-10 items-center rounded-full bg-[#F0EBE3] px-4 text-sm font-semibold text-[#103928]"
+          >
+            Envie o vídeo da galeria
+          </button>
+          {limit && !limit.temConta ? (
+            <Link
+              href="/cadastro?volta=%2Fcriar"
+              onClick={() => track("convite_conta_clicado", { ponto: "limite_link" })}
+              className="text-sm font-semibold text-[#008069] underline underline-offset-4"
+            >
+              Crie sua conta grátis e crie mais por link
+            </Link>
+          ) : null}
+          {limit && !limit.plano ? (
+            <Link
+              href={planHref("limite_link")}
+              data-testid="link-plan"
+              onClick={() => track("oferta_clicada", { ponto: "limite_link", opcao: null })}
+              className="text-sm font-semibold text-[#008069] underline underline-offset-4"
+            >
+              Ver o {PLAN_NAME}
+            </Link>
+          ) : null}
+        </div>
       ) : keyboardHint ? (
         <p className="text-sm font-medium text-[#103928]" aria-live="polite">
           Toque no link copiado que aparece no teclado, ou segure no campo e escolha <strong>Colar</strong>.
@@ -295,6 +350,13 @@ export function LinkRequest({
       <p className="text-xs text-[#111B21]/50">Só vídeos públicos. Use apenas vídeos que você tenha direito de usar.</p>
     </form>
   )
+}
+
+/** O jeito do que foi colado, sem o texto: link curto de compartilhamento, link no meio de uma frase, ou só o link. */
+function pastedFormat(text: string) {
+  const value = text.trim()
+  if (/\b(?:vm\.tiktok|vt\.tiktok|pin\.it|bit\.ly|t\.co|fb\.watch|kw\.ai|youtu\.be)\b/i.test(value)) return "link_curto"
+  return /\s/.test(value) ? "texto_com_link" : "so_link"
 }
 
 /** Permissão de leitura já negada: perguntar de novo não adianta, vai direto para o teclado. */

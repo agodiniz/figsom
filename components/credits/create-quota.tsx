@@ -10,27 +10,21 @@ import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { useFlagOn } from "@/hooks/use-flag-on"
 import { track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
-import { creditsHref } from "@/lib/bot-attribution"
 import { tagBotRequest } from "@/lib/bot-ref"
-import { CREDIT_PACKAGES, type CreditPackage } from "@/lib/credit-packages"
 import { readCreditStatus, subscribeCreditStatus } from "@/lib/credit-status"
 import {
-  cheapestPackage,
   CREATE_OFFER_FLAG,
-  CREATE_OFFER_ORIGIN,
   createQuota,
-  offerPackage,
   offerReason,
-  PRICE_LINE_ORIGIN,
   quotaProps,
   type CreateQuota,
   type OfferReason,
 } from "@/lib/create-quota"
 import { countRequest, requestsToday, subscribeRequests } from "@/lib/daily-requests"
 import { formatBRL } from "@/lib/format"
-import { requestRecharge } from "@/lib/pending-pix"
 import { savePendingSticker } from "@/lib/pending-sticker"
 import { openConfirmPrompt } from "@/lib/phone-status"
+import { PLAN_LABEL, PLAN_NAME, PLAN_OPTIONS, planHref } from "@/lib/plan-options"
 import { readQuotaConfig } from "@/lib/quota-config"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 
@@ -48,9 +42,7 @@ export function useCreateQuota() {
   const config = readQuotaConfig()
   const quota = createQuota({ pending: isPending, userId: data?.user.id ?? null }, status)
   const reason = flagOn ? offerReason(quota, requests, config.guestPerDay) : null
-  const pack = offerPackage(status)
-  const balance = status && data?.user && status.userId === data.user.id ? status.balance : 0
-  return { quota, reason, flagOn, pack, config, balance, signedIn: Boolean(data?.user) }
+  return { quota, reason, flagOn, config, signedIn: Boolean(data?.user) }
 }
 
 /** Manda o evento uma vez por montagem, quando `when` fica verdadeiro. */
@@ -63,27 +55,13 @@ function useTrackOnce(when: boolean, properties: Props) {
   useEffect(() => {
     if (!when || sent.current) return
     sent.current = true
-    track("oferta_creditos_mostrada", props.current)
+    track("oferta_mostrada", props.current)
   }, [when])
 }
 
-/** Compra a partir da oferta. Sem conta, o cadastro volta direto para o Pix do pacote. */
-function buy(
-  router: ReturnType<typeof useRouter>,
-  pack: CreditPackage,
-  signedIn: boolean,
-  props: Props,
-  stickerId?: string,
-) {
-  track("oferta_creditos_clicada", { ...props, pacote: pack.id, valor: pack.amountCents / 100 })
-  if (stickerId) savePendingSticker(stickerId)
-  if (signedIn) {
-    requestRecharge(pack.id)
-    router.push(creditsHref(CREATE_OFFER_ORIGIN))
-    return
-  }
-  const back = `/creditos?origem=${CREATE_OFFER_ORIGIN}&pacote=${pack.id}`
-  router.push(`/cadastro?volta=${encodeURIComponent(back)}`)
+/** O plano mais barato, para a linha de preço. */
+function cheapest(planos: ReturnType<typeof readQuotaConfig>["planos"]) {
+  return Math.min(...PLAN_OPTIONS.map((option) => planos[option].valor))
 }
 
 /**
@@ -108,9 +86,9 @@ export function useBotRequest({
   downloadHref?: string
   onOpen?: () => void
 }) {
-  const { quota, reason, pack, config, signedIn } = useCreateQuota()
+  const { quota, reason, config, signedIn } = useCreateQuota()
   const [open, setOpen] = useState(false)
-  const props: Props = { lugar, motivo: reason, ...quotaProps(quota), pedidos_hoje: requestsToday() }
+  const props: Props = { ponto: "limite_envio", lugar, motivo: reason, ...quotaProps(quota), pedidos_hoje: requestsToday() }
 
   function proceed(link: HTMLAnchorElement) {
     if (stickerId) tagBotRequest(link, stickerId, number)
@@ -122,7 +100,7 @@ export function useBotRequest({
     if (reason && stickerId) {
       event.preventDefault()
       setOpen(true)
-      track("oferta_creditos_mostrada", props)
+      track("oferta_mostrada", props)
       return
     }
     proceed(event.currentTarget)
@@ -135,9 +113,9 @@ export function useBotRequest({
         onOpenChange={setOpen}
         reason={reason}
         quota={quota}
-        pack={pack}
         signedIn={signedIn}
-        unlock={Math.max(0, config.accountPerDay - config.guestPerDay)}
+        accountPerDay={config.accountPerDay}
+        planos={config.planos}
         props={props}
         stickerId={stickerId}
         botHref={soundStickerChatHref(stickerId, number)}
@@ -159,9 +137,9 @@ function CreditOfferSheet({
   onOpenChange,
   reason,
   quota,
-  pack,
   signedIn,
-  unlock,
+  accountPerDay,
+  planos,
   props,
   stickerId,
   botHref,
@@ -172,9 +150,9 @@ function CreditOfferSheet({
   onOpenChange: (open: boolean) => void
   reason: OfferReason
   quota: CreateQuota
-  pack: CreditPackage
   signedIn: boolean
-  unlock: number
+  accountPerDay: number
+  planos: ReturnType<typeof readQuotaConfig>["planos"]
   props: Props
   stickerId: string
   botHref: string | null
@@ -182,76 +160,79 @@ function CreditOfferSheet({
   onAnyway: (link: HTMLAnchorElement) => void
 }) {
   const router = useRouter()
-  const options = [...CREDIT_PACKAGES].sort((a, b) => a.amountCents - b.amountCents)
-  const title = reason === "sem_cota_conta" ? "Suas grátis de hoje acabaram" : "Sua figurinha grátis de hoje já foi"
+  const title = reason === "sem_cota_conta" ? "Seus envios de hoje acabaram" : "Seu envio grátis de hoje já foi"
+
+  function subscribe(option: (typeof PLAN_OPTIONS)[number]) {
+    track("oferta_clicada", { ...props, opcao: option })
+    savePendingSticker(stickerId)
+    const target = `${planHref("limite_envio")}&opcao=${option}`
+    router.push(signedIn ? target : `/cadastro?volta=${encodeURIComponent(target)}`)
+  }
 
   return (
     <ResponsiveSheet
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      description="Com créditos, chega com som, sem limite e sem selo."
+      description={`Com o ${PLAN_NAME}, você continua mandando hoje mesmo.`}
       aboveWatch
     >
       <div className="grid gap-2" data-testid="credit-offer-sheet">
-        {options.map((option) => {
-          const main = option.id === pack.id
-          return (
-            <button
-              key={option.id}
-              type="button"
-              data-testid={`credit-offer-${option.id}`}
-              onClick={() => buy(router, option, signedIn, props, stickerId)}
-              className={`flex min-h-14 touch-manipulation items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors ${
-                main
-                  ? "bg-[#25D366] text-[#103928] hover:bg-[#1ebe5d]"
-                  : "bg-white text-[#111B21] ring-1 ring-[#111B21]/12 hover:ring-[#008069]/50"
-              }`}
-            >
-              <span className="font-bold">{option.credits} figurinhas</span>
-              <span className="font-semibold tabular-nums">{formatBRL(option.amountCents / 100)}</span>
-            </button>
-          )
-        })}
+        {PLAN_OPTIONS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            data-testid={`plan-offer-${option}`}
+            onClick={() => subscribe(option)}
+            className={`flex min-h-14 touch-manipulation items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors ${
+              option === "mensal"
+                ? "bg-[#25D366] text-[#103928] hover:bg-[#1ebe5d]"
+                : "bg-white text-[#111B21] ring-1 ring-[#111B21]/12 hover:ring-[#008069]/50"
+            }`}
+          >
+            <span className="font-bold">
+              {PLAN_LABEL[option]} · {planos[option].dias} dias
+            </span>
+            <span className="font-semibold tabular-nums">{formatBRL(planos[option].valor / 100)}</span>
+          </button>
+        ))}
         <p className="text-center text-xs leading-relaxed text-[#111B21]/60">
-          {signedIn
-            ? "Pague com Pix. Créditos não expiram."
-            : "Você cria a conta, paga com Pix e recebe esta figurinha. Créditos não expiram."}
+          {signedIn ? "Pague com Pix. Não renova sozinho." : "Você cria a conta e paga com Pix. Não renova sozinho."}
         </p>
 
-        {quota.kind === "guest" && unlock > 0 ? (
+        {quota.kind === "guest" ? (
           <Link
             href={`/cadastro?volta=${encodeURIComponent(`/feed/${stickerId}`)}`}
             data-testid="credit-offer-account"
-            onClick={() => track("oferta_creditos_clicada", { ...props, pacote: "conta_gratis", valor: 0 })}
+            onClick={() => track("convite_conta_clicado", { ...props })}
             className="mt-1 rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm font-semibold text-[#103928]"
           >
-            Ou crie sua conta grátis e ganhe +{unlock} figurinhas hoje
+            Ou crie sua conta grátis e mande até {accountPerDay} por dia
           </Link>
         ) : null}
-        {quota.kind === "confirm" && unlock > 0 ? (
+        {quota.kind === "confirm" ? (
           <button
             type="button"
             data-testid="credit-offer-confirm"
             onClick={() => {
-              track("oferta_creditos_clicada", { ...props, pacote: "ativar_whatsapp", valor: 0 })
+              track("convite_conta_clicado", { ...props })
               onOpenChange(false)
               openConfirmPrompt()
             }}
             className="mt-1 rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm font-semibold text-[#103928]"
           >
-            Ou ative seu WhatsApp e ganhe +{unlock} figurinhas grátis hoje
+            Ou confirme seu WhatsApp e mande até {accountPerDay} por dia
           </button>
         ) : null}
         {quota.kind === "empty" ? (
-          <p className="text-center text-xs text-[#111B21]/60">Amanhã você tem {quota.perDay} grátis de novo.</p>
+          <p className="text-center text-xs text-[#111B21]/60">Amanhã você tem {quota.perDay} de novo.</p>
         ) : null}
 
         {downloadHref ? (
           <a
             href={downloadHref}
             download="figurinha-com-audio-whatsapp.mp4"
-            onClick={() => track("mp4_baixado", { botao: "oferta_creditos", com_selo: false })}
+            onClick={() => track("mp4_baixado", { botao: "oferta_creditos", com_marca: !signedIn })}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold text-[#008069] underline-offset-4 hover:underline"
           >
             <AnimatedIcon icon={DownloadIcon} size={16} />
@@ -276,92 +257,78 @@ function CreditOfferSheet({
 }
 
 /**
- * Preço sempre à vista, embaixo do botão do WhatsApp: "Sem limite e sem selo: 30 figurinhas por R$ 4,99". Some para
- * quem tem saldo (mesmo com grátis sobrando hoje), enquanto a cota carrega e com a chave desligada.
+ * Preço à vista, embaixo do botão do WhatsApp, para quem não tem plano nem crédito. Some enquanto a cota carrega e com
+ * a chave desligada.
  */
 export function CreditPriceLine({ lugar, className = "" }: { lugar: string; className?: string }) {
-  const { quota, flagOn, balance } = useCreateQuota()
-  const show = flagOn && balance <= 0 && quota.kind !== "credit" && quota.kind !== "unknown"
-  const pack = cheapestPackage()
-  const props: Props = { lugar, motivo: "preco_fixo", ...quotaProps(quota) }
+  const { quota, flagOn, config } = useCreateQuota()
+  const show = flagOn && quota.kind !== "credit" && quota.kind !== "plan" && quota.kind !== "unknown"
+  const props: Props = { ponto: "limite_envio", lugar, motivo: "preco_fixo", ...quotaProps(quota) }
   useTrackOnce(show, props)
   if (!show) return null
   return (
     <p data-testid="credit-price-line" className={`text-center text-sm text-[#111B21]/65 ${className}`}>
-      Sem limite e sem selo:{" "}
+      Quer mandar mais?{" "}
       <Link
-        href={creditsHref(PRICE_LINE_ORIGIN)}
-        onClick={() =>
-          track("oferta_creditos_clicada", { ...props, pacote: pack.id, valor: pack.amountCents / 100 })
-        }
+        href={planHref("limite_envio")}
+        onClick={() => track("oferta_clicada", { ...props, opcao: null })}
         className="font-semibold text-[#008069] underline-offset-4 hover:underline"
       >
-        {pack.credits} figurinhas por {formatBRL(pack.amountCents / 100)}
+        {PLAN_NAME} a partir de {formatBRL(cheapest(config.planos) / 100)}
       </Link>
     </p>
   )
 }
 
 /**
- * Linha no topo do editor: quantas grátis sobram, que a próxima usa crédito, que ativar o WhatsApp libera mais, ou,
- * com motivo para oferecer (sem grátis na conta, ou a grátis de hoje deste aparelho já usada), a oferta de créditos
- * antes de a pessoa gastar tempo criando.
+ * Linha no topo do editor: quantos envios sobram, que o próximo usa crédito, que confirmar o WhatsApp libera mais, ou,
+ * com motivo para oferecer, a oferta do plano antes de a pessoa gastar tempo criando.
  */
 export function CreateQuotaBar() {
-  const router = useRouter()
-  const { quota, reason, pack, config, signedIn } = useCreateQuota()
-  const props: Props = { lugar: "criar_topo", motivo: reason, ...quotaProps(quota) }
+  const { quota, reason, config } = useCreateQuota()
+  const props: Props = { ponto: "limite_envio", lugar: "criar_topo", motivo: reason, ...quotaProps(quota) }
   useTrackOnce(Boolean(reason), props)
 
   if (reason) {
-    const unlock = Math.max(0, config.accountPerDay - config.guestPerDay)
     return (
       <div data-testid="quota-offer" role="status" className="mt-4 rounded-[1.75rem] bg-[#103928] p-4 text-white sm:p-5">
         <p className="text-base font-bold">
-          {reason === "sem_cota_conta" ? "Suas figurinhas grátis de hoje acabaram." : "Sua figurinha grátis de hoje já foi."}
+          {reason === "sem_cota_conta" ? "Seus envios de hoje acabaram." : "Seu envio grátis de hoje já foi."}
         </p>
         <p className="mt-1 text-sm leading-relaxed text-white/75">
-          Dá para criar agora. Com créditos, ela chega no WhatsApp com som, sem limite e sem selo.
-          {quota.kind === "empty" ? ` Amanhã você tem ${quota.perDay} grátis de novo.` : null}
+          Dá para criar agora. Para mandar no WhatsApp ainda hoje, assine o {PLAN_NAME}.
+          {quota.kind === "empty" ? ` Amanhã você tem ${quota.perDay} de novo.` : null}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button
-            type="button"
+          <Link
+            href={planHref("limite_envio")}
             data-testid="quota-offer-buy"
-            onClick={() => buy(router, pack, signedIn, props)}
+            onClick={() => track("oferta_clicada", { ...props, opcao: null })}
             className="inline-flex h-11 touch-manipulation items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-bold text-[#103928] outline-none hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
           >
             <AnimatedIcon icon={DollarSignIcon} size={16} />
-            {pack.credits} figurinhas por {formatBRL(pack.amountCents / 100)}
-          </button>
-          {quota.kind === "guest" && unlock > 0 ? (
+            A partir de {formatBRL(cheapest(config.planos) / 100)}
+          </Link>
+          {quota.kind === "guest" ? (
             <Link
               href="/cadastro?volta=%2Fcriar"
-              onClick={() => track("oferta_creditos_clicada", { ...props, pacote: "conta_gratis", valor: 0 })}
+              onClick={() => track("convite_conta_clicado", { ...props })}
               className="text-sm font-semibold text-white underline-offset-4 hover:underline"
             >
-              Ou crie a conta e ganhe +{unlock} grátis
+              Ou crie a conta e mande até {config.accountPerDay} por dia
             </Link>
-          ) : quota.kind === "confirm" && unlock > 0 ? (
+          ) : quota.kind === "confirm" ? (
             <button
               type="button"
               onClick={() => {
-                track("oferta_creditos_clicada", { ...props, pacote: "ativar_whatsapp", valor: 0 })
+                track("convite_conta_clicado", { ...props })
                 openConfirmPrompt()
               }}
               className="text-sm font-semibold text-white underline-offset-4 hover:underline"
             >
-              Ou ative o WhatsApp e ganhe +{unlock} grátis
+              Ou confirme o WhatsApp e mande até {config.accountPerDay} por dia
             </button>
-          ) : (
-            <Link
-              href={creditsHref(CREATE_OFFER_ORIGIN)}
-              onClick={() => track("oferta_creditos_clicada", { ...props, pacote: null, valor: null })}
-              className="text-sm font-semibold text-white underline-offset-4 hover:underline"
-            >
-              Ver todos os pacotes
-            </Link>
-          )}
+          ) : null}
         </div>
       </div>
     )
@@ -374,15 +341,14 @@ export function CreateQuotaBar() {
         <strong className="tabular-nums">
           {quota.left} de {quota.perDay}
         </strong>{" "}
-        {quota.perDay === 1 ? "figurinha grátis" : "figurinhas grátis"}.
+        {quota.perDay === 1 ? "envio grátis" : "envios grátis"}.
       </QuotaLine>
     )
   }
   if (quota.kind === "credit") {
     return (
       <QuotaLine testId="quota-credit">
-        Suas grátis de hoje acabaram. Esta vai usar <strong>1 crédito</strong> e chega sem selo. Saldo:{" "}
-        <strong className="tabular-nums">{quota.balance}</strong>.
+        Esta vai usar <strong>1 crédito</strong>. Saldo: <strong className="tabular-nums">{quota.balance}</strong>.
       </QuotaLine>
     )
   }
@@ -390,10 +356,10 @@ export function CreateQuotaBar() {
     return (
       <QuotaLine testId="quota-confirm" tone="warn">
         {quota.unlock > 0
-          ? `Ative sua conta no WhatsApp e ganhe +${quota.unlock} figurinhas grátis por dia.`
-          : "Ative sua conta no WhatsApp para usar suas grátis e seus créditos."}{" "}
+          ? `Confirme seu WhatsApp e tenha +${quota.unlock} envios grátis por dia.`
+          : "Confirme seu WhatsApp para usar seus envios e créditos."}{" "}
         <button type="button" onClick={openConfirmPrompt} className="font-bold underline underline-offset-2">
-          Ativar agora
+          Confirmar agora
         </button>
       </QuotaLine>
     )

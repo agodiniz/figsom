@@ -10,6 +10,6 @@ export const NAV_ITEMS = [
     href: "/carteira",
     label: "Carteira",
     icon: WalletIcon,
-    match: (path: string) => path.startsWith("/carteira") || path.startsWith("/creditos"),
+    match: (path: string) => path.startsWith("/carteira") || path.startsWith("/plano"),
   },
 ] as const

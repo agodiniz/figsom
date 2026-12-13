@@ -1,16 +1,20 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
-import { FREE_PER_DAY, freeStickersLabel, GUEST_FREE_PER_DAY } from "@/lib/free-quota"
+import { formatBRL } from "@/lib/format"
+import { freeSendsLabel } from "@/lib/free-quota"
+import { PLAN_LABEL, PLAN_NAME, PLAN_OPTIONS } from "@/lib/plan-options"
+import { publicConfig } from "@/lib/public-config"
 import { MP4_SEAL } from "@/lib/mp4-seal"
 import { MIN_AGE } from "@/lib/signup-rules"
 
 export const metadata: Metadata = {
   title: "Termos de Uso · Figurinhas com áudio",
-  description: "As regras para usar o Figurinhas com áudio: feed, figurinhas, conta, créditos e WhatsApp.",
+  description: "As regras para usar o Figurinhas com áudio: feed, figurinhas, conta, Plano Ilimitado e WhatsApp.",
 }
 
-export default function TermosPage() {
+export default async function TermosPage() {
+  const { envios, links, planos, convite } = await publicConfig()
   return (
     <LegalDocument
       title="Termos de Uso"
@@ -72,40 +76,40 @@ export default function TermosPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="4. Figurinhas grátis e créditos">
+      <LegalSection title="4. Envios grátis, Plano Ilimitado e créditos">
         <p>
-          Criar figurinhas e usar o feed é grátis e não pede conta. Cada número de WhatsApp recebe{" "}
-          {freeStickersLabel()} com som por dia, com o selo do site; a cota vira à meia-noite, no horário de
-          Brasília.
-          {GUEST_FREE_PER_DAY < FREE_PER_DAY
-            ? ` Sem uma conta com esse WhatsApp confirmado, só dá para usar ${freeStickersLabel(GUEST_FREE_PER_DAY)} por dia; as outras são liberadas depois da confirmação.`
-            : null} Enquanto a conta cujo celular é esse WhatsApp tem saldo, cada figurinha com som usa 1 crédito e
-          sai sem selo, e as grátis do dia ficam guardadas: voltam, com selo, quando o saldo acaba. Só é cobrada a
-          figurinha que chega com som.
-          {MP4_SEAL
-            ? " No site, o vídeo que você baixa ou envia pela galeria também sai com o selo enquanto você não tem crédito."
-            : null}
+          Criar figurinhas e usar o feed é grátis e não pede conta. Os limites valem por dia e viram à meia-noite, no
+          horário de Brasília. Pelo nosso número no WhatsApp, quem não tem conta recebe {freeSendsLabel(envios.semConta)}{" "}
+          por dia; quem tem conta com aquele WhatsApp confirmado, {envios.comConta}; e quem tem o {PLAN_NAME}, até{" "}
+          {envios.plano}. Criar a partir de um link segue uma contagem separada: {links.semConta} por dia sem conta,{" "}
+          {links.comConta} com conta e {links.plano} com o plano. Criar enviando um vídeo do seu aparelho não tem limite.
+          Sem conta, a figurinha leva o selo do site{MP4_SEAL ? ", e o vídeo baixado também" : ""}. Só conta o envio
+          que chega com som e a criação por link que funciona.
         </p>
         <p>
-          A conta com o WhatsApp confirmado ganha figurinhas grátis a mais por dia. Quem convida amigos pelo link da página
-          Convidar amigos, ou compartilhando figurinhas com a conta aberta, ganha mais grátis no dia em que cada convite vale,
-          com um teto por dia. O convite só vale quando a pessoa convidada confirma o WhatsApp dela e faz a primeira
-          figurinha, recebendo pelo bot ou publicando no site. As grátis de convite não viram
-          crédito, não tiram o selo e não acumulam para outro dia. Convites com números falsos ou repetidos podem ser
-          anulados.
+          O {PLAN_NAME} é comprado por Pix, por um período:{" "}
+          {PLAN_OPTIONS.map(
+            (option) => `${PLAN_LABEL[option].toLowerCase()}, ${formatBRL(planos[option].valor / 100)} por ${planos[option].dias} dias`,
+          ).join("; ")}
+          . Não há renovação nem cobrança automática: ao terminar o período, a conta volta aos limites grátis. Quem renova
+          antes do fim soma o novo período ao atual. Além dos limites maiores, o plano libera os pacotes pelo bot, dá
+          prioridade na fila e tira os anúncios do site. Os números acima são o limite de uso justo do plano. Exige conta
+          com o WhatsApp confirmado, e não pode ser transferido para outra conta.
         </p>
         <p>
-          A conta é necessária para comprar créditos e para montar pacotes, que o bot manda de uma vez no
-          WhatsApp. Créditos são comprados por Pix, em pacotes, sem assinatura, e não expiram. Eles não podem ser
-          trocados por dinheiro nem transferidos para outra conta. O extrato da conta mostra quando os créditos
-          entraram e em quais figurinhas foram usados, junto com as grátis do dia.
+          Créditos não são mais vendidos. Quem comprou continua com eles, sem prazo para vencer: cada envio pelo bot usa
+          1 crédito enquanto houver saldo (quem tem o plano não gasta créditos), e depois a conta volta aos limites
+          grátis. {convite.creditos > 0
+            ? `Quem convida um amigo ganha ${convite.creditos} créditos quando ele cria a conta e confirma um número de WhatsApp que ainda não tinha sido usado, até ${convite.teto} amigos. Convites com números falsos ou repetidos podem ser anulados. `
+            : ""}
+          Créditos não são trocados por dinheiro nem transferidos. O extrato da conta mostra quando entraram e onde
+          foram usados.
         </p>
         <p>
-          Como prevê o art. 49 do Código de Defesa do Consumidor, você pode desistir de uma compra de créditos em
-          até 7 dias depois do pagamento e receber de volta o valor dos créditos desse pacote que ainda não foram
-          usados. O pedido é feito pelo atendimento do Figurinhas com áudio, e o valor volta pelo mesmo Pix. Passado
-          esse prazo, créditos não são trocados por dinheiro. Se um Pix for pago e os créditos ainda não
-          aparecerem, eles entram na conta assim que o Asaas confirma o pagamento.
+          Como prevê o art. 49 do Código de Defesa do Consumidor, você pode desistir da compra do plano (ou de um pacote
+          de créditos comprado antes) em até 7 dias depois do pagamento. O pedido é feito pelo atendimento do Figurinhas
+          com áudio, e o valor volta pelo mesmo Pix; no caso de créditos, o valor dos que ainda não foram usados. Se um
+          Pix for pago e o plano não aparecer, ele entra na conta assim que o processador confirma o pagamento.
         </p>
       </LegalSection>
 
@@ -129,7 +133,7 @@ export default function TermosPage() {
       <LegalSection title="7. Suspensão da conta">
         <p>
           Podemos bloquear o uso por um número de WhatsApp ou suspender uma conta que descumpra estes Termos, tente
-          burlar a cota grátis ou sobrecarregue o serviço.
+          burlar os limites diários ou sobrecarregue o serviço.
         </p>
       </LegalSection>
 
@@ -150,7 +154,7 @@ export default function TermosPage() {
       <LegalSection title="9. Mudanças nestes Termos">
         <p>
           Quando estes Termos mudarem, a data no topo da página muda junto. Mudanças importantes, como preço ou
-          regras dos créditos, são avisadas no site antes de valer. Continuar usando o serviço depois disso
+          regras do plano, são avisadas no site antes de valer. Continuar usando o serviço depois disso
           significa aceitar a nova versão.
         </p>
       </LegalSection>

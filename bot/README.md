@@ -92,44 +92,31 @@ próprio para `AUTH_DIR`, `BOT_PRIORITY=1` e as mesmas outras variáveis. No pri
 celular do chip reserva. Localmente: copie `.env` para `.env.reserva`, troque `AUTH_DIR=./sessao-reserva` e
 `BOT_PRIORITY=1`, e rode `npm run start:reserva` (depois copie a pasta `sessao-reserva` para o servidor, se for o caso).
 
-## Créditos
+## Limites, plano e créditos
 
-Cada número recebe `FREE_PER_DAY` figurinhas com som grátis por dia (padrão 3, vira à meia-noite de Brasília),
-com selo. **Quem tem saldo gasta crédito primeiro**: cada figurinha com som usa 1 crédito da conta do site cujo
-celular é o número que pediu, sai sem selo e não mexe na cota grátis. Quando o saldo acaba, as grátis que ainda
-sobram no dia voltam, com selo. A conta com o WhatsApp confirmado ganha `ACCOUNT_EXTRA_PER_DAY` grátis a mais por
-dia, e quem convida ganha `INVITE_EXTRA` no dia em que cada convite vale, até `INVITE_EXTRA_MAX_PER_DAY` (veja o
-README do site). Na primeira figurinha entregue a uma conta convidada, o bot faz o convite valer
-(`Wallet.convertInvite`). O bot lê o
-número do chat (ou de `key.remoteJidAlt` nos chats `@lid`) e aceita o celular com e sem o 9. Créditos são
-comprados em `/creditos` no site (`sql/007_credits.sql`); o saldo é a soma de `credit_ledger`.
-Quando o número é de uma conta, cada grátis usada entra em `credit_ledger` com `reason = 'free'` e delta 0
-(`sql/009_free_stickers.sql`): aparece no extrato do site e conta na cota do dia mesmo depois de o bot reiniciar.
-Use o mesmo `FREE_PER_DAY` no bot e no site. Todo evento do PostHog leva `cota_base` com esse valor, para comparar
-períodos com cotas diferentes (o teste de 1 grátis por dia, no README do site).
+Os limites ficam na tabela `app_config` do site (`src/app-config.ts`, cache de 1 minuto): envios por dia sem conta,
+com conta e com o Plano Ilimitado, criações por link (contadas à parte, divididas com o site) e pacotes. Veja
+"Limites" no README do site. `FREE_PER_DAY`, `FREE_GUEST_PER_DAY`, `ACCOUNT_EXTRA_PER_DAY` e `INVITE_EXTRA*` não são
+mais lidas.
 
-**Sem conta, só `FREE_GUEST_PER_DAY` grátis por dia** (padrão 1, o mesmo no site; `cota_sem_conta` nos eventos). As
-outras saem depois de criar a conta e confirmar este WhatsApp, e quem confirma no mesmo dia fica com o que falta
-(`Billing.unlockable`). Para quem não tem conta, o convite para criar a conta fica no lugar da oferta "Quer sem o
-selo?": vai junto da última grátis, com o link de um toque (`origem=conta_gratis`, que termina na Carteira), ou no
-pedido seguinte. Esse link conta na mesma vez de 24 horas do aviso de limite: a pessoa não recebe dois links no dia.
+Ordem de cada envio (`src/credits.ts`): **plano** (não gasta crédito), **crédito** (1 por figurinha, até acabar),
+**envio grátis do dia**. A conta é a do site cujo celular confirmado é o número do chat (ou de `key.remoteJidAlt` nos
+chats `@lid`), com e sem o 9. Envios grátis e do plano de uma conta entram em `credit_ledger` com `reason = 'free'` e
+delta 0. Quando o saldo zera, o bot avisa uma vez e oferece o plano.
 
-- Só cobra o que chegou com som. Se o WhatsApp recusar o som ou o vídeo não tiver áudio, a figurinha sai de graça.
-- Confere a cota e o saldo antes de converter. Sem os dois, responde com o link para comprar. Quem ainda não tem
-  conta com este WhatsApp confirmado recebe o **link de um toque** (`Wallet.createLink`): cadastro com o número
-  preenchido e o WhatsApp confirmado sem código (veja o README do site). Número que não é celular do Brasil, ou
-  banco fora, recebe o link comum do cadastro.
-- Pacote: cobra figurinha por figurinha e para quando a cota e o saldo acabam, avisando quantas foram.
+- Só cobra o que chegou com som, e só conta a criação por link que entregou.
+- Pacotes: só com plano ou crédito (1 por figurinha).
+- Quem tem plano passa na frente na fila.
+- Quem tem plano recebe um aviso 3 dias antes de vencer, um no dia e um depois (`bot_notices`), só pelo número
+  principal, entre 9h e 20h de Brasília.
+- Quem ainda não tem conta com este WhatsApp confirmado recebe o **link de um toque** (`Wallet.createLink`). Número que
+  não é celular do Brasil, ou banco fora, recebe o link comum do cadastro.
 - Se o banco falhar ao descontar, a figurinha já entregue sai de graça e o erro vai para o log.
-- A cota fica no banco, como os outros limites por pessoa, e vale para os dois números (veja Número reserva).
-- O celular do cadastro não é verificado. Se duas contas têm o mesmo número, vale a de maior saldo.
 
 ## Selo e código de rastreio
 
-- **Selo**: toda figurinha grátis sai com o selo "Figurinhas com áudio" no canto (`assets/selo.png`, aplicado
-  pelo ffmpeg na conversão). Só a paga com crédito sai sem. Depois de cada figurinha com selo, a resposta do bot
-  oferece tirar o selo com créditos, com o link de `/creditos?de=bot` (ou do cadastro, para quem não tem conta);
-  num pacote, a oferta vai uma vez, no fim. `WATERMARK=off` desliga; `WATERMARK_FILE` troca a imagem (PNG 512×512
+- **Selo**: toda figurinha de quem não tem conta sai com o selo "Figurinhas com áudio" no canto (`assets/selo.png`, aplicado
+  pelo ffmpeg na conversão). Com conta, sai sem. Depois da primeira figurinha com selo, o bot oferece criar a conta. `WATERMARK=off` desliga; `WATERMARK_FILE` troca a imagem (PNG 512×512
   transparente). Para mudar o desenho, edite `assets/selo.svg` e rode `node scripts/render-watermark.mjs` na raiz
   do projeto.
 - **Rastreio**: cada envio leva um código aleatório no EXIF do WebP (`sticker-pack-id`), e o bot grava em
@@ -147,9 +134,10 @@ pedido seguinte. Esse link conta na mesma vez de 24 horas do aviso de limite: a 
 ## Eventos (PostHog)
 
 Com `POSTHOG_KEY` (a mesma chave do site) e `POSTHOG_HOST` (região do site), o bot manda: `figurinha_enviada_bot`
-(`com_selo`, `com_som`, `pagamento`: credito, gratis ou nada_sem_som, `origem`), `aviso_sem_selo_enviado`,
-`limite_gratis_mostrado` (`tinha_conta`), `whatsapp_confirmado`, `extra_gratis_usado` (`motivo`: conta ou convite)
-e `convite_convertido` (`quem_convidou`). Quem tem conta vai com o id da conta, o mesmo do
+(`com_marca`, `com_som`, `pagamento`: plano, credito, gratis ou nada_sem_som, `origem`), `aviso_sem_selo_enviado`,
+`limite_gratis_mostrado`, `limite_envio_atingido`, `limite_link_atingido`, `oferta_mostrada`,
+`convite_conta_mostrado`, `creditos_esgotados`, `pacote_enviado`, `plano_vencido`, `whatsapp_confirmado` e
+`convite_convertido` (`quem_convidou`). Quem tem conta vai com o id da conta, o mesmo do
 site. Quem não tem vai com um hash do número (`src/analytics.ts`), sem perfil de pessoa. O envio é em segundo
 plano e nunca segura a resposta.
 
@@ -172,7 +160,7 @@ plano e nunca segura a resposta.
   horas, e depois só "Amanhã tem mais.". O mesmo link em muitas conversas parece disparo em massa. Se o banco falhar,
   o aviso do selo não vai.
 - Não grava conversas nem o número em texto aberto (só o hash do rastreio, acima). Os limites por pessoa e a cota
-  grátis guardam o hash do número em `bot_hits`, apagado depois de 2 dias. O aviso do selo de uma vez guarda o mesmo
+  diária guardam o hash do número em `bot_hits`, apagado depois de 2 dias. O aviso do selo de uma vez guarda o mesmo
   hash em `bot_notices`, sem prazo. Os logs mostram só resultado e tempo.
 - As 40 últimas figurinhas convertidas ficam em memória, para não converter de novo.
 

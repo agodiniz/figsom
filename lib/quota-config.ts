@@ -1,10 +1,16 @@
 /**
- * Cotas grátis por dia, que só o servidor conhece (lib/free-quota.ts lê o ambiente). O layout as entrega ao navegador
- * por <QuotaConfig>; até lá valem os padrões de lib/free-quota.ts.
+ * Limites e preços que só o servidor conhece (lib/public-config.ts). O layout entrega ao navegador por <QuotaConfig>;
+ * até lá valem os padrões.
  */
-export type QuotaConfig = { guestPerDay: number; accountPerDay: number }
+import type { Plan, PlanOption } from "@/lib/app-config"
 
-let current: QuotaConfig = { guestPerDay: 1, accountPerDay: 5 }
+export type QuotaConfig = { guestPerDay: number; accountPerDay: number; planos: Record<PlanOption, Plan> }
+
+let current: QuotaConfig = {
+  guestPerDay: 1,
+  accountPerDay: 5,
+  planos: { mensal: { valor: 990, dias: 30 }, trimestral: { valor: 1990, dias: 90 }, anual: { valor: 4990, dias: 365 } },
+}
 
 export function setQuotaConfig(config: QuotaConfig) {
   current = config

@@ -109,7 +109,12 @@ const nextConfig: NextConfig = {
   // O extrato passou a morar na Carteira, e o feed saiu da home (buscas compartilhadas continuam valendo).
   // Quem tem o cookie da sessão e abre / cai em /criar (lib/session-entry.ts). A busca (?q, ?categoria) vem antes.
   async redirects() {
-    return [{ source: "/creditos/extrato", destination: "/carteira", permanent: true }, ...rootEntryRedirects()]
+    return [
+      { source: "/creditos/extrato", destination: "/carteira", permanent: true },
+      // A compra de créditos virou a tela do plano. A query (origem, UTM) segue junto: links antigos do bot caem certo.
+      { source: "/creditos", destination: "/plano", permanent: false },
+      ...rootEntryRedirects(),
+    ]
   },
   async rewrites() {
     return [

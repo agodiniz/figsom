@@ -8,106 +8,101 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { CheckIcon } from "@/components/icons/check"
 import { ChevronRightIcon } from "@/components/icons/chevron-right"
 import { CircleCheckIcon } from "@/components/icons/circle-check"
-import { CalendarXIcon, InfinityIcon, StickerIcon, ZapIcon } from "@/components/icons/custom"
 import { RotateCCWIcon } from "@/components/icons/rotate-ccw"
+import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { CREDIT_PACKAGES, discountPercent, findCreditPackage, pricePerCredit, type CreditPackage } from "@/lib/credit-packages"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
-import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
-import { tagBotRequest } from "@/lib/bot-ref"
-import { clearPendingSticker, readPendingSticker } from "@/lib/pending-sticker"
-import { useNeedsPhoneConfirm } from "@/hooks/use-phone-status"
-import { openConfirmPrompt } from "@/lib/phone-status"
-import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { track } from "@/lib/analytics"
-import { readOrigem } from "@/lib/bot-attribution"
+import type { Plan, PlanOption } from "@/lib/app-config"
 import { authClient } from "@/lib/auth-client"
+import { tagBotRequest } from "@/lib/bot-ref"
 import { formatBRL } from "@/lib/format"
-import {
-  clearPendingPix,
-  isPixOver,
-  readPendingPix,
-  savePendingPix,
-  takeRecharge,
-  type PendingPix,
-} from "@/lib/pending-pix"
+import { clearPendingPix, isPixOver, readPendingPix, savePendingPix, type PendingPix } from "@/lib/pending-pix"
+import { clearPendingSticker, readPendingSticker } from "@/lib/pending-sticker"
+import { openConfirmPrompt } from "@/lib/phone-status"
+import { findOfferPoint, monthlyCents, PLAN_LABEL, PLAN_NAME, PLAN_OPTIONS, type OfferPoint } from "@/lib/plan-options"
 import { cn } from "@/lib/utils"
+import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 
 type OrderStatus = "PENDING" | "PAID" | "EXPIRED" | "REFUNDED" | "FAILED"
 
 type Checkout =
   | { phase: "creating" }
+  | { phase: "confirm" }
   | { phase: "error"; message: string }
   | { phase: "waiting"; orderId: string; brCode: string; qrCode: string; expiresAt: string }
-  | { phase: "paid"; balance: number | null }
+  | { phase: "paid"; until: string | null }
   | { phase: "expired" }
 
 const POLL_MS = 4000
 
 /**
- * Opções de créditos. Tocar numa opção abre o Pix, que espera o pagamento e confirma sozinho.
- * Fechar o Pix sem pagar cancela o pedido aqui (o provedor não cancela o Pix sozinho). Sair da página ou do app não
- * cancela: o Pix fica guardado no aparelho e reabre com o mesmo QR Code.
- * Sem conta (`signedIn` false), os preços aparecem do mesmo jeito; tocar num pacote leva ao cadastro e volta com ele
- * escolhido (`?pacote=`).
+ * A oferta do Plano Ilimitado, a mesma em todo lugar: quem chega diz de onde veio (`?ponto=`). Tocar numa opção abre o
+ * Pix, que espera o pagamento e confirma sozinho. Fechar sem pagar cancela o pedido aqui; sair da página ou do app não
+ * cancela, o Pix fica guardado no aparelho. Sem conta, tocar numa opção leva ao cadastro e volta com ela escolhida.
  */
-export function CreditStore({ signedIn }: { signedIn: boolean }) {
+export function PlanStore({
+  signedIn,
+  active,
+  plans,
+}: {
+  signedIn: boolean
+  /** Já tem plano valendo: comprar soma o período ao fim dele. */
+  active: boolean
+  plans: Record<PlanOption, Plan>
+}) {
   const router = useRouter()
-  const [selected, setSelected] = useState<CreditPackage | null>(null)
+  const [selected, setSelected] = useState<PlanOption | null>(null)
+  const [point, setPoint] = useState<OfferPoint>("perfil")
   const [resume, setResume] = useState<PendingPix | null>(null)
   const pendingOrder = useRef<string | null>(null)
   const botDown = useBotDown()
   const { data: session } = authClient.useSession()
   const userId = session?.user.id ?? null
-
   const visitTracked = useRef(false)
 
-  // Uma vez por visita: de onde veio (bot, menu, home…) e quem voltou do cadastro com um pacote escolhido.
-  // UTM e origem ficam na URL: o $pageview do PostHog pode sair depois deste efeito.
+  // Uma vez por visita: de onde veio e quem voltou do cadastro com uma opção escolhida. O UTM fica na URL, para o
+  // $pageview do PostHog.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    const origin = findOfferPoint(params.get("ponto"))
     if (!visitTracked.current) {
       visitTracked.current = true
-      const fromBot = params.get("de") === "bot" || params.get("utm_medium") === "bot"
-      const origem = readOrigem(params.get("origem")) ?? (fromBot ? "bot" : "site")
-      const pacote = findCreditPackage(params.get("pacote"))?.id ?? null
-      track("creditos_visitado", { origem, logado: signedIn, pacote })
-      if (fromBot) track("link_creditos_do_bot_aberto", { origem, logado: signedIn })
+      track("oferta_mostrada", { ponto: origin, tem_conta: signedIn })
+      if (params.get("de") === "bot") track("link_creditos_do_bot_aberto", { origem: params.get("origem"), logado: signedIn })
     }
-    const chosen = signedIn ? findCreditPackage(params.get("pacote")) : null
-    if (chosen) queueMicrotask(() => setSelected((current) => current ?? chosen))
-    if (params.has("de") || params.has("pacote")) {
+    const chosen = PLAN_OPTIONS.find((option) => option === params.get("opcao")) ?? null
+    queueMicrotask(() => {
+      setPoint(origin)
+      if (signedIn && chosen) setSelected((current) => current ?? chosen)
+    })
+    if (params.has("de") || params.has("opcao")) {
       params.delete("de")
-      params.delete("pacote")
+      params.delete("opcao")
       const query = params.toString()
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`)
     }
   }, [signedIn])
 
-  function choose(option: CreditPackage) {
-    track("pacote_escolhido", { pacote: option.id, valor: option.amountCents / 100, logado: signedIn })
+  useEffect(() => {
+    if (!userId) return
+    const pending = readPendingPix(userId)
+    if (!pending) return
+    queueMicrotask(() => {
+      setResume(pending)
+      setSelected((current) => current ?? pending.option)
+    })
+  }, [userId])
+
+  function choose(option: PlanOption) {
+    track("oferta_clicada", { ponto: point, opcao: option, tem_conta: signedIn })
     if (!signedIn) {
-      router.push(`/cadastro?volta=${encodeURIComponent(`/creditos?pacote=${option.id}`)}`)
+      router.push(`/cadastro?volta=${encodeURIComponent(`/plano?ponto=${point}&opcao=${option}`)}`)
       return
     }
     setSelected(option)
   }
-
-  useEffect(() => {
-    if (!userId) return
-    const pending = readPendingPix(userId)
-    const pendingPack = pending ? findCreditPackage(pending.packageId) : null
-    const recharge = findCreditPackage(takeRecharge())
-    queueMicrotask(() => {
-      if (pending && pendingPack) {
-        setResume(pending)
-        setSelected((current) => current ?? pendingPack)
-      } else if (recharge) {
-        setSelected((current) => current ?? recharge)
-      }
-    })
-  }, [userId])
 
   function close() {
     setSelected(null)
@@ -122,10 +117,10 @@ export function CreditStore({ signedIn }: { signedIn: boolean }) {
 
   async function cancel(orderId: string) {
     try {
-      const response = await fetch(`/api/creditos/pix?pedido=${orderId}`, { method: "DELETE", keepalive: true })
-      const data = (await response.json().catch(() => null)) as { order?: { status: OrderStatus; credits: number } } | null
+      const response = await fetch(`/api/plano/pix?pedido=${orderId}`, { method: "DELETE", keepalive: true })
+      const data = (await response.json().catch(() => null)) as { order?: { status: OrderStatus } } | null
       if (data?.order?.status === "PAID") {
-        toast.success(`Pagamento confirmado: ${data.order.credits} créditos na sua carteira.`)
+        toast.success(`Pagamento confirmado: ${PLAN_NAME} ativo.`)
         notifyCreditsChanged()
         router.refresh()
       } else if (response.ok) {
@@ -136,29 +131,74 @@ export function CreditStore({ signedIn }: { signedIn: boolean }) {
     }
   }
 
+  const monthly = monthlyCents(plans.mensal)
+
   return (
     <>
       {botDown ? (
         <p data-testid="bot-down-store" className="rounded-2xl bg-[#FFF3D6] p-4 text-sm leading-relaxed text-[#5c3d00]">
-          Nosso número do WhatsApp está fora do ar e ainda não temos previsão de volta. Você pode comprar, mas os créditos só poderão ser usados
-          quando ele voltar. Eles não expiram.
+          Nosso número do WhatsApp está fora do ar e ainda não temos previsão de volta. O prazo do plano corre mesmo assim.
         </p>
       ) : null}
-      <ul className="grid gap-3" aria-label="Opções de créditos">
-        {CREDIT_PACKAGES.map((option) => (
-          <li key={option.id} className={cn(option.featured && "pt-3")}>
-            <CreditOption option={option} onSelect={() => choose(option)} />
-          </li>
-        ))}
+      <ul className="grid gap-3" aria-label="Opções do plano">
+        {PLAN_OPTIONS.map((option) => {
+          const plan = plans[option]
+          const price = formatBRL(plan.valor / 100)
+          const perMonth = monthlyCents(plan)
+          const saving = monthly > 0 ? Math.round((1 - perMonth / monthly) * 100) : 0
+          const featured = option === "anual"
+          return (
+            <li key={option} className={cn(featured && "pt-3")}>
+              <button
+                type="button"
+                data-testid={`plan-${option}`}
+                onClick={() => choose(option)}
+                aria-label={`${active ? "Renovar" : "Assinar"} ${PLAN_LABEL[option].toLowerCase()} por ${price}`}
+                className={cn(
+                  "group relative flex w-full items-center gap-3 rounded-[1.5rem] bg-white p-4 text-left outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-[#25D366] sm:gap-4 sm:p-5",
+                  featured
+                    ? "shadow-[0_14px_40px_-24px_rgba(0,128,105,0.9)] ring-2 ring-[#25D366]"
+                    : "shadow-[0_10px_30px_-22px_rgba(17,27,33,0.6)] ring-1 ring-[#111B21]/8",
+                )}
+              >
+                {featured ? (
+                  <span className="absolute -top-3 left-5 rounded-full bg-[#25D366] px-3 py-1 text-xs font-bold tracking-wide text-[#103928] uppercase">
+                    Mais barato por mês
+                  </span>
+                ) : null}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-bold">{PLAN_LABEL[option]}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-[#111B21]/65">
+                    {plan.dias} dias
+                    {saving > 0 ? (
+                      <span className="rounded-full bg-[#E6FFDA] px-2 py-0.5 text-xs font-bold text-[#008069]">
+                        {formatBRL(perMonth / 100)} por mês
+                      </span>
+                    ) : null}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-xl font-bold text-[#103928] sm:text-2xl">{price}</span>
+                  <span className="text-xs font-semibold text-[#111B21]/55">no Pix</span>
+                </span>
+                <span className="-mr-1 shrink-0 text-[#111B21]/35 transition-colors group-hover:text-[#008069]" aria-hidden="true">
+                  <AnimatedIcon icon={ChevronRightIcon} size={20} />
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
       <Dialog open={selected !== null} onOpenChange={(open) => !open && close()}>
         <DialogContent>
           {selected ? (
             <PixCheckout
-              key={selected.id}
+              key={selected}
               option={selected}
+              plan={plans[selected]}
+              point={point}
               userId={userId}
-              resume={resume?.packageId === selected.id ? resume : null}
+              resume={resume?.option === selected ? resume : null}
               onPending={(orderId) => {
                 pendingOrder.current = orderId
               }}
@@ -171,58 +211,20 @@ export function CreditStore({ signedIn }: { signedIn: boolean }) {
   )
 }
 
-function CreditOption({ option, onSelect }: { option: CreditPackage; onSelect: () => void }) {
-  const discount = discountPercent(option)
-  const price = formatBRL(option.amountCents / 100)
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-label={`${option.credits} créditos por ${price}`}
-      className={cn(
-        "group relative flex w-full items-center gap-3 rounded-[1.5rem] bg-white p-4 text-left outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-[#25D366] sm:gap-4 sm:p-5",
-        option.featured
-          ? "shadow-[0_14px_40px_-24px_rgba(0,128,105,0.9)] ring-2 ring-[#25D366]"
-          : "shadow-[0_10px_30px_-22px_rgba(17,27,33,0.6)] ring-1 ring-[#111B21]/8",
-      )}
-    >
-      {option.featured ? (
-        <span className="absolute -top-3 left-5 rounded-full bg-[#25D366] px-3 py-1 text-xs font-bold tracking-wide text-[#103928] uppercase">
-          Mais escolhido
-        </span>
-      ) : null}
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg font-bold">{option.credits} créditos</span>
-        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-[#111B21]/65">
-          {formatBRL(pricePerCredit(option))} por figurinha
-          {discount > 0 ? (
-            <span className="rounded-full bg-[#E6FFDA] px-2 py-0.5 text-xs font-bold text-[#008069]">
-              economize {discount}%
-            </span>
-          ) : null}
-        </span>
-      </span>
-      <span className="shrink-0 text-right">
-        <span className="block text-xl font-bold text-[#103928] sm:text-2xl">{price}</span>
-        <span className="text-xs font-semibold text-[#111B21]/55">no Pix</span>
-      </span>
-      <span className="-mr-1 shrink-0 text-[#111B21]/35 transition-colors group-hover:text-[#008069]" aria-hidden="true">
-        <AnimatedIcon icon={ChevronRightIcon} size={20} />
-      </span>
-    </button>
-  )
-}
-
 function PixCheckout({
   option,
+  plan,
+  point,
   userId,
   resume,
   onPending,
   onDone,
 }: {
-  option: CreditPackage
+  option: PlanOption
+  plan: Plan
+  point: OfferPoint
   userId: string | null
-  /** Pix deste pacote que ficou esperando: reabre o mesmo QR Code em vez de gerar outro. */
+  /** Pix desta opção que ficou esperando: reabre o mesmo QR Code em vez de gerar outro. */
   resume: PendingPix | null
   onPending: (orderId: string | null) => void
   onDone: () => void
@@ -254,12 +256,16 @@ function PixCheckout({
     setCheckout({ phase: "creating" })
     setCopied(false)
     try {
-      const response = await fetch("/api/creditos/pix", {
+      const response = await fetch("/api/plano/pix", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pacote: option.id }),
+        body: JSON.stringify({ opcao: option, ponto: point }),
       })
       const data = await response.json().catch(() => ({}))
+      if (data.confirmar) {
+        setCheckout({ phase: "confirm" })
+        return
+      }
       if (!response.ok || !data.pix) {
         setCheckout({ phase: "error", message: data.error ?? "Não deu para gerar o Pix agora." })
         return
@@ -269,8 +275,7 @@ function PixCheckout({
         savePendingPix({
           userId,
           orderId: data.order.id,
-          packageId: option.id,
-          credits: option.credits,
+          option,
           brCode: data.pix.brCode,
           qrCode: data.pix.qrCode,
           expiresAt: data.pix.expiresAt,
@@ -286,7 +291,7 @@ function PixCheckout({
     } catch {
       setCheckout({ phase: "error", message: "Sem conexão. Confere a internet e tenta de novo." })
     }
-  }, [option.id, option.credits, userId])
+  }, [option, point, userId])
 
   useEffect(() => {
     if (started.current) return
@@ -313,13 +318,13 @@ function PixCheckout({
       if (stopped || busy) return
       busy = true
       try {
-        const response = await fetch(`/api/creditos/pix?pedido=${orderId}`, { cache: "no-store" })
+        const response = await fetch(`/api/plano/pix?pedido=${orderId}`, { cache: "no-store" })
         if (!response.ok) return
-        const data = (await response.json()) as { order: { status: OrderStatus }; balance: number }
+        const data = (await response.json()) as { order: { status: OrderStatus }; plan: { until: string | null } }
         if (stopped) return
         if (data.order.status === "PAID") {
           clearPendingPix(waitingOrder)
-          setCheckout({ phase: "paid", balance: data.balance })
+          setCheckout({ phase: "paid", until: data.plan.until })
           notifyCreditsChanged()
           router.refresh()
         } else if (data.order.status !== "PENDING" || isPixOver(limit)) {
@@ -354,7 +359,8 @@ function PixCheckout({
     }
   }
 
-  const price = formatBRL(option.amountCents / 100)
+  const price = formatBRL(plan.valor / 100)
+  const name = `${PLAN_NAME} ${PLAN_LABEL[option].toLowerCase()}`
 
   if (checkout.phase === "paid") {
     return (
@@ -364,8 +370,7 @@ function PixCheckout({
         </span>
         <DialogTitle className="text-xl font-bold">Pagamento confirmado!</DialogTitle>
         <DialogDescription>
-          {option.credits} créditos entraram na sua carteira.
-          {checkout.balance !== null ? ` Saldo agora: ${checkout.balance} créditos.` : null}
+          {PLAN_NAME} ativo{checkout.until ? ` até ${formatDay(checkout.until)}` : ""}.
         </DialogDescription>
         <PendingStickerAction onDone={onDone} />
       </div>
@@ -375,11 +380,11 @@ function PixCheckout({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-center text-xl font-bold">
-          {option.credits} créditos por {price}
+        <DialogTitle className="px-8 text-center text-xl font-bold text-balance">
+          {name} por {price}
         </DialogTitle>
         <DialogDescription className="text-center">
-          Pague com Pix. Os créditos entram assim que o banco confirmar.
+          Pague com Pix. O plano vale assim que o banco confirmar, por {plan.dias} dias. Não renova sozinho.
         </DialogDescription>
       </DialogHeader>
 
@@ -387,6 +392,25 @@ function PixCheckout({
         <div className="grid justify-items-center gap-3 py-4" aria-live="polite">
           <div className="size-52 animate-pulse rounded-2xl bg-black/5" />
           <p className="text-sm text-muted-foreground">Gerando o Pix…</p>
+        </div>
+      ) : null}
+
+      {checkout.phase === "confirm" ? (
+        <div className="grid gap-3" role="alert">
+          <p className="rounded-2xl bg-[#FFF3D6] p-4 text-sm leading-relaxed text-[#5c3d00]">
+            Antes de pagar, confirme o seu WhatsApp. É por ele que o nosso número reconhece o seu plano.
+          </p>
+          <Button
+            type="button"
+            data-testid="plan-confirm-whatsapp"
+            className="h-12"
+            onClick={() => {
+              onDone()
+              openConfirmPrompt()
+            }}
+          >
+            Confirmar meu WhatsApp
+          </Button>
         </div>
       ) : null}
 
@@ -445,40 +469,17 @@ function PixCheckout({
   )
 }
 
-/**
- * Depois do Pix pago: quem veio do editor sem grátis nem saldo (lib/pending-sticker.ts) recebe a figurinha que estava
- * esperando com um toque. Sem figurinha guardada, só o lembrete de pedir pelo bot.
- */
+/** Depois do Pix pago: quem veio do editor recebe a figurinha que estava esperando com um toque. */
 function PendingStickerAction({ onDone }: { onDone: () => void }) {
   const botDown = useBotDown()
   const botNumber = useBotNumber()
   const [stickerId] = useState(readPendingSticker)
-  const needsConfirm = useNeedsPhoneConfirm()
   const href = stickerId && !botDown ? soundStickerChatHref(stickerId, botNumber) : null
-  if (needsConfirm) {
-    // Conta nova (veio da oferta sem conta): o bot só usa os créditos de um WhatsApp confirmado na conta.
-    return (
-      <>
-        <p className="text-sm text-[#111B21]/65">
-          Falta um passo: ative seu WhatsApp na conta para os créditos valerem no nosso número.
-        </p>
-        <Button type="button" data-testid="paid-confirm-whatsapp" className="mt-1 h-12 w-full" onClick={openConfirmPrompt}>
-          Ativar meu WhatsApp
-        </Button>
-        <Button type="button" variant="ghost" className="h-11 w-full" onClick={onDone}>
-          Depois
-        </Button>
-      </>
-    )
-  }
   if (!stickerId || !href) {
     return (
-      <>
-        <p className="text-sm text-[#111B21]/65">Peça pelo bot no WhatsApp: cada figurinha com som usa 1 crédito.</p>
-        <Button type="button" className="mt-1 h-11 w-full" onClick={onDone}>
-          Pronto
-        </Button>
-      </>
+      <Button type="button" className="mt-1 h-11 w-full" onClick={onDone}>
+        Pronto
+      </Button>
     )
   }
   return (
@@ -499,7 +500,6 @@ function PendingStickerAction({ onDone }: { onDone: () => void }) {
         <WhatsappIcon className="size-6" />
         Receber a figurinha no WhatsApp
       </a>
-      <p className="text-sm text-[#111B21]/65">A figurinha que você criou chega com som e sem selo, usando 1 crédito.</p>
       <Button type="button" variant="ghost" className="h-11 w-full" onClick={onDone}>
         Pronto
       </Button>
@@ -513,54 +513,6 @@ function formatTime(iso: string) {
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
 }
 
-const PERKS = [
-  { icon: StickerIcon, title: "Sem selo", text: "Toda figurinha sai limpa enquanto tiver crédito." },
-  { icon: ZapIcon, title: "Pix cai na hora", text: "Os créditos entram em segundos." },
-  { icon: CalendarXIcon, title: "Sem assinatura", text: "Paga uma vez, sem cobrança todo mês." },
-  { icon: InfinityIcon, title: "Nunca expiram", text: "Use quando quiser." },
-]
-
-/** Os avisos de baixo, iguais em toda compra. */
-export function CreditPerks({ tone = "light" }: { tone?: "light" | "dark" }) {
-  const dark = tone === "dark"
-  return (
-    <ul className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-      {PERKS.map((perk) => (
-        <li
-          key={perk.title}
-          className={cn(
-            "grid content-start justify-items-center gap-1.5 rounded-2xl p-3",
-            dark ? "bg-white/8 ring-1 ring-white/10" : "bg-white/60 ring-1 ring-[#111B21]/6",
-          )}
-        >
-          <span
-            className={cn(
-              "grid size-9 place-items-center rounded-full",
-              dark ? "bg-[#25D366] text-[#103928]" : "bg-[#E6FFDA] text-[#008069]",
-            )}
-            aria-hidden="true"
-          >
-            <AnimatedIcon icon={perk.icon} size={18} />
-          </span>
-          <span className="text-sm leading-tight font-semibold">{perk.title}</span>
-          <span className={cn("hidden text-xs sm:block", dark ? "text-white/65" : "text-[#111B21]/60")}>{perk.text}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** Como o crédito é gasto: vale para a carteira e para a compra. Igual à regra do bot (bot/src/credits.ts). */
-export function CreditRule({ tone = "light" }: { tone?: "light" | "dark" }) {
-  return (
-    <p
-      className={cn(
-        "rounded-2xl p-4 text-sm leading-relaxed",
-        tone === "dark" ? "bg-white/8 text-white/80" : "bg-[#E6FFDA] text-[#103928]",
-      )}
-    >
-      Enquanto você tem créditos, cada figurinha usa 1 crédito e sai <strong className="font-semibold">sem selo</strong>.
-      As grátis do dia voltam, com selo, quando o saldo acaba.
-    </p>
-  )
+function formatDay(iso: string) {
+  return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })
 }

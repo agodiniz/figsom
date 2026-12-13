@@ -8,13 +8,15 @@ import { needsWatermark, type Account } from '../src/credits.ts';
 import { isTraceId, newTraceId, requesterHash } from '../src/trace.ts';
 import { addStickerMetadata, inspectWebp, readStickerMetadata } from '../src/webp.ts';
 
-const account = (balance: number): Account => ({ userId: 'u1', balance, freeToday: 0 });
+const account = (balance: number): Account => ({ userId: 'u1', balance, freeToday: 0, plan: false });
 
-test('selo em toda grátis; só a figurinha paga com crédito sai sem', () => {
-  assert.equal(needsWatermark({ kind: 'free', left: 3, source: 'base' }), true);
-  assert.equal(needsWatermark({ kind: 'free', left: 3, account: account(0), source: 'base' }), true);
-  assert.equal(needsWatermark({ kind: 'credit', account: account(2) }), false);
-  assert.equal(needsWatermark({ kind: 'none', hasAccount: true }), true);
+test('selo só em quem não tem conta: conta grátis, plano e crédito saem sem', () => {
+  const account = { userId: 'u', balance: 0, freeToday: 0, plan: false };
+  assert.equal(needsWatermark({ kind: 'free', left: 1 }), true);
+  assert.equal(needsWatermark({ kind: 'none', hasAccount: false, used: 1 }), true);
+  assert.equal(needsWatermark({ kind: 'free', left: 1, account }), false);
+  assert.equal(needsWatermark({ kind: 'plan', account }), false);
+  assert.equal(needsWatermark({ kind: 'credit', account }), false);
 });
 
 test('com selo, o overlay vem depois da redução do degrau', () => {

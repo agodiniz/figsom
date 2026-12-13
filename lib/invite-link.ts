@@ -12,17 +12,17 @@ export const INVITE_PARAM = "c"
 
 export type InviteOffer = {
   code: string
-  /** Grátis a mais para quem convida, no dia em que o convite vale (INVITE_EXTRA). */
-  perInvite: number
-  /** Grátis a mais por dia para a pessoa convidada que confirma o WhatsApp (ACCOUNT_EXTRA_PER_DAY). */
-  accountExtra: number
+  /** Créditos para quem convida quando a pessoa convidada confirma o WhatsApp. */
+  credits: number
+  /** Envios por dia de quem tem conta. */
+  accountPerDay: number
 }
 
 let current: InviteOffer | null = null
 const listeners = new Set<() => void>()
 
 export function setInviteOffer(offer: InviteOffer | null) {
-  if (offer?.code === current?.code && offer?.perInvite === current?.perInvite) return
+  if (offer?.code === current?.code && offer?.credits === current?.credits) return
   current = offer
   for (const listener of listeners) listener()
 }
@@ -45,8 +45,8 @@ export function isInviteOffer(value: unknown): value is InviteOffer {
   const offer = value as InviteOffer | null
   return (
     typeof offer?.code === "string" &&
-    typeof offer.perInvite === "number" &&
-    typeof offer.accountExtra === "number"
+    typeof offer.credits === "number" &&
+    typeof offer.accountPerDay === "number"
   )
 }
 

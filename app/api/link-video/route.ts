@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server"
 import { io } from "next/cache"
 import { unstable_rethrow } from "next/navigation"
+import { appConfig } from "@/lib/app-config"
+import { getCurrentUser } from "@/lib/auth"
 import { MAX_UPLOAD_BYTES } from "@/lib/constants"
+import { DEVICE_COOKIE, newDevice, readDevice, takeLink, type LinkSlot } from "@/lib/link-quota"
+import { planStatus } from "@/lib/plan"
+import { phoneStatus } from "@/lib/phone-confirmation"
+import { clientAddress } from "@/lib/rate-limit"
 import { findLinkVideos, LINK_USER_AGENT, LinkVideoError, type LinkCandidate } from "@/lib/link-video"
 import { blockBots } from "@/lib/bot-check"
 import { safeErrorMessage } from "@/lib/sanitize"
@@ -14,6 +20,9 @@ export const maxDuration = 60
 /**
  * Busca o vídeo de um link de TikTok ou Instagram e repassa ao navegador, que corta e
  * enquadra como num upload. Nada é gravado: o arquivo passa direto em stream.
+ *
+ * Criar a partir de link tem um limite por dia (app_config: links_dia_*). Só conta o que dá certo: link inválido nem
+ * chega à contagem, e a vaga volta quando nenhuma fonte entrega o vídeo.
  */
 export async function POST(request: Request) {
   await io()
@@ -33,6 +42,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: pausedPlatformMessage(link.platform) }, { status: 422 })
   }
 
+  const quota = await reserve(request)
+  if (!quota.ok) return quota.response
+
   let tooBig = false
   // Por que cada fonte falhou, em códigos ("yt-dlp:bloqueado"). Vai na resposta e o navegador manda no link_falhou.
   const failures: string[] = []
@@ -49,7 +61,7 @@ export async function POST(request: Request) {
         fail("download", upstream)
         continue
       }
-      return new NextResponse(capped(upstream.body!, MAX_UPLOAD_BYTES), {
+      return quota.cookie(new NextResponse(capped(upstream.body!, MAX_UPLOAD_BYTES), {
         headers: {
           "Content-Type": "video/mp4",
           ...(upstream.headers.get("content-length")
@@ -58,27 +70,105 @@ export async function POST(request: Request) {
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
         },
-      })
+      }))
     }
   } catch (error) {
     unstable_rethrow(error)
     if (error instanceof LinkVideoError) {
-      return NextResponse.json({ error: error.message, motivo: motivo() }, { status: 422 })
+      await quota.release()
+      return quota.cookie(NextResponse.json({ error: error.message, motivo: motivo() }, { status: 422 }))
     }
     console.error("link-video failed", safeErrorMessage(error))
   }
 
+  await quota.release()
   if (tooBig) {
-    return NextResponse.json({ error: "Esse vídeo passa de 100 MB. Tenta um vídeo mais curto." }, { status: 413 })
+    return quota.cookie(
+      NextResponse.json({ error: "Esse vídeo passa de 100 MB. Tenta um vídeo mais curto." }, { status: 413 }),
+    )
   }
   const hint =
     link.platform === "instagram"
       ? "Confira se o post é público (conta privada não dá)."
       : "Confira se o link está certo e o vídeo é público."
-  return NextResponse.json(
-    { error: `Não consegui pegar esse vídeo do ${VIDEO_PLATFORM_NAME[link.platform]}. ${hint}`, motivo: motivo() },
-    { status: 422 },
+  return quota.cookie(
+    NextResponse.json(
+      { error: `Não consegui pegar esse vídeo do ${VIDEO_PLATFORM_NAME[link.platform]}. ${hint}`, motivo: motivo() },
+      { status: 422 },
+    ),
   )
+}
+
+/**
+ * Reserva a criação de hoje. Com conta, conta por conta; sem conta, por aparelho (cookie assinado) e, por baixo, por
+ * IP, que é o que segura quem apaga o cookie. Conta sem o WhatsApp confirmado também entra no teto por IP, para que
+ * criar contas não vire um jeito de passar do limite.
+ */
+async function reserve(request: Request) {
+  const user = await getCurrentUser(request.headers)
+  const { links } = await appConfig()
+  const subjects: { subject: string; max: number }[] = []
+  let fresh: string | null = null
+  let max: number
+  let plan = false
+  const address = `ip:${clientAddress(request.headers)}`
+
+  if (user) {
+    const [status, phone] = await Promise.all([
+      planStatus(user.id).catch(() => null),
+      phoneStatus(user.id).catch(() => null),
+    ])
+    plan = Boolean(status?.active)
+    max = plan ? links.plano : links.comConta
+    subjects.push({ subject: `user:${user.id}`, max })
+    // O teto de quem não confirmou é o maior entre o da conta e o do IP, para uma casa com várias pessoas.
+    if (!plan && !phone?.verified) subjects.push({ subject: address, max: Math.max(links.ipSemConta, max) })
+  } else {
+    let device = readDevice(request.headers.get("cookie"))
+    if (!device) {
+      const created = newDevice()
+      device = created.id
+      fresh = created.cookie
+    }
+    max = links.semConta
+    subjects.push({ subject: `aparelho:${device}`, max }, { subject: address, max: links.ipSemConta })
+  }
+
+  const cookie = (response: NextResponse) => {
+    if (fresh) {
+      response.cookies.set(DEVICE_COOKIE, fresh, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 365 * 24 * 60 * 60,
+      })
+    }
+    return response
+  }
+
+  const taken: Extract<LinkSlot, { ok: true }>[] = []
+  const release = async () => {
+    await Promise.all(taken.map((slot) => slot.release()))
+  }
+  for (const { subject, max: limit } of subjects) {
+    const slot = await takeLink(subject, limit)
+    if (slot.ok) {
+      taken.push(slot)
+      continue
+    }
+    await release()
+    const error = plan
+      ? "Você chegou ao limite de uso justo de hoje. Amanhã libera de novo. Enviar um vídeo do celular continua sem limite."
+      : "Você já criou a partir de link hoje o quanto dava. Envie o vídeo da galeria, que não tem limite, ou volte amanhã."
+    return {
+      ok: false as const,
+      response: cookie(
+        NextResponse.json({ error, limite: true, temConta: Boolean(user), plano: plan, usados: max }, { status: 429 }),
+      ),
+    }
+  }
+  return { ok: true as const, release, cookie }
 }
 
 /** O vídeo em stream, "too-big", ou o motivo da falha em código ("http_403", "html", "rede"). */

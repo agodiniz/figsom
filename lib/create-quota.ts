@@ -1,24 +1,25 @@
-import { CREDIT_PACKAGES, findCreditPackage, type CreditPackage } from "@/lib/credit-packages"
 import type { CreditStatus } from "@/lib/credit-status"
 
 /**
- * O que o editor mostra sobre a cota antes de mandar a figurinha ao bot. Uma situação por vez, na ordem em que custa
- * menos para a pessoa: ativar a conta no WhatsApp (grátis a mais) vem antes de comprar.
+ * O que o editor mostra sobre a cota antes de mandar a figurinha ao bot. Uma situação por vez, na mesma ordem em que o
+ * bot cobra (bot/src/credits.ts): plano, crédito, envios grátis.
  *
  * - unknown: sessão ou saldo ainda carregando, ou a leitura falhou. Nada aparece.
  * - guest: sem conta. O site não sabe a cota (o bot conta pelo número); fica o convite para entrar que já existe.
- * - confirm: conta sem o WhatsApp confirmado. O bot a trata como sem conta e não usa os créditos dela.
- * - free: ainda há grátis hoje (saem com selo).
- * - credit: grátis acabaram, há saldo. A próxima usa 1 crédito e sai sem selo.
- * - empty: sem grátis e sem saldo. O bot responderia "Amanhã tem mais": aqui entra a oferta de créditos.
+ * - confirm: conta sem o WhatsApp confirmado. O bot a trata como sem conta.
+ * - plan: Plano Ilimitado valendo.
+ * - credit: há créditos antigos ou de convite. A próxima usa 1.
+ * - free: ainda há envios grátis hoje.
+ * - empty: sem envios hoje. Aqui entra a oferta do plano.
  */
 export type CreateQuota =
   | { kind: "unknown" }
   | { kind: "guest" }
-  | { kind: "confirm"; unlock: number; balance: number }
-  | { kind: "free"; left: number; perDay: number }
+  | { kind: "confirm"; unlock: number }
+  | { kind: "plan" }
   | { kind: "credit"; balance: number }
-  | { kind: "empty"; perDay: number; pack: CreditPackage }
+  | { kind: "free"; left: number; perDay: number }
+  | { kind: "empty"; perDay: number }
 
 export function createQuota(
   session: { pending: boolean; userId: string | null },
@@ -26,29 +27,21 @@ export function createQuota(
 ): CreateQuota {
   if (!session.userId) return session.pending ? { kind: "unknown" } : { kind: "guest" }
   if (!status || status.userId !== session.userId || !status.free) return { kind: "unknown" }
-  const { balance, free } = status
-  if (!free.verified) return { kind: "confirm", unlock: free.unlock, balance }
-  if (free.left > 0) return { kind: "free", left: free.left, perDay: free.perDay }
+  const { balance, free, plan } = status
+  if (!free.verified) return { kind: "confirm", unlock: free.unlock }
+  if (plan.active) return { kind: "plan" }
   if (balance > 0) return { kind: "credit", balance }
-  return { kind: "empty", perDay: free.perDay, pack: offerPackage(status) }
-}
-
-/** Pacote em destaque: o da última compra (a recarga), ou o menor, para a primeira compra pesar menos. */
-export function offerPackage(status: CreditStatus | null): CreditPackage {
-  return findCreditPackage(status?.recharge?.packageId) ?? cheapestPackage()
-}
-
-export function cheapestPackage(): CreditPackage {
-  return CREDIT_PACKAGES.reduce((low, pack) => (pack.amountCents < low.amountCents ? pack : low))
+  if (free.left > 0) return { kind: "free", left: free.left, perDay: free.perDay }
+  return { kind: "empty", perDay: free.perDay }
 }
 
 /**
- * Por que oferecer créditos antes de abrir o bot, ou null para seguir direto:
- * - sem_cota_conta: conta com o WhatsApp confirmado, sem grátis e sem saldo (o servidor sabe).
+ * Por que oferecer o plano antes de abrir o bot, ou null para seguir direto:
+ * - sem_cota_conta: conta com o WhatsApp confirmado, sem envios hoje e sem saldo (o servidor sabe).
  * - segundo_pedido: sem conta, ou com conta sem o WhatsApp confirmado (o bot trata como sem conta), e este aparelho
- *   já pediu hoje as `guestPerDay` grátis de quem não tem conta.
- * Quem ainda tem grátis ou saldo na conta segue direto, e também quem ainda não dá para saber (sessão ou saldo
- * carregando): oferecer a quem tem grátis seria pior que perder uma oferta.
+ *   já pediu hoje os envios de quem não tem conta.
+ * Quem ainda tem como enviar segue direto, e também quem ainda não dá para saber (sessão ou saldo carregando):
+ * oferecer a quem tem envio sobrando seria pior que perder uma oferta.
  */
 export type OfferReason = "sem_cota_conta" | "segundo_pedido"
 
@@ -66,11 +59,5 @@ export function quotaProps(quota: CreateQuota) {
   return { tem_conta: true, whatsapp_confirmado: true }
 }
 
-/** Origem dos links para a compra que saem da oferta (creditos_visitado.origem). */
-export const CREATE_OFFER_ORIGIN = "criar_sem_cota"
-
-/** Origem do link da linha de preço que fica embaixo do botão do WhatsApp. */
-export const PRICE_LINE_ORIGIN = "oferta_preco"
-
-/** Kill switch no PostHog: desligada, nenhum botão do bot oferece créditos. */
+/** Kill switch no PostHog: desligada, nenhum botão do bot oferece o plano. */
 export const CREATE_OFFER_FLAG = "oferta-creditos-criar"

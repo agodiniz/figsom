@@ -8,17 +8,17 @@ import { galleryStickerUrl } from "@/lib/whatsapp-share"
 
 /**
  * Convite logo depois de publicar, quando a pessoa está mais animada: manda a figurinha (ou, se for privada, o link de
- * convite) para um amigo no Zap. Só aparece com conta e com o convite ligado. A recompensa é grátis a mais no dia em
- * que o convite vale, nunca crédito.
+ * convite) para um amigo no Zap. Só aparece com conta e com o convite ligado. A recompensa são créditos, quando a
+ * pessoa convidada confirma o WhatsApp.
  */
 export function InviteNudge({ stickerId, isPrivate }: { stickerId: string; isPrivate: boolean }) {
   const offer = useInviteOffer()
-  if (!offer || offer.perInvite <= 0) return null
+  if (!offer || offer.credits <= 0) return null
 
   function send() {
     if (!offer) return
     const link = isPrivate ? `${window.location.origin}/convite/${offer.code}` : galleryStickerUrl(stickerId)
-    const gift = offer.accountExtra > 0 ? ` Cria a conta, confirma o Zap e ganha +${offer.accountExtra} grátis por dia.` : ""
+    const gift = ` Cria a conta, confirma o Zap e manda ${offer.accountPerDay} por dia de graça.`
     const text = isPrivate
       ? `Faz figurinha com som pro WhatsApp aqui, de graça: ${link}${gift}`
       : `Olha a figurinha com som que eu fiz. Faz a sua de graça: ${link}${gift}`
@@ -32,9 +32,8 @@ export function InviteNudge({ stickerId, isPrivate }: { stickerId: string; isPri
       className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-white p-4 ring-1 ring-[#111B21]/8"
     >
       <p className="min-w-48 flex-1 text-sm leading-relaxed text-[#111B21]/75">
-        <strong className="font-semibold text-[#111B21]">Mostra pra um amigo.</strong> Quando ele criar a conta e fizer a
-        primeira figurinha, você ganha <strong className="font-semibold text-[#111B21]">+{offer.perInvite} grátis</strong>{" "}
-        naquele dia.
+        <strong className="font-semibold text-[#111B21]">Mostra pra um amigo.</strong> Quando ele criar a conta e confirmar o
+        WhatsApp, você ganha <strong className="font-semibold text-[#111B21]">{offer.credits} créditos</strong>.
       </p>
       <button
         type="button"

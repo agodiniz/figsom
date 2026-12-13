@@ -634,6 +634,7 @@ function Editor() {
         duracao: Math.round(result.seconds * 10) / 10,
         velocidade: speed,
         logado,
+        com_marca: !logado,
         // A escolhida na hora de exportar: pública vai para o feed (feed_figurinha_publicada sai do servidor).
         visibilidade: visibility,
         rota: result.route,
@@ -803,7 +804,7 @@ function Editor() {
           if (file) void accept(file)
         }}
       >
-        <LinkRequest onFile={accept} busy={reading} />
+        <LinkRequest onFile={accept} onPickFile={() => inputRef.current?.click()} busy={reading} />
         <div className="my-5 flex items-center gap-3 text-sm text-[#111B21]/50" aria-hidden="true">
           <span className="h-px flex-1 bg-[#111B21]/10" />
           ou
