@@ -35,12 +35,12 @@ import { authClient } from "@/lib/auth-client"
 import { MAX_PUBLISH_THUMB_BYTES, MAX_PUBLISH_VIDEO_BYTES, MIN_DURATION_SECONDS } from "@/lib/constants"
 import { computeCrop } from "@/lib/crop"
 import { canWarmFfmpeg, startEditorPerf, type PerfSession } from "@/lib/editor/perf"
-import { runExport } from "@/lib/editor/run-export"
+import { runExport, type ExportStage } from "@/lib/editor/run-export"
 import { isIOSDevice } from "@/lib/export-plan"
 import { PUBLISHED_EVENT, publishForm, queueSticker, type StickerDraft } from "@/lib/publish-sticker"
 import { armReadySignal } from "@/lib/ready-signal"
 import { isValidTitle, sanitizeTitle } from "@/lib/sanitize"
-import { FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
+import { copySourceToMemory, errorCause, FILE_ACCEPT, validateSourceFile } from "@/lib/source-file"
 import { maxSelectionSeconds } from "@/lib/speed"
 import { changeSpeed, clampCover, initialTrim, type TrimState } from "@/lib/trim"
 import type { Visibility } from "@/lib/visibility"
@@ -159,8 +159,8 @@ function Editor() {
     [],
   )
 
-  function failSticker(erro: string, origem = videoOrigin(originLink)) {
-    track("figurinha_falhou", { erro, origem, logado })
+  function failSticker(erro: string, origem = videoOrigin(originLink), detail: Record<string, string> = {}) {
+    track("figurinha_falhou", { erro, origem, logado, ...detail })
   }
 
   /** Eventos de mudança no passo 1 saem só depois que a pessoa para de mexer. */
@@ -310,8 +310,12 @@ function Editor() {
     }
     setPickError(null)
     setReading(true)
+    let readProblem: string | null = null
     try {
-      const next = await readSource(file)
+      // O vídeo de um link já está na memória; o do aparelho é copiado antes que a leitura possa ser negada.
+      const local = link ? { file, problem: null } : await copySourceToMemory(file)
+      readProblem = local.problem
+      const next = await readSource(local.file)
       if (next.duration < MIN_DURATION_SECONDS) {
         URL.revokeObjectURL(next.url)
         setPickError("Esse vídeo é curto demais.")
@@ -344,10 +348,14 @@ function Editor() {
       setPhase("edit")
       perfRef.current?.stop("video_novo")
       perfRef.current = startEditorPerf({ origem: videoOrigin(link), largura: next.width, altura: next.height })
-      track("editor_aberto", { origem: link ? videoOrigin(link) : "arquivo", duracao: Math.round(next.duration * 10) / 10 })
+      track("editor_aberto", {
+        origem: link ? videoOrigin(link) : "arquivo",
+        duracao: Math.round(next.duration * 10) / 10,
+        ...(readProblem ? { falha_leitura: readProblem } : {}),
+      })
     } catch {
       setPickError("Não consegui ler esse vídeo. Tenta outro MP4, MOV ou WebM.")
-      failSticker("leitura", link ? videoOrigin(link) : "arquivo")
+      failSticker("leitura", link ? videoOrigin(link) : "arquivo", readProblem ? { causa: readProblem } : {})
     } finally {
       setReading(false)
       if (inputRef.current) inputRef.current.value = ""
@@ -592,6 +600,7 @@ function Editor() {
     }
     track("exportar_iniciado", { duracao: Math.round((duration / speed) * 10) / 10, velocidade: speed })
     const startedAt = performance.now()
+    let stage: ExportStage = "ler_arquivo"
     try {
       const result = await runExport({
         file: source.file,
@@ -604,6 +613,9 @@ function Editor() {
         speed,
         onStatus: setStatus,
         onProgress: setProgress,
+        onStage: (value) => {
+          stage = value
+        },
         onCapturing: (value) => {
           capturingRef.current = value
         },
@@ -648,12 +660,13 @@ function Editor() {
     } catch (error) {
       ready.cancel()
       console.error(error)
-      failSticker("exportacao")
+      const detail = { etapa: stage, causa: errorCause(error) }
+      failSticker("exportacao", videoOrigin(originLink), detail)
       const message =
         error instanceof Error && /Não consegui|aparelho|prévia|HEVC/i.test(error.message)
           ? error.message
           : "Não consegui exportar neste aparelho. Tenta um vídeo mais curto ou outro navegador."
-      track("exportar_falhou", { velocidade: speed, erro: message.slice(0, 80) })
+      track("exportar_falhou", { velocidade: speed, erro: message.slice(0, 80), ...detail })
       setExportError(message)
       setPhase("edit")
     }

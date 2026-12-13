@@ -30,6 +30,22 @@ export function exportPlan(input: {
   return "ffmpeg"
 }
 
+/**
+ * Rota para este arquivo. Se o navegador não deixa ler o arquivo, a saída é gravar a prévia: o player lê o vídeo por
+ * conta própria, e o ffmpeg precisaria justamente dos bytes que não vieram.
+ */
+export async function planForFile(
+  file: Blob,
+  device: { ios: boolean; width: number; height: number },
+): Promise<{ route: ExportRoute; unreadable: unknown }> {
+  try {
+    const codec = await sniffVideoCodec(file)
+    return { route: exportPlan({ ...device, codec }), unreadable: null }
+  } catch (error) {
+    return { route: "capture", unreadable: error }
+  }
+}
+
 export function isIOSDevice() {
   if (typeof navigator === "undefined") return false
   const ua = navigator.userAgent

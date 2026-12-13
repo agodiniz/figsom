@@ -29,7 +29,7 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (figurinhas 
 | `link_enviado` | A pessoa mandou um link de vídeo que a plataforma aceita e a busca começou | `plataforma` (`tiktok`, `instagram`, `youtube`), `logado` | Navegador |
 | `link_falhou` | O link não entrou: nenhum link no texto, link de outro site, plataforma pausada, sem rede, resposta ruim ou conexão caiu | `plataforma`, `erro` (`sem_link`: o texto colado ou digitado não tem link nenhum, quase sempre Colar antes de copiar o link no app; `invalido`: link de outro site; `pausado`, `offline`, `resposta`, `conexao`), `logado`, `dominio` só em `invalido` (a rede do link: `kwai`, `facebook`, `x`, `threads`, `pinterest`, `whatsapp`, `tiktok`, `instagram`, `youtube` ou `outro`; nunca o link); em `resposta`, `status` (HTTP) e `motivo`: cada fonte do servidor que falhou, `fonte:código` separados por `\|` (`yt-dlp:bloqueado\|instagram-url-direct:bloqueado`, `download:http_403`; códigos `tempo`, `bloqueado`, `indisponivel`, `sem_video`, `sem_ytdlp`, `fotos`, `recusado_usuario`, `erro`, `html`, `rede`, `http_<status>`; `sem_fonte` ou `sem_motivo` quando não veio) | Navegador |
 | `figurinha_criada` | O MP4 da figurinha ficou pronto neste aparelho | `origem` (`tiktok`, `instagram`, `youtube`, `link`, `arquivo`), `duracao`, `velocidade`, `logado`, `visibilidade` (`publica`, `privada`), `rota` (`webcodecs`, `capture`, `ffmpeg`), `tempo_exportacao_ms` | Navegador |
-| `figurinha_falhou` | Não deu para chegar nesse MP4 | `erro` (`arquivo`, `curto`, `leitura`, `exportacao`), `origem`, `logado` | Navegador |
+| `figurinha_falhou` | Não deu para chegar nesse MP4 | `erro` (`arquivo`, `curto`, `leitura`, `exportacao`), `origem`, `logado`; em `exportacao`, `etapa` e `causa` como em `exportar_falhou`; em `leitura`, `causa` quando o navegador não deixou ler o arquivo | Navegador |
 | `mp4_baixado` | Toque em baixar, criar no WhatsApp ou enviar como vídeo | `botao` (`baixar`, `criar_figurinha`, `enviar_video`), `com_selo` | Navegador |
 | `bot_pedido_aberto` | Toque em "Receber no WhatsApp" / "Receber com som" (abre o WhatsApp) | `lugar` (`criar`, `galeria`), `com_selo` | Navegador |
 | `figurinha_enviada_bot` | O bot entregou a figurinha | `com_selo`, `com_som`, `pagamento` (`credito`, `gratis`, `nada`, `nada_sem_som`), `origem`, `tem_conta` | Bot |
@@ -53,14 +53,14 @@ O `$pageview` dessa URL leva o UTM, então o clique do aviso sem selo aparece me
 
 | Evento | Quando | Propriedades | Lado |
 | --- | --- | --- | --- |
-| `editor_aberto` | O vídeo foi lido e o passo 1 abriu | `origem`, `duracao` (do vídeo) | Navegador |
+| `editor_aberto` | O vídeo foi lido e o passo 1 abriu | `origem`, `duracao` (do vídeo), `falha_leitura` (nome do erro, só quando o arquivo do aparelho não pôde ser copiado para a memória) | Navegador |
 | `trecho_alterado` | A pessoa parou de mexer na tira por 1,5 s | `inicio`, `duracao` (do original) | Navegador |
 | `velocidade_escolhida` | ✓ no painel Velocidade com outra velocidade | `velocidade` | Navegador |
 | `zoom_alterado` | A pessoa parou de mexer no zoom por 1,5 s | `zoom` | Navegador |
 | `capa_trocada` | ✓ no painel Capa, ou imagem enviada | `tipo` (`quadro`, `imagem`) | Navegador |
 | `dados_erro` | Exportar com nome curto ou sem categoria | `campo` (`nome`, `categoria`) | Navegador |
 | `exportar_iniciado` | Exportar com tudo válido | `duracao` (da figurinha), `velocidade` | Navegador |
-| `exportar_falhou` | O aparelho não gerou o arquivo | `velocidade`, `erro` (texto mostrado, até 80 letras) | Navegador |
+| `exportar_falhou` | O aparelho não gerou o arquivo | `velocidade`, `erro` (texto mostrado, até 80 letras), `etapa` (`ler_arquivo`, `gravar_previa`, `converter_gravacao`, `carregar_ffmpeg`, `converter_arquivo`, `finalizar`), `causa` (só o nome do erro, como `NotReadableError`; nunca a mensagem) | Navegador |
 | `publicacao_concluida` | O servidor aceitou a figurinha | `privacidade` | Navegador |
 | `publicacao_falhou` | Capa, servidor ou rede falharam | `privacidade`, `motivo` (`capa`, `capa_pesada`, `sem_conexao` ou o status HTTP) | Navegador |
 | `editor_descartado` | Descartar no diálogo "Descartar esta figurinha?" | `passo` (1 ou 2) | Navegador |
