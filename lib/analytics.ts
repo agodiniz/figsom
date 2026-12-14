@@ -37,6 +37,7 @@ export type ClientEvent =
   | "convite_compartilhado"
   | "pacote_compartilhado"
   | "oferta_mostrada"
+  | "preco_mostrado"
   | "oferta_clicada"
   | "oferta_creditos_ignorada"
   | "convite_conta_mostrado"

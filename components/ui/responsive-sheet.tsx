@@ -30,6 +30,7 @@ export function ResponsiveSheet({
   description,
   media,
   aboveWatch = false,
+  wrap = false,
   children,
 }: {
   open: boolean
@@ -44,6 +45,8 @@ export function ResponsiveSheet({
    * abre por baixo e some. No celular, a folha já vai para a camada superior do navegador.
    */
   aboveWatch?: boolean
+  /** Título e descrição quebram a linha. Sem isso, o que não cabe é cortado (nomes de figurinha e de pessoa). */
+  wrap?: boolean
   children: ReactNode
 }) {
   const wide = useMediaQuery("(min-width: 640px)")
@@ -66,8 +69,8 @@ export function ResponsiveSheet({
           <DialogHeader className="flex-row items-center gap-3 pr-8 text-left">
             {media}
             <div className="grid min-w-0 gap-1">
-              <DialogTitle className="truncate text-lg leading-tight font-bold">{title}</DialogTitle>
-              <DialogDescription className="truncate">{description}</DialogDescription>
+              <DialogTitle className={cn("text-lg leading-tight font-bold", !wrap && "truncate")}>{title}</DialogTitle>
+              <DialogDescription className={cn(!wrap && "truncate")}>{description}</DialogDescription>
             </div>
           </DialogHeader>
           {children}
@@ -85,10 +88,10 @@ export function ResponsiveSheet({
             <div className="flex items-center gap-3">
               {media}
               <div className="grid min-w-0 flex-1 gap-1">
-                <h2 ref={focusFirst} id={titleId} tabIndex={-1} className="truncate text-lg leading-tight font-bold outline-none">
+                <h2 ref={focusFirst} id={titleId} tabIndex={-1} className={cn("text-lg leading-tight font-bold outline-none", !wrap && "truncate")}>
                   {title}
                 </h2>
-                <p className="truncate text-muted-foreground">{description}</p>
+                <p className={cn("text-muted-foreground", !wrap && "truncate")}>{description}</p>
               </div>
               <Button type="button" variant="ghost" size="icon" className="size-11" aria-label="Fechar" onClick={() => onOpenChange(false)}>
                 <AnimatedIcon icon={XIcon} />

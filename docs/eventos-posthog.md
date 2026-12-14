@@ -38,6 +38,7 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (envios grá
 | `limite_gratis_mostrado` | A mesma situação, com o momento | `momento` (`ultima`, `bloqueado`), `tinha_conta`, `pedido`, `com_link`, `tem_conta` | Bot |
 | `limite_link_atingido` | A criação por link não coube no dia | `tem_conta`, `links_hoje`, `canal` (`site`, `bot`) | Navegador e bot |
 | `oferta_mostrada` | A oferta do Plano Ilimitado apareceu (tela `/plano`, folha do editor, aviso ou link do bot) | `ponto` (`limite_envio`, `limite_link`, `pacote`, `anuncio`, `perfil`), `tem_conta`; no editor, também `lugar` e `motivo` | Navegador e bot |
+| `preco_mostrado` | A linha de preço do plano apareceu embaixo do botão do WhatsApp, antes de qualquer limite (até dez/2026 saía como `oferta_mostrada` com `motivo` = `preco_fixo`) | `ponto`, `lugar`, `motivo`, `tem_conta` | Navegador |
 | `oferta_clicada` | Toque na oferta | `ponto`, `opcao` (`mensal`, `trimestral`, `anual`, ou null no link para a tela), `tem_conta` | Navegador |
 | `convite_conta_mostrado` / `convite_conta_clicado` | O convite para criar a conta | `ponto` | Navegador e bot |
 | `creditos_esgotados` | O saldo de créditos antigos chegou a zero (o bot avisa uma vez) | `creditos_comprados` | Bot |

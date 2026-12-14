@@ -46,7 +46,7 @@ export function useCreateQuota() {
 }
 
 /** Manda o evento uma vez por montagem, quando `when` fica verdadeiro. */
-function useTrackOnce(when: boolean, properties: Props) {
+function useTrackOnce(event: "oferta_mostrada" | "preco_mostrado", when: boolean, properties: Props) {
   const sent = useRef(false)
   const props = useRef(properties)
   useEffect(() => {
@@ -55,8 +55,8 @@ function useTrackOnce(when: boolean, properties: Props) {
   useEffect(() => {
     if (!when || sent.current) return
     sent.current = true
-    track("oferta_mostrada", props.current)
-  }, [when])
+    track(event, props.current)
+  }, [event, when])
 }
 
 /** O plano mais barato, para a linha de preço. */
@@ -160,7 +160,14 @@ function CreditOfferSheet({
   onAnyway: (link: HTMLAnchorElement) => void
 }) {
   const router = useRouter()
-  const title = reason === "sem_cota_conta" ? "Seus envios de hoje acabaram" : "Seu envio grátis de hoje já foi"
+  // Sem o WhatsApp confirmado, a saída grátis é confirmar: ela vem antes dos planos, que perdem o destaque.
+  const confirmFirst = quota.kind === "confirm"
+  // No segundo_pedido o site só sabe que o aparelho abriu o WhatsApp, não que a mensagem foi enviada.
+  const title = reason === "sem_cota_conta" ? "Seus envios de hoje acabaram" : "Você já pediu o grátis de hoje"
+  const description =
+    reason === "sem_cota_conta"
+      ? `Com o ${PLAN_NAME}, você continua mandando hoje mesmo.`
+      : "Se não chegou, abra o WhatsApp e aperte enviar."
 
   function subscribe(option: (typeof PLAN_OPTIONS)[number]) {
     track("oferta_clicada", { ...props, opcao: option })
@@ -174,10 +181,28 @@ function CreditOfferSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      description={`Com o ${PLAN_NAME}, você continua mandando hoje mesmo.`}
+      description={description}
+      wrap
       aboveWatch
     >
       <div className="grid gap-2" data-testid="credit-offer-sheet">
+        {confirmFirst ? (
+          <>
+            <button
+              type="button"
+              data-testid="credit-offer-confirm"
+              onClick={() => {
+                track("convite_conta_clicado", { ...props })
+                onOpenChange(false)
+                openConfirmPrompt()
+              }}
+              className="min-h-14 touch-manipulation rounded-2xl bg-[#25D366] px-4 py-3 text-center font-bold text-[#103928] transition-colors hover:bg-[#1ebe5d]"
+            >
+              Confirmar WhatsApp e mandar até {accountPerDay} por dia
+            </button>
+            <p className="mt-1 text-center text-xs text-[#111B21]/60">É grátis. Ou assine o {PLAN_NAME}:</p>
+          </>
+        ) : null}
         {PLAN_OPTIONS.map((option) => (
           <button
             key={option}
@@ -185,7 +210,7 @@ function CreditOfferSheet({
             data-testid={`plan-offer-${option}`}
             onClick={() => subscribe(option)}
             className={`flex min-h-14 touch-manipulation items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors ${
-              option === "mensal"
+              option === "mensal" && !confirmFirst
                 ? "bg-[#25D366] text-[#103928] hover:bg-[#1ebe5d]"
                 : "bg-white text-[#111B21] ring-1 ring-[#111B21]/12 hover:ring-[#008069]/50"
             }`}
@@ -209,20 +234,6 @@ function CreditOfferSheet({
           >
             Ou crie sua conta grátis e mande até {accountPerDay} por dia
           </Link>
-        ) : null}
-        {quota.kind === "confirm" ? (
-          <button
-            type="button"
-            data-testid="credit-offer-confirm"
-            onClick={() => {
-              track("convite_conta_clicado", { ...props })
-              onOpenChange(false)
-              openConfirmPrompt()
-            }}
-            className="mt-1 rounded-2xl bg-[#E6FFDA] px-4 py-3 text-center text-sm font-semibold text-[#103928]"
-          >
-            Ou confirme seu WhatsApp e mande até {accountPerDay} por dia
-          </button>
         ) : null}
         {quota.kind === "empty" ? (
           <p className="text-center text-xs text-[#111B21]/60">Amanhã você tem {quota.perDay} de novo.</p>
@@ -264,7 +275,8 @@ export function CreditPriceLine({ lugar, className = "" }: { lugar: string; clas
   const { quota, flagOn, config } = useCreateQuota()
   const show = flagOn && quota.kind !== "credit" && quota.kind !== "plan" && quota.kind !== "unknown"
   const props: Props = { ponto: "limite_envio", lugar, motivo: "preco_fixo", ...quotaProps(quota) }
-  useTrackOnce(show, props)
+  // Evento próprio: a linha aparece antes de qualquer envio, então não conta como limite atingido.
+  useTrackOnce("preco_mostrado", show, props)
   if (!show) return null
   return (
     <p data-testid="credit-price-line" className={`text-center text-sm text-[#111B21]/65 ${className}`}>
@@ -287,47 +299,57 @@ export function CreditPriceLine({ lugar, className = "" }: { lugar: string; clas
 export function CreateQuotaBar() {
   const { quota, reason, config } = useCreateQuota()
   const props: Props = { ponto: "limite_envio", lugar: "criar_topo", motivo: reason, ...quotaProps(quota) }
-  useTrackOnce(Boolean(reason), props)
+  useTrackOnce("oferta_mostrada", Boolean(reason), props)
 
   if (reason) {
+    const confirmFirst = quota.kind === "confirm"
+    const price = formatBRL(cheapest(config.planos) / 100)
+    const primary =
+      "inline-flex h-11 touch-manipulation items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-bold text-[#103928] outline-none hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
+    const secondary = "text-sm font-semibold text-white underline-offset-4 hover:underline"
     return (
       <div data-testid="quota-offer" role="status" className="mt-4 rounded-[1.75rem] bg-[#103928] p-4 text-white sm:p-5">
         <p className="text-base font-bold">
-          {reason === "sem_cota_conta" ? "Seus envios de hoje acabaram." : "Seu envio grátis de hoje já foi."}
+          {reason === "sem_cota_conta" ? "Seus envios de hoje acabaram." : "Você já pediu o grátis de hoje."}
         </p>
         <p className="mt-1 text-sm leading-relaxed text-white/75">
-          Dá para criar agora. Para mandar no WhatsApp ainda hoje, assine o {PLAN_NAME}.
+          {reason === "segundo_pedido" ? "Se não chegou, aperte enviar no WhatsApp. " : null}
+          {confirmFirst
+            ? `Para mandar mais hoje, confirme seu WhatsApp: é grátis e libera até ${config.accountPerDay} por dia.`
+            : `Dá para criar agora. Para mandar mais hoje, assine o ${PLAN_NAME}.`}
           {quota.kind === "empty" ? ` Amanhã você tem ${quota.perDay} de novo.` : null}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          {confirmFirst ? (
+            <button
+              type="button"
+              data-testid="quota-offer-confirm"
+              onClick={() => {
+                track("convite_conta_clicado", { ...props })
+                openConfirmPrompt()
+              }}
+              className={primary}
+            >
+              Confirmar WhatsApp
+            </button>
+          ) : null}
           <Link
             href={planHref("limite_envio")}
             data-testid="quota-offer-buy"
             onClick={() => track("oferta_clicada", { ...props, opcao: null })}
-            className="inline-flex h-11 touch-manipulation items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-bold text-[#103928] outline-none hover:bg-[#1ebe5d] focus-visible:ring-4 focus-visible:ring-[#25D366]/50"
+            className={confirmFirst ? secondary : primary}
           >
-            <AnimatedIcon icon={DollarSignIcon} size={16} />
-            A partir de {formatBRL(cheapest(config.planos) / 100)}
+            {confirmFirst ? null : <AnimatedIcon icon={DollarSignIcon} size={16} />}
+            {confirmFirst ? `${PLAN_NAME} a partir de ${price}` : `A partir de ${price}`}
           </Link>
           {quota.kind === "guest" ? (
             <Link
               href="/cadastro?volta=%2Fcriar"
               onClick={() => track("convite_conta_clicado", { ...props })}
-              className="text-sm font-semibold text-white underline-offset-4 hover:underline"
+              className={secondary}
             >
               Ou crie a conta e mande até {config.accountPerDay} por dia
             </Link>
-          ) : quota.kind === "confirm" ? (
-            <button
-              type="button"
-              onClick={() => {
-                track("convite_conta_clicado", { ...props })
-                openConfirmPrompt()
-              }}
-              className="text-sm font-semibold text-white underline-offset-4 hover:underline"
-            >
-              Ou confirme o WhatsApp e mande até {config.accountPerDay} por dia
-            </button>
           ) : null}
         </div>
       </div>
