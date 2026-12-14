@@ -1,3 +1,4 @@
+import { whatsappEntryEnabled } from "@/lib/whatsapp-entry"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
@@ -58,6 +59,14 @@ export default function PrivacidadePage() {
           e o navegador usados para entrar, para proteger a conta. Suas figurinhas, seus pacotes, pedidos do plano (e de créditos
           antigos) e o extrato ficam ligados à conta.
         </p>
+        {whatsappEntryEnabled() ? (
+          <p>
+            Quando a conta é criada pelo WhatsApp, guardamos só o celular e a data em que você declarou ter 18 anos ou
+            mais, sem nome, e-mail, idade ou senha. Para entrar, o site gera um código que vale 30 minutos; guardamos o
+            resumo (hash) dele com o celular digitado, o convite e o identificador da medição, quando houver, e apagamos
+            em até 1 dia.
+          </p>
+        ) : null}
       </LegalSection>
 
       <LegalSection title="4. WhatsApp">

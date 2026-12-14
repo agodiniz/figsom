@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  JobQueue, LruCache, SEND_LIMIT_SHORT_TEXT, packShortText, parseStickerCode, parseStickerRef, SenderLimiter,
+  JobQueue, loginLinkText, LruCache, parseLoginCode, parsePhoneCode, phoneConfirmedText, SEND_LIMIT_SHORT_TEXT, packShortText, parseStickerCode, parseStickerRef, SenderLimiter,
 } from '../src/request.ts';
 
 const ID = '3f2b8c1e-9a4d-4e2f-8b7c-1d2e3f4a5b6c';
@@ -92,4 +92,22 @@ test('a pack that stops carries the plan link only when asked to', () => {
   assert.doesNotMatch(packShortText(2, 5), /https?:/);
   assert.doesNotMatch(SEND_LIMIT_SHORT_TEXT, /https?:/);
   assert.match(packShortText(50, 60, undefined, true), /uso justo/);
+});
+
+test('código de entrada do site não se confunde com o de confirmação', () => {
+  assert.equal(parseLoginCode('Oi! Quero entrar ✅ entrar-abcd234xyz'), 'ABCD234XYZ');
+  assert.equal(parsePhoneCode('ENTRAR-ABCD234XYZ'), undefined);
+  assert.equal(parseLoginCode('CONFIRMAR-ABCD234XYZ'), undefined);
+  assert.equal(parseLoginCode('ENTRAR-ABCD'), undefined);
+  assert.equal(parseLoginCode('vou entrar no site'), undefined);
+});
+
+test('a resposta do código de entrada avisa quem não pediu', () => {
+  assert.match(loginLinkText('https://x.test/whatsapp/t'), /https:\/\/x\.test\/whatsapp\/t.*Se não foi você que pediu, ignore/s);
+});
+
+test('confirmação de conta sem e-mail não mostra endereço', () => {
+  const text = phoneConfirmedText('Sem nome', '', 'https://x.test', 5);
+  assert.match(text, /confirmado na sua conta/);
+  assert.doesNotMatch(text, /Sem|@/);
 });

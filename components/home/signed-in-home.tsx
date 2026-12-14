@@ -1,3 +1,4 @@
+import { DEFAULT_NAME } from "@/lib/whatsapp-entry"
 import Link from "next/link"
 import { io } from "next/cache"
 import { DailyThemeCard } from "@/components/home/daily-theme-card"
@@ -32,7 +33,7 @@ export async function SignedInHome({ user }: { user: CurrentUser }) {
     homeHighlights(user.id).catch(() => []),
     homePack(user.id).catch(() => null),
   ])
-  const firstName = user.name.trim().split(/\s+/)[0]
+  const firstName = user.name === DEFAULT_NAME ? "" : user.name.trim().split(/\s+/)[0]
   const day = themeDay()
 
   const inviteCredits = (await publicConfig()).convite.creditos

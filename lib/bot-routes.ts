@@ -7,6 +7,8 @@ export const BOT_PROTECTED_ROUTES = [
   { path: "/api/auth/sign-in/email", method: "POST" },
   { path: "/api/auth/request-password-reset", method: "POST" },
   { path: "/api/auth/send-verification-email", method: "POST" },
+  { path: "/api/auth/whatsapp/enter", method: "POST" },
+  { path: "/api/entrar", method: "POST" },
   { path: "/api/stickers", method: "POST" },
   { path: "/api/stickers", method: "GET" },
   { path: "/api/stickers/*/denunciar", method: "POST" },

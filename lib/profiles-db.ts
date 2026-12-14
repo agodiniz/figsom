@@ -1,3 +1,4 @@
+import { DEFAULT_NAME } from "@/lib/whatsapp-entry"
 import { getSql } from "@/lib/db"
 import { decodeCommentCursor, displayName, encodeCommentCursor } from "@/lib/comments"
 import {
@@ -76,6 +77,10 @@ export async function saveProfile(
         handle = EXCLUDED.handle, "displayName" = EXCLUDED."displayName", bio = EXCLUDED.bio,
         location = EXCLUDED.location, website = EXCLUDED.website, "updatedAt" = now()
     `
+    // Quem entrou pelo WhatsApp não tem nome de conta: o nome público passa a valer também nos comentários.
+    if (fields.displayName) {
+      await sql`UPDATE "user" SET name = ${fields.displayName}, "updatedAt" = NOW() WHERE id = ${userId} AND name = ${DEFAULT_NAME}`
+    }
     return { created: before === null, handleChanged: before !== null && before !== handle }
   } catch (error) {
     // Duas contas pedindo o mesmo @apelido ao mesmo tempo: o índice único decide.

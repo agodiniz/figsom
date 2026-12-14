@@ -39,7 +39,7 @@ test("rotas do BotID no login batem com as do Better Auth", () => {
     "/sign-up/email",
     "/sign-in/email",
     "/request-password-reset",
-    "/send-verification-email",
+    "/send-verification-email", "/whatsapp/enter",
   ])
   assert.ok(BOT_PROTECTED_ROUTES.some((route) => route.path === "/api/stickers" && route.method === "POST"))
 })

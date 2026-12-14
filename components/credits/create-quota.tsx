@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react"
+import { WhatsappEntrySheet } from "@/components/auth/whatsapp-entry"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
@@ -27,6 +28,7 @@ import { openConfirmPrompt } from "@/lib/phone-status"
 import { PLAN_LABEL, PLAN_NAME, PLAN_OPTIONS, planHref } from "@/lib/plan-options"
 import { readQuotaConfig } from "@/lib/quota-config"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
+import { whatsappEntryEnabled } from "@/lib/whatsapp-entry"
 
 type Props = Record<string, string | number | boolean | null>
 
@@ -78,16 +80,22 @@ export function useBotRequest({
   number,
   lugar,
   downloadHref,
+  claim,
   onOpen,
 }: {
   stickerId: string | null
   number: string | null
   lugar: string
   downloadHref?: string
+  /** Segredo da figurinha publicada sem conta, para ela ir para a conta criada aqui. */
+  claim?: string | null
   onOpen?: () => void
 }) {
   const { quota, reason, config, signedIn } = useCreateQuota()
   const [open, setOpen] = useState(false)
+  // Cadastro pelo WhatsApp: sem conta, "Receber" abre a folha de entrada no lugar do WhatsApp.
+  const [entryOpen, setEntryOpen] = useState(false)
+  const needsAccount = whatsappEntryEnabled() && quota.kind === "guest" && Boolean(stickerId)
   const props: Props = { ponto: "limite_envio", lugar, motivo: reason, ...quotaProps(quota), pedidos_hoje: requestsToday() }
 
   function proceed(link: HTMLAnchorElement) {
@@ -97,6 +105,11 @@ export function useBotRequest({
   }
 
   function onClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (needsAccount) {
+      event.preventDefault()
+      setEntryOpen(true)
+      return
+    }
     if (reason && stickerId) {
       event.preventDefault()
       setOpen(true)
@@ -106,7 +119,7 @@ export function useBotRequest({
     proceed(event.currentTarget)
   }
 
-  const sheet =
+  const offerSheet =
     reason && stickerId ? (
       <CreditOfferSheet
         open={open}
@@ -128,6 +141,22 @@ export function useBotRequest({
         }}
       />
     ) : null
+
+  // A folha de entrada continua montada depois que a sessão chega, para mostrar "Conta ativada!".
+  const sheet =
+    stickerId && (needsAccount || entryOpen) ? (
+      <WhatsappEntrySheet
+        open={entryOpen}
+        onOpenChange={setEntryOpen}
+        returnTo={`/feed/${stickerId}`}
+        stickerId={stickerId}
+        claim={claim}
+        place={lugar}
+        haveAccountHref={`/entrar?volta=${encodeURIComponent(`/feed/${stickerId}`)}`}
+      />
+    ) : (
+      offerSheet
+    )
 
   return { onClick, sheet, reason }
 }

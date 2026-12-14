@@ -26,7 +26,8 @@ import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
   BUSY_TEXT, creditsGoneText, ERROR_TEXT, fairUseText, FALLBACK_TEXT, guestLimitText, guestShortText, JobQueue,
   LIMIT_TEXT, linkLimitText, LruCache, NOT_FOUND_TEXT, oneTapQuery, PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText,
-  packOfferText, packShortText, packStartText, parseLinkRequest, parsePackCode, parsePhoneCode, parseStickerCode,
+  packOfferText, packShortText, packStartText, parseLinkRequest, parsePackCode, parsePhoneCode, parseStickerCode, parseLoginCode, loginLinkText, loginUnknownText, LOGIN_EXPIRED_TEXT,
+  LOGIN_MISMATCH_TEXT,
   parseStickerRef, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText, planExpiringText,
   planLink, sealOfferText, SEND_LIMIT_SHORT_TEXT, sendLimitText, SenderLimiter, SENT_TEXT, signUpLink, SILENT_TEXT,
   usageText, type BotOrigem, type GuestOffer, type Limit, type LinkRequest,
@@ -574,6 +575,30 @@ async function confirmPhone(jid: string, phone: string | undefined, code: string
   }
 }
 
+/** Entrada no site sem senha: responde o código "ENTRAR-" com o link de um toque. */
+async function startLogin(jid: string, phone: string | undefined, code: string): Promise<void> {
+  if (!(await confirmLimiter.take(personKey(jid, phone)))) {
+    if (limitNotice.take(jid)) await say(jid, PHONE_LIMIT_TEXT);
+    return;
+  }
+  if (!phone) {
+    await say(jid, loginUnknownText(SITE_URL));
+    return;
+  }
+  try {
+    const result = await wallet.startLogin(phone, code);
+    await say(
+      jid,
+      result.status === 'ok'
+        ? loginLinkText(`${SITE_URL}/whatsapp/${result.token}?origem=entrada`)
+        : result.status === 'mismatch' ? LOGIN_MISMATCH_TEXT : LOGIN_EXPIRED_TEXT,
+    );
+  } catch (error) {
+    logError('Não consegui responder o código de entrada:', errorText(error));
+    await say(jid, ERROR_TEXT);
+  }
+}
+
 /** DEBUG=true: registra como cada mensagem chegou, sem número nem texto. */
 const DEBUG = process.env.DEBUG === 'true';
 
@@ -639,6 +664,11 @@ async function onMessage(message: WAMessage): Promise<void> {
   const phone = phoneFromJid(jid, message.key.remoteJidAlt);
   /** A mesma pessoa nos dois números, para os limites compartilhados e a cota grátis. */
   const who = personKey(jid, phone);
+  const loginCode = parseLoginCode(text);
+  if (loginCode) {
+    await startLogin(jid, phone, loginCode);
+    return;
+  }
   const phoneCode = parsePhoneCode(text);
   if (phoneCode) {
     await confirmPhone(jid, phone, phoneCode);

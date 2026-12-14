@@ -80,7 +80,7 @@ export async function confirmWithLink(userId: string, token: string): Promise<bo
 }
 
 /** O convite vale na confirmação do número. Falha aqui nunca desfaz a confirmação. */
-async function rewardInvite(userId: string) {
+export async function rewardInvite(userId: string) {
   const sql = getSql()
   if (!sql) return
   try {

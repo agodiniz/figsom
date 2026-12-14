@@ -30,6 +30,8 @@ export type ClientEvent =
   | "link_falhou"
   | "link_creditos_do_bot_aberto"
   | "cadastro_iniciado"
+  | "cadastro_folha_aberta"
+  | "cadastro_metodo"
   | "cadastro_idade_barrada"
   | "login_iniciado"
   | "convite_copiado"

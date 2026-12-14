@@ -711,7 +711,7 @@ function Editor() {
       )
       const data = response.data
       if (response.ok && data.id) {
-        setPublish({ status: "published", id: data.id })
+        setPublish({ status: "published", id: data.id, claim: data.claim })
         track("publicacao_concluida", { privacidade: visibility })
         return
       }

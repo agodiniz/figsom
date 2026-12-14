@@ -2,13 +2,15 @@ import { Suspense } from "react"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { AuthForm } from "@/components/auth/auth-form"
+import { WhatsappEntryButton } from "@/components/auth/whatsapp-entry-button"
 import { Logo } from "@/components/brand/logo"
 import { getCurrentUser } from "@/lib/auth"
 import { publicConfig } from "@/lib/public-config"
 import { INVITE_COOKIE, inviterNameByCode } from "@/lib/invites"
 import { safeReturnPath } from "@/lib/return-path"
-import { redirectForSession } from "@/lib/session-entry"
+import { redirectForSession, sessionEntryPath } from "@/lib/session-entry"
 import { formatPhone } from "@/lib/signup-rules"
+import { whatsappEntryEnabled } from "@/lib/whatsapp-entry"
 import { linkPhone, WHATSAPP_LINK_COOKIE } from "@/lib/whatsapp-link"
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
@@ -113,5 +115,11 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
       </div>
     )
   }
-  return <AuthForm mode={mode} returnTo={returnTo} />
+  if (!whatsappEntryEnabled()) return <AuthForm mode={mode} returnTo={returnTo} />
+  return (
+    <>
+      <WhatsappEntryButton destination={sessionEntryPath(returnTo ?? "/")} />
+      <AuthForm mode={mode} returnTo={returnTo} />
+    </>
+  )
 }

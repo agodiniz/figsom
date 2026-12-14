@@ -27,6 +27,7 @@ export async function pendingProfileInvites(sql: Sql) {
       AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p."userId" = u.id)
       -- Contas de teste: o e-mail voltaria e pesa contra o remetente.
       AND u.email !~* '@(example|test)\.[a-z.]+$'
+      AND u.email NOT LIKE '%@whatsapp.invalid'
       AND NOT EXISTS (
         SELECT 1 FROM bot_notices n
         WHERE n.bucket = ${PROFILE_INVITE_BUCKET} AND n."keyHash" = encode(sha256(convert_to(u.id, 'UTF8')), 'hex')

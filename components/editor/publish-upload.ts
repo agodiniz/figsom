@@ -11,7 +11,7 @@ export function uploadWithProgress(
   url: string,
   body: FormData,
   onProgress: (fraction: number) => void,
-): Promise<{ ok: boolean; status: number; data: { error?: string; id?: string } }> {
+): Promise<{ ok: boolean; status: number; data: { error?: string; id?: string; claim?: string } }> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
     request.open("POST", url)
@@ -20,7 +20,7 @@ export function uploadWithProgress(
     }
     request.upload.onload = () => onProgress(1)
     request.onload = () => {
-      let data: { error?: string; id?: string } = {}
+      let data: { error?: string; id?: string; claim?: string } = {}
       try {
         data = JSON.parse(request.responseText) as typeof data
       } catch {

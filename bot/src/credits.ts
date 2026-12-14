@@ -116,8 +116,13 @@ export type ConfirmedAccount = { userId: string; name: string; email: string; in
 /** "maria.silva@gmail.com" → "ma***@gmail.com". */
 export function maskEmail(email: string): string {
   const [local = '', domain = ''] = email.split('@');
+  // E-mail reservado das contas criadas pelo WhatsApp (lib/whatsapp-entry.ts no site): não se mostra.
+  if (domain === 'whatsapp.invalid') return '';
   return `${local.slice(0, 2)}***@${domain}`;
 }
+
+/** Resposta a um código de entrada: o token do link de um toque, ou por que não saiu. */
+export type LoginStart = { status: 'ok'; token: string } | { status: 'mismatch' } | { status: 'expired' };
 
 /** `days`: dias de calendário (Brasília) até o vencimento; `over`: já venceu. */
 export type ExpiringPlan = { userId: string; phone: string; option: string; date: string; days: number; over: boolean };
@@ -133,6 +138,11 @@ export type Wallet = {
    * conta já tinha o número confirmado, ela perde: quem manda do WhatsApp prova que o número é seu.
    */
   confirmPhone(phone: string, code: string): Promise<ConfirmedAccount | undefined>;
+  /**
+   * Código "ENTRAR-" do site (sql/041_cadastro_whatsapp.sql). Só sai link quando quem mandou é o número digitado no
+   * site. Não confirma nada: a conta só nasce ou abre no toque do link.
+   */
+  startLogin(phone: string, code: string): Promise<LoginStart>;
   /** Tira 1 crédito se o saldo der. Devolve o saldo depois, ou undefined se não havia crédito. */
   spend(userId: string, detail?: ChargeDetail): Promise<number | undefined>;
   /** Registra uma figurinha grátis no extrato da conta. Não mexe no saldo. */
@@ -209,6 +219,29 @@ export function createWallet(databaseUrl: string, readConfig: () => Promise<AppC
         console.error('Não consegui conferir o convite:', error instanceof Error ? error.message : String(error));
       }
       return { userId: row.userId, name: row.name, email: maskEmail(row.email), inviterId };
+    },
+    async startLogin(phone, code) {
+      const hash = hashPhoneCode(code);
+      const rows = (await sql`
+        SELECT phone FROM login_requests
+        WHERE "codeHash" = ${hash} AND "usedAt" IS NULL AND "expiresAt" > NOW()
+      `) as { phone: string }[];
+      const typed = rows[0]?.phone;
+      if (!typed) return { status: 'expired' };
+      if (!phoneCandidates(phone).includes(typed)) {
+        await sql`UPDATE login_requests SET "botState" = 'numero_diferente' WHERE "codeHash" = ${hash}`;
+        return { status: 'mismatch' };
+      }
+      const token = newLinkToken();
+      await sql.transaction([
+        sql`DELETE FROM whatsapp_links WHERE "expiresAt" < NOW() - INTERVAL '1 day'`,
+        sql`
+          INSERT INTO whatsapp_links ("tokenHash", phone, "expiresAt", "loginRequest")
+          VALUES (${hashLinkToken(token)}, ${typed}, NOW() + INTERVAL '30 minutes', ${hash})
+        `,
+        sql`UPDATE login_requests SET "botState" = 'enviado' WHERE "codeHash" = ${hash}`,
+      ]);
+      return { status: 'ok', token };
     },
     async spend(userId, detail = {}) {
       const stickerId = detail.stickerId ?? null;

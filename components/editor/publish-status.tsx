@@ -15,7 +15,7 @@ import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 export type PublishState =
   | { status: "idle" }
   | { status: "publishing"; progress: number }
-  | { status: "published"; id: string }
+  | { status: "published"; id: string; claim?: string }
   | { status: "queued"; draftId: string }
   | { status: "unavailable"; message: string }
   | { status: "failed"; message: string }
@@ -118,6 +118,7 @@ export function ReceiveAction({
     number: botNumber,
     lugar: "criar",
     downloadHref,
+    claim: publish.status === "published" ? publish.claim : null,
     onOpen: () => track("bot_pedido_aberto", { lugar: "criar", com_selo: comSelo }),
   })
   const primary =

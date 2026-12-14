@@ -1,3 +1,4 @@
+import { whatsappEntryEnabled } from "@/lib/whatsapp-entry"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
@@ -42,6 +43,9 @@ export default async function TermosPage() {
         <p>
           A conta é só para maiores de idade: para criar uma é preciso ter {MIN_AGE} anos ou mais. Você responde
           pelas informações que informar no cadastro e por manter a sua senha em segredo.
+          {whatsappEntryEnabled()
+            ? " Quem entra pelo WhatsApp também responde pelo acesso ao próprio número e ao aparelho: não repasse o link de entrada."
+            : null}
         </p>
       </LegalSection>
 

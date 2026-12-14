@@ -3,6 +3,8 @@ import { io, revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { getSql } from "@/lib/db"
 import { authorKey, posthogVisitor, trackFeedServer } from "@/lib/analytics-server"
+import { hashStickerClaim, newStickerClaim } from "@/lib/login-request"
+import { whatsappEntryEnabled } from "@/lib/whatsapp-entry"
 import { videoOrigin } from "@/lib/analytics-shared"
 import { deleteFile, putFile, storageConfigured } from "@/lib/storage"
 import { blockBots } from "@/lib/bot-check"
@@ -256,6 +258,17 @@ export async function POST(request: Request) {
       VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${sealedUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)}, ${originLink})
     `
     forgetOldPublisherAddresses(sql)
+    // Sem conta: quem publicou leva um segredo para assumir a figurinha quando criar a conta.
+    let claim: string | undefined
+    if (!user && whatsappEntryEnabled()) {
+      claim = newStickerClaim()
+      try {
+        await sql`UPDATE stickers SET "claimHash" = ${hashStickerClaim(claim)} WHERE id = ${id}`
+      } catch (error) {
+        console.error("sticker claim failed", safeErrorMessage(error))
+        claim = undefined
+      }
+    }
     if (!isPrivate) {
       try {
         revalidatePath("/")
@@ -286,6 +299,7 @@ export async function POST(request: Request) {
       whatsappUrl,
       sealedUrl,
       duration: validated.duration,
+      claim,
     })
   } catch (error) {
     console.error("publish failed", safeErrorMessage(error))

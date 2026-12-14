@@ -45,6 +45,7 @@ function fakeWallet(accounts: Record<string, State>) {
     },
     confirmPhone: async () => undefined,
     createLink: async () => undefined,
+    startLogin: async () => ({ status: 'expired' }),
     purchased: async () => 0,
     expiring: async () => [],
     async useFree(userId, detail) {
@@ -192,6 +193,7 @@ test('a database error never blocks a free send and never charges twice', async 
   };
   const broken: Wallet = {
     find: down, spend: down, useFree: down, confirmPhone: down, createLink: down, purchased: down, expiring: down,
+    startLogin: async () => { throw new Error('banco fora'); },
   };
   const errors: string[] = [];
   const bill = billing(broken, DEFAULT_CONFIG, errors);

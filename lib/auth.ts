@@ -11,7 +11,9 @@ import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
 import { ageRange } from "@/lib/analytics-shared"
 import { captureServer, identifyServer, posthogDistinctId } from "@/lib/analytics-server"
+import { whatsappEntry } from "@/lib/auth-whatsapp"
 import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
+import { isPlaceholderEmail } from "@/lib/whatsapp-entry"
 import { confirmWithLink, WHATSAPP_LINK_COOKIE } from "@/lib/whatsapp-link"
 import { emailConfigured, sendResetPasswordEmail, sendVerificationEmail } from "@/lib/email"
 import { safeErrorMessage } from "@/lib/sanitize"
@@ -139,6 +141,8 @@ function createAuth(url: string) {
           // Veio pelo link de convite (cookie de /convite/<código>): liga a conta nova a quem convidou. O convite só
           // vira depois, no bot. Falha aqui nunca derruba o cadastro.
           after: async (user, ctx) => {
+            // Conta criada pelo WhatsApp: convite e eventos ficam em lib/auth-whatsapp.ts, que sabe de onde veio.
+            if (isPlaceholderEmail(user.email)) return
             const requestHeaders = ctx?.headers ?? ctx?.request?.headers
             const age = typeof user.age === "number" ? user.age : Number(user.age)
             await identifyServer(user.id, posthogDistinctId(requestHeaders?.get("cookie")))
@@ -203,6 +207,7 @@ function createAuth(url: string) {
         "/request-password-reset": { window: 60 * 60, max: 5 },
         "/reset-password": { window: 10 * 60, max: 10 },
         "/send-verification-email": { window: 60 * 60, max: 5 },
+        "/whatsapp/enter": { window: 10 * 60, max: 10 },
       },
     },
     advanced: {
@@ -216,6 +221,8 @@ function createAuth(url: string) {
         endpoints: BOT_PROTECTED_AUTH_PATHS,
         checkBotId: async () => ({ isBot: (await botVerdict()).isBot }),
       }),
+      whatsappEntry(),
+      // Por último: grava os cookies que os outros plugins definirem.
       nextCookies(),
     ],
   })

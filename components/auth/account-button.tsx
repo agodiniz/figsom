@@ -1,6 +1,8 @@
 "use client"
 
 import Link from "next/link"
+import { displayPhone } from "@/lib/phone-code"
+import { DEFAULT_NAME, isPlaceholderEmail } from "@/lib/whatsapp-entry"
 import { usePathname, useRouter } from "next/navigation"
 import { DropdownMenu } from "radix-ui"
 import { useEffect, useState, useSyncExternalStore } from "react"
@@ -25,6 +27,8 @@ import { disablePush, enablePush, readPushState, type PushState } from "@/lib/pu
 
 /** Até duas iniciais do nome ("Ana Souza" → "AS"); sem nome, a primeira letra do e-mail. */
 function initials(name: string | null | undefined, email: string) {
+  // Entrou pelo WhatsApp e não tem nome nem e-mail para mostrar.
+  if (name === DEFAULT_NAME) return "?"
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean)
   const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0]?.[0] ?? email[0] ?? "?")
   return letters.toUpperCase()
@@ -59,7 +63,10 @@ export function AccountButton() {
   return <AccountMenu user={data.user} />
 }
 
-function AccountMenu({ user }: { user: { name: string; email: string; image?: string | null } }) {
+function AccountMenu({ user }: { user: { name: string; email: string; image?: string | null; phone?: string | null } }) {
+  const viaWhatsapp = isPlaceholderEmail(user.email)
+  const name = user.name === DEFAULT_NAME ? "" : user.name
+  const contact = viaWhatsapp ? (displayPhone(user.phone ?? null) ?? "WhatsApp") : user.email
   const router = useRouter()
   const installOffer = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallOffer, () => "none")
   const needsConfirm = useNeedsPhoneConfirm()
@@ -101,7 +108,7 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          aria-label={`Minha conta (${user.name || user.email})${needsConfirm ? ". Conta não ativada no WhatsApp" : ""}${
+          aria-label={`Minha conta (${name || contact})${needsConfirm ? ". Conta não ativada no WhatsApp" : ""}${
             unseen > 0 ? `. ${unseen} ${unseen === 1 ? "notificação nova" : "notificações novas"}` : ""
           }`}
           title="Minha conta"
@@ -138,8 +145,8 @@ function AccountMenu({ user }: { user: { name: string; email: string; image?: st
           className="z-50 w-64 rounded-3xl bg-white p-2 text-[#111B21] shadow-[0_18px_40px_-18px_rgba(17,27,33,0.5)] ring-1 ring-[#111B21]/8"
         >
           <DropdownMenu.Label className="px-3 py-2">
-            {user.name ? <span className="block truncate font-semibold">{user.name}</span> : null}
-            <span className="block truncate text-sm font-normal text-[#111B21]/60">{user.email}</span>
+            {name ? <span className="block truncate font-semibold">{name}</span> : null}
+            <span className="block truncate text-sm font-normal text-[#111B21]/60">{contact}</span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="my-1 h-px bg-[#111B21]/8" />
           <DropdownMenu.Item asChild>

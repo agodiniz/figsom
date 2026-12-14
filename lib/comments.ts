@@ -1,3 +1,4 @@
+import { DEFAULT_NAME } from "@/lib/whatsapp-entry"
 import type { Reaction } from "@/lib/reactions"
 
 /**
@@ -120,6 +121,8 @@ export const COMMENT_PROBLEM_MESSAGES: Record<CommentProblem, string> = {
 
 /** "Tiago Moraes Diniz" vira "Tiago D.": o nome da conta é completo, e o comentário é público. */
 export function displayName(name: string | null | undefined) {
+  // Entrou pelo WhatsApp e não escolheu um nome: não mostra "Sem n.".
+  if (name?.trim() === DEFAULT_NAME) return "Alguém"
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return "Alguém"
   const first = Array.from(parts[0]).slice(0, 24).join("")

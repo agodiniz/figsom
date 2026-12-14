@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import nodemailer, { type Transporter } from "nodemailer"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { sharedRateLimit } from "@/lib/shared-rate-limit"
+import { isPlaceholderEmail } from "@/lib/whatsapp-entry"
 
 /**
  * E-mails da conta (confirmação e nova senha). Dois jeitos de enviar:
@@ -67,6 +68,8 @@ async function send(input: {
   text: string
   replyTo?: string
 }) {
+  // Conta criada pelo WhatsApp não tem e-mail de verdade (lib/whatsapp-entry.ts).
+  if (isPlaceholderEmail(input.to)) return
   const smtp = smtpSettings()
   if (smtp) {
     const from = process.env.EMAIL_FROM?.trim() || `${SENDER_NAME} <${smtp.user}>`

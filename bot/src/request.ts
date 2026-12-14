@@ -32,9 +32,29 @@ export function parsePhoneCode(text: string): string | undefined {
   return PHONE_CODE.exec(text)?.[1]?.toUpperCase();
 }
 
+const LOGIN_CODE = /\bENTRAR-([A-HJ-KM-NP-Z2-9]{10})\b/i;
+
+/** Código de entrada gerado no site ("… ENTRAR-ABCD234XYZ"), ou undefined. */
+export function parseLoginCode(text: string): string | undefined {
+  return LOGIN_CODE.exec(text)?.[1]?.toUpperCase();
+}
+
+export function loginLinkText(url: string): string {
+  return `Tudo certo! Toque para entrar no site: ${url}\n\nO link vale 30 minutos e funciona uma vez. Se não foi você que pediu, ignore e não toque.`;
+}
+
+export const LOGIN_MISMATCH_TEXT =
+  'O número digitado no site não é este WhatsApp. Volte ao site, corrija o número e envie o novo código. Se não foi você que pediu, ignore.';
+export const LOGIN_EXPIRED_TEXT = 'Esse código venceu (vale 30 minutos) ou já foi usado. Volte ao site e gere outro.';
+
+export function loginUnknownText(site: string): string {
+  return `Não consegui ver o número deste WhatsApp, então não dá para entrar por aqui. Crie a conta com e-mail: ${site}/cadastro`;
+}
+
 export function phoneConfirmedText(name: string, email: string, site: string, perDay: number): string {
-  const first = name.trim().split(/\s+/)[0] || 'tudo certo';
-  return `Pronto, ${first}! Este WhatsApp agora está confirmado na conta ${email}. Aqui você tem ${sends(perDay)} por dia, sem o selo. Sua conta: ${site}/carteira`;
+  // Conta criada pelo WhatsApp ainda não tem nome nem e-mail de verdade.
+  const first = name === 'Sem nome' ? 'tudo certo' : name.trim().split(/\s+/)[0] || 'tudo certo';
+  return `Pronto, ${first}! Este WhatsApp agora está confirmado ${email ? `na conta ${email}` : 'na sua conta'}. Aqui você tem ${sends(perDay)} por dia, sem o selo. Sua conta: ${site}/carteira`;
 }
 
 export const PHONE_NOT_CONFIRMED_TEXT =

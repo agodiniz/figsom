@@ -48,6 +48,7 @@ async function main() {
     WHERE u."emailVerified"
       -- Contas de teste: o e-mail voltaria e pesa contra o remetente.
       AND u.email !~* '@(example|test)\.[a-z.]+$'
+      AND u.email NOT LIKE '%@whatsapp.invalid'
       AND NOT EXISTS (SELECT 1 FROM bot_notices n WHERE n.bucket = ${BUCKET} AND n."keyHash" = encode(sha256(convert_to(u.id, 'UTF8')), 'hex'))
     ORDER BY u."createdAt"
   `) as Row[]

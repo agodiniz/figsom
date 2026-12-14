@@ -2,6 +2,10 @@ import { NextResponse } from "next/server"
 import { identifyServer, posthogVisitor, trackServer } from "@/lib/analytics-server"
 import { botLinkDestination, sanitizeBotOrigin } from "@/lib/bot-attribution"
 import { getCurrentUser } from "@/lib/auth"
+import { getSql } from "@/lib/db"
+import { linkBelongsToAnother, linkEntry } from "@/lib/login-request"
+import { safeReturnPath } from "@/lib/return-path"
+import { whatsappEntryEnabled } from "@/lib/whatsapp-entry"
 import {
   confirmWithLink,
   isLinkToken,
@@ -24,22 +28,57 @@ export async function GET(request: Request, { params }: RouteContext<"/whatsapp/
   const user = await getCurrentUser(request.headers)
   const store = botLinkDestination(new URL(request.url).searchParams.get("origem"))
   const returnTo = attributionReturn(request, token)
+  const entry = whatsappEntryEnabled()
 
   if (user) {
+    // Link de entrada aberto por quem já está conectado: volta para onde o pedido saiu, não para a tela do plano.
+    const fromEntry = entry && new URL(request.url).searchParams.get("origem") === "entrada"
+    const destination = fromEntry
+      ? (safeReturnPath((await linkEntry(token).catch(() => null))?.returnPath) ?? "/criar")
+      : store
+    // Conectado em outra conta e o número do link já é de uma terceira: a página pergunta antes de trocar (E4).
+    if (entry && (await otherAccountOnly(user.id, token))) {
+      return withLinkCookie(request, redirect("/entrar/whatsapp?outra=1"), token)
+    }
     const confirmed = isLinkToken(token) ? await confirmWithLink(user.id, token).catch(() => false) : false
     if (confirmed) {
       await identifyServer(user.id, posthogVisitor(request))
       await trackServer("whatsapp_confirmado", user.id, { via: "link", conta: "existente" })
     }
-    const response = redirect(store)
+    const response = redirect(destination)
     response.cookies.delete(WHATSAPP_LINK_COOKIE)
     return response
   }
 
   const phone = isLinkToken(token) ? await linkPhone(token).catch(() => null) : null
-  if (!phone) return redirect(`/cadastro?volta=${encodeURIComponent(store)}`)
+  if (!phone) {
+    if (entry) return redirect("/entrar/whatsapp?vencido=1")
+    return redirect(`/cadastro?volta=${encodeURIComponent(store)}`)
+  }
 
-  const response = redirect(`/cadastro?whatsapp=1&volta=${encodeURIComponent(returnTo)}`)
+  // Com o cadastro pelo WhatsApp, o toque na página seguinte cria a conta ou entra, sem formulário.
+  if (entry) {
+    const origem = new URL(request.url).searchParams.get("origem")
+    const query = new URLSearchParams(origem ? { origem } : {})
+    return withLinkCookie(request, redirect(`/entrar/whatsapp?${query}`), token)
+  }
+  return withLinkCookie(request, redirect(`/cadastro?whatsapp=1&volta=${encodeURIComponent(returnTo)}`), token)
+}
+
+/** O link confirma o número na conta atual (lib/whatsapp-link.ts) ou é de outra conta? */
+async function otherAccountOnly(userId: string, token: string) {
+  try {
+    const sql = getSql()
+    const phone = await linkPhone(token)
+    if (!sql || !phone) return false
+    const rows = await sql`SELECT phone FROM "user" WHERE id = ${userId}`
+    return rows[0]?.phone !== phone && (await linkBelongsToAnother(token, userId))
+  } catch {
+    return false
+  }
+}
+
+function withLinkCookie(request: Request, response: NextResponse, token: string) {
   response.cookies.set(WHATSAPP_LINK_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
