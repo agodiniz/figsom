@@ -10,7 +10,7 @@ import { publicConfig } from "@/lib/public-config"
 
 /** Apresenta o Plano Ilimitado na home: o que vem grátis, o que o plano dá e quanto custa. */
 export async function CreditsSection() {
-  const { envios, links, planos } = await publicConfig()
+  const { envios, planos } = await publicConfig()
 
   return (
     <section className="mt-16 mb-12 sm:mb-16" aria-labelledby="plano-titulo">
@@ -49,7 +49,7 @@ export async function CreditsSection() {
               </div>
             ))}
           </dl>
-          <PlanPerks envios={envios.plano} links={links.plano} tone="dark" />
+          <PlanPerks tone="dark" />
         </div>
       </div>
     </section>

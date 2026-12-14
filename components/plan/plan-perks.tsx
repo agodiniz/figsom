@@ -2,21 +2,21 @@ import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { CalendarXIcon, InfinityIcon, StickerIcon, ZapIcon } from "@/components/icons/custom"
 import { cn } from "@/lib/utils"
 
-/** O que o plano dá, com os limites que valem agora (lib/app-config.ts). */
-export function planPerks({ envios, links }: { envios: number; links: number }) {
+/** O que o plano dá. O teto de uso justo (app_config) não entra na divulgação: os termos falam dele sem número. */
+export function planPerks() {
   return [
-    { icon: InfinityIcon, title: `${envios} envios por dia`, text: `Figurinhas no WhatsApp e ${links} por link, por dia.` },
+    { icon: InfinityIcon, title: "Envios ilimitados", text: "Figurinhas no WhatsApp e criação por link." },
     { icon: StickerIcon, title: "Pacotes liberados", text: "Receba pacotes inteiros pelo nosso número." },
     { icon: ZapIcon, title: "Fila na frente", text: "Seu pedido é atendido primeiro. E o site sem anúncios." },
     { icon: CalendarXIcon, title: "Sem renovação automática", text: "Paga no Pix, uma vez. Só renova se você quiser." },
   ]
 }
 
-export function PlanPerks({ envios, links, tone = "light" }: { envios: number; links: number; tone?: "light" | "dark" }) {
+export function PlanPerks({ tone = "light" }: { tone?: "light" | "dark" }) {
   const dark = tone === "dark"
   return (
     <ul className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-      {planPerks({ envios, links }).map((perk) => (
+      {planPerks().map((perk) => (
         <li
           key={perk.title}
           className={cn(

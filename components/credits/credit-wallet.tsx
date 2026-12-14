@@ -78,11 +78,18 @@ function FreeLine({ free, balance, active }: { free: FreeToday | null; balance: 
   if (!active && balance !== null && balance > 0) return null
   if (free === null) return <p className="mt-3 text-sm text-white/70">Não deu para ver os envios de hoje agora.</p>
   if (free.perDay <= 0) return null
-  const what = active ? "envios" : "grátis"
+  // Com o plano, o teto de uso justo só aparece quando é atingido, e sem número.
+  if (active) {
+    return (
+      <p className="mt-3 rounded-2xl bg-white/8 px-3 py-2.5 text-sm font-semibold">
+        {free.left === 0 ? "Você chegou ao uso justo de hoje. Amanhã libera de novo." : "Envios ilimitados"}
+      </p>
+    )
+  }
   return (
     <>
       <p className="mt-3 rounded-2xl bg-white/8 px-3 py-2.5 text-sm font-semibold">
-        {free.left === 0 ? "Os envios de hoje acabaram" : `${free.left} de ${free.perDay} ${what} hoje`}
+        {free.left === 0 ? "Os envios de hoje acabaram" : `${free.left} de ${free.perDay} grátis hoje`}
         <span className="ml-2 text-xs font-normal text-white/55">vira à meia-noite</span>
       </p>
       {!free.verified && free.unlock > 0 ? (

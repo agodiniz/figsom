@@ -64,9 +64,9 @@ async function Store() {
           as figurinhas pedidas desse WhatsApp.
         </p>
       )}
-      <PlanPerks envios={config.envios.plano} links={config.links.plano} />
+      <PlanPerks />
       <p className="text-center text-xs leading-relaxed text-[#111B21]/55">
-        Pagamento por Pix, processado {pixProcessedBy()}. Os limites valem por dia e viram à meia-noite de Brasília.
+        Pagamento por Pix, processado {pixProcessedBy()}.
       </p>
     </div>
   )

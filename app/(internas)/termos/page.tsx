@@ -84,9 +84,9 @@ export default async function TermosPage() {
         <p>
           Criar figurinhas e usar o feed é grátis e não pede conta. Os limites valem por dia e viram à meia-noite, no
           horário de Brasília. Pelo nosso número no WhatsApp, quem não tem conta recebe {freeSendsLabel(envios.semConta)}{" "}
-          por dia; quem tem conta com aquele WhatsApp confirmado, {envios.comConta}; e quem tem o {PLAN_NAME}, até{" "}
-          {envios.plano}. Criar a partir de um link segue uma contagem separada: {links.semConta} por dia sem conta,{" "}
-          {links.comConta} com conta e {links.plano} com o plano. Criar enviando um vídeo do seu aparelho não tem limite.
+          por dia; quem tem conta com aquele WhatsApp confirmado, {envios.comConta}. Criar a partir de um link segue uma
+          contagem separada: {links.semConta} por dia sem conta e {links.comConta} com conta. Com o {PLAN_NAME}, os envios
+          e as criações por link não têm essas cotas. Criar enviando um vídeo do seu aparelho não tem limite.
           Sem conta, a figurinha leva o selo do site{MP4_SEAL ? ", e o vídeo baixado também" : ""}. Só conta o envio
           que chega com som e a criação por link que funciona.
         </p>
@@ -96,8 +96,10 @@ export default async function TermosPage() {
             (option) => `${PLAN_LABEL[option].toLowerCase()}, ${formatBRL(planos[option].valor / 100)} por ${planos[option].dias} dias`,
           ).join("; ")}
           . Não há renovação nem cobrança automática: ao terminar o período, a conta volta aos limites grátis. Quem renova
-          antes do fim soma o novo período ao atual. Além dos limites maiores, o plano libera os pacotes pelo bot, dá
-          prioridade na fila e tira os anúncios do site. Os números acima são o limite de uso justo do plano. Exige conta
+          antes do fim soma o novo período ao atual. Além de tirar as cotas diárias, o plano libera os pacotes pelo bot, dá
+          prioridade na fila e tira os anúncios do site. O plano é para uso pessoal e está sujeito a
+          uso justo: para barrar automação e revenda, um volume muito acima do normal num mesmo dia pode ser pausado até o
+          dia seguinte. Exige conta
           com o WhatsApp confirmado, e não pode ser transferido para outra conta.
         </p>
         <p>

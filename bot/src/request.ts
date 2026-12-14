@@ -303,9 +303,8 @@ export function sendLimitText(link: string): string {
  */
 export const SEND_LIMIT_SHORT_TEXT = 'Você usou seus envios grátis de hoje. Amanhã tem mais.';
 
-export function fairUseText(limit: number, what: Limit = 'envio'): string {
-  return `Você chegou ao uso justo de hoje: ${limit} ${what === 'link' ? 'criações por link' : 'envios'}. Amanhã tem mais.`;
-}
+/** Teto de uso justo do plano. Sem o número: o plano é divulgado como ilimitado. */
+export const FAIR_USE_TEXT = 'Você chegou ao uso justo de hoje. Amanhã tem mais.';
 
 /** Cota de criação por link acabou. Enviar o vídeo da galeria é pelo site, e não tem limite. */
 export function linkLimitText(site: string, link?: string): string {

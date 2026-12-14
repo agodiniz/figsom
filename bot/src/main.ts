@@ -24,7 +24,7 @@ import QRCode from 'qrcode';
 import { convertSticker, MAX_SECONDS, type ConvertedSticker } from './convert.ts';
 import { checkTools, ConversionError } from './ffmpeg.ts';
 import {
-  BUSY_TEXT, creditsGoneText, ERROR_TEXT, fairUseText, FALLBACK_TEXT, guestLimitText, guestShortText, JobQueue,
+  BUSY_TEXT, creditsGoneText, ERROR_TEXT, FAIR_USE_TEXT, FALLBACK_TEXT, guestLimitText, guestShortText, JobQueue,
   LIMIT_TEXT, linkLimitText, LruCache, NOT_FOUND_TEXT, oneTapQuery, PACK_LIMIT_TEXT, PACK_NOT_FOUND_TEXT, packDoneText,
   packOfferText, packShortText, packStartText, parseLinkRequest, parsePackCode, parsePhoneCode, parseStickerCode, parseLoginCode, loginLinkText, loginUnknownText, LOGIN_EXPIRED_TEXT,
   LOGIN_MISMATCH_TEXT,
@@ -223,7 +223,7 @@ async function sayLimit(
 ): Promise<void> {
   const who: Who = { person: personKey(jid, phone), userId: accountId(payer) };
   if (payer.fairUse) {
-    await say(jid, fairUseText((await config()).envios.plano));
+    await say(jid, FAIR_USE_TEXT);
     await analytics.capture('limite_envio_atingido', who, { envios_hoje: payer.used });
     return;
   }
@@ -253,7 +253,7 @@ async function sayLinkLimit(jid: string, phone: string | undefined, payer: Payer
   const who: Who = { person: personKey(jid, phone), userId: accountId(payer) };
   await analytics.capture('limite_link_atingido', who, { links_hoje: used, canal: 'bot' });
   if (payer.account?.plan) {
-    await say(jid, fairUseText((await config()).links.plano, 'link'));
+    await say(jid, FAIR_USE_TEXT);
     return;
   }
   const { links } = await config();
