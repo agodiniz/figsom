@@ -64,7 +64,42 @@ O bot mantém uma conexão aberta o tempo todo, então **não roda na Vercel**. 
 (`AUTH_DIR`) num disco que não se apague. Rode **uma cópia só**: duas cópias com a mesma sessão derrubam uma à outra.
 
 Para o primeiro QR, rode `npm start` com o terminal visível ou conecte uma vez localmente e copie a pasta
-`sessao` para o servidor.
+`sessao` para o servidor. Para não repetir isso a cada deploy, guarde a sessão no R2 (seção abaixo).
+
+## Sessão no R2 (deploy sem QR)
+
+Com `SESSION_STORE=r2`, a pasta `AUTH_DIR` fica guardada no R2 e o bot a restaura ao subir. Um deploy novo não pede
+QR. Sem a variável, tudo funciona como antes (só a pasta local). O código está em `src/session-store.ts`.
+
+- **Onde fica.** No bucket das figurinhas (as mesmas `R2_*` do site), em `<SESSION_PATH>/<SESSION_NAME>/`. Esse bucket
+  tem URL pública, então a sessão vai **cifrada** (AES-256-GCM, chave `SESSION_KEY`) e em uma pasta de nome aleatório.
+  Mesmo assim, quem tiver o token `R2_*` apaga ou troca a sessão: o token do site vale para o bucket inteiro.
+- **Objetos.** `estado.enc` (a pasta toda, um arquivo só), `estado.prev` (cópia anterior, trocada a cada 5 min no
+  máximo), `lock.json` (a trava) e `invalidada/` (sessões que o celular desconectou).
+- **Trava.** Só uma cópia fica no comando. No deploy, a nova espera até `SESSION_LOCK_WAIT_S` (120 s) a velha receber
+  o `SIGTERM`, salvar e soltar. A trava vale 60 s e é renovada a cada 20 s: cópia que morre sem soltar libera sozinha
+  em até 1 minuto. Quem perde a trava sai na hora, sem gravar. Dois números (principal e reserva) usam pastas e
+  travas separadas (`SESSION_NAME`, padrão `p0` e `p1`).
+- **Salvar.** A cada 3 s o bot confere se a pasta mudou e sobe o que mudou, e salva de novo ao sair. Se o processo cair
+  sem aviso, perde no máximo os últimos segundos de chaves.
+- **Subir.** A pasta do R2 vence a local. Sem sessão no R2 e com uma local válida, a local sobe sozinha. Se o R2 tem
+  sessão e nenhuma cópia abre (chave errada), o bot **não sobe** em vez de seguir com a pasta vazia.
+- **Desconectado pelo celular** (`loggedOut`): a sessão vai para `invalidada/`, a pasta local é esvaziada e o próximo
+  início pede um QR novo. Sem isso, cada deploy restauraria uma sessão morta.
+
+Configurar: gere `SESSION_KEY` (`openssl rand -base64 32`) e `SESSION_PATH` (`_bot-$(openssl rand -hex 12)`), coloque as
+duas e `SESSION_STORE=r2` nas variáveis do serviço. Na primeira vez há dois caminhos:
+
+```bash
+npm run sessao:enviar            # você já pareou aqui (./sessao): sobe a pasta para o R2
+npm run sessao:enviar -- --forcar   # troca uma sessão que já existe no R2
+npm run sessao:baixar            # baixa a do R2 para AUTH_DIR (cópia de segurança, teste local)
+```
+
+ou deixe o servidor subir e leia o QR uma única vez no log: dali em diante ele guarda sozinho. Para o reserva, rode os
+scripts com o `.env.reserva` (`node --env-file=.env.reserva --import tsx scripts/sessao.ts enviar`). Não rode o bot na
+sua máquina com o mesmo `SESSION_PATH` enquanto o do servidor está no ar: ele esperaria a trava e, ao pegá-la, derrubaria
+o servidor no próximo deploy.
 
 ## Número reserva
 

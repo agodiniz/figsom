@@ -41,6 +41,7 @@ import { botNumberFromId, createHeartbeat, parsePriority } from './heartbeat.ts'
 import { downloadFromLink, LinkError, PLATFORM_NAME } from './link-download.ts';
 import { sendSoundSticker } from './sound-sticker.ts';
 import { SendHealth } from './send-health.ts';
+import { createSessionStore, sessionConfigFromEnv } from './session-store.ts';
 import {
   createHitStore, createLinkQuota, linkSubject, OnceNotice, personKey, SharedDailyQuota, SharedLimiter,
 } from './shared-limits.ts';
@@ -75,6 +76,27 @@ if (!DATABASE_URL) {
   console.error('Falta DATABASE_URL (o mesmo banco Neon do site).');
   process.exit(1);
 }
+
+/** Sessão do WhatsApp no R2 (SESSION_STORE=r2): o deploy novo restaura a pasta em vez de pedir QR. Ver session-store.ts. */
+const sessionConfig = (() => {
+  try {
+    return sessionConfigFromEnv(process.env, BOT_PRIORITY);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+})();
+const sessionStore = sessionConfig
+  ? createSessionStore(sessionConfig, AUTH_DIR, {
+      log: (message) => log(message),
+      onLost: () => {
+        // Outra cópia está no comando: sair sem salvar, para não gravar por cima da dela.
+        stopping = true;
+        logError('A trava da sessão passou para outra cópia. Saindo.');
+        process.exit(1);
+      },
+    })
+  : null;
 
 const findSticker = createStickerLookup(DATABASE_URL);
 const findPack = createPackLookup(DATABASE_URL);
@@ -810,6 +832,14 @@ async function connect(): Promise<void> {
       heartbeat.stop();
       const status = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       if (status === DisconnectReason.loggedOut) {
+        if (sessionStore) {
+          logError('O celular desconectou o bot. Guardei a sessão em invalidada/ no R2: o próximo início pede um QR novo.');
+          sessionStore
+            .invalidate()
+            .catch((error) => logError('Não consegui isolar a sessão no R2:', errorText(error)))
+            .finally(() => process.exit(1));
+          return;
+        }
         logError(`O celular desconectou o bot. Apague "${AUTH_DIR}" e rode de novo para gerar outro QR.`);
         process.exit(1);
       }
@@ -858,6 +888,8 @@ async function shutdown(signal: string): Promise<void> {
   health.stop();
   await Promise.race([queue.idle(), new Promise((resolve) => setTimeout(resolve, 15_000))]);
   socket?.end(undefined);
+  // Com o socket fechado, salva o que faltar e solta a trava: a cópia nova do deploy entra na hora.
+  if (sessionStore) await Promise.race([sessionStore.close(), new Promise((resolve) => setTimeout(resolve, 10_000))]);
   process.exit(0);
 }
 
@@ -875,4 +907,14 @@ if (problems.length) {
 setInterval(() => void warnExpiring().catch((error) => logError('Aviso de vencimento falhou:', errorText(error))), 30 * 60_000).unref();
 // Limpa os pedidos com mais de 2 dias da tabela de limites compartilhados.
 setInterval(() => void hits.prune().catch((error) => logError('Limpeza dos limites falhou:', errorText(error))), 60 * 60_000).unref();
+if (sessionStore) {
+  try {
+    await sessionStore.acquire();
+    log(`Sessão do R2: ${await sessionStore.restore()}.`);
+    sessionStore.start();
+  } catch (error) {
+    logError('Sessão no R2:', errorText(error));
+    process.exit(1);
+  }
+}
 await connect();
