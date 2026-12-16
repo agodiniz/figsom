@@ -1,8 +1,14 @@
+import type { Metadata } from "next"
 import { Suspense } from "react"
 import { redirect } from "next/navigation"
 import { Landing } from "@/components/home/landing"
 import { getCurrentUser } from "@/lib/auth"
 import { sessionEntryPath } from "@/lib/session-entry"
+
+export const metadata: Metadata = {
+  title: "Figurinhas com áudio para WhatsApp",
+  alternates: { canonical: "/" },
+}
 
 /**
  * Quem não entrou vê a landing. Quem entrou vai para /criar (a home social ficou em /inicio).

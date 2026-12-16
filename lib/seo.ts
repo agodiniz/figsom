@@ -1,13 +1,14 @@
 import { unstable_rethrow } from "next/navigation"
 import { categoryLabel, CATEGORIES, type CategorySlug } from "@/lib/categories"
 import { getSql } from "@/lib/db"
-import { isValidTitle, safeErrorMessage, TITLE_MIN_LENGTH } from "@/lib/sanitize"
+import { BRAND_NAME } from "@/lib/brand"
+import { isValidTitle, safeErrorMessage } from "@/lib/sanitize"
 import type { Sticker } from "@/lib/types"
 
 /**
  * Regras de SEO das páginas públicas: o que entra no sitemap, o que o Google pode indexar e os textos de busca.
- * Só figurinha pública, no ar, com o arquivo no R2 e com nome entra no índice: sem nome, a página não tem o que
- * o Google mostrar e só diluiria o site.
+ * Toda figurinha pública, no ar e com o arquivo no R2 entra no índice. As antigas, sem nome, ganham um nome
+ * automático (stickerName), para cada página ter o seu título.
  */
 
 /** Limite do Google por arquivo de sitemap. */
@@ -70,16 +71,19 @@ export const CATEGORY_COPY: Record<CategorySlug, { heading: string; intro: strin
   },
 }
 
-/** A página da figurinha pode ir para o índice do Google? */
-export function isIndexableSticker(sticker: Pick<Sticker, "title">) {
-  return isValidTitle(sticker.title?.trim() ?? null)
+/** Nome da figurinha nas páginas e na busca. Sem nome (antigas), a categoria e o começo do id a distinguem. */
+export function stickerName(sticker: Pick<Sticker, "id" | "title" | "category">) {
+  const title = sticker.title?.trim() ?? null
+  if (isValidTitle(title)) return title
+  const label = categoryLabel(sticker.category)
+  const theme = label && label !== "Outros" ? label : "Figurinha"
+  return `${theme} #${sticker.id.slice(0, 8)}`
 }
 
 /** Descrição da página da figurinha: única para cada uma, com o nome e a categoria. */
-export function stickerDescription(sticker: Pick<Sticker, "title" | "category">) {
+export function stickerDescription(sticker: Pick<Sticker, "id" | "title" | "category">) {
   const label = categoryLabel(sticker.category)
-  const name = sticker.title?.trim()
-  if (!name) return "Figurinha com som para ouvir, receber no WhatsApp ou salvar num pacote."
+  const name = stickerName(sticker)
   const theme = label && label !== "Outros" ? ` de ${label.toLowerCase()}` : ""
   return `Figurinha com áudio “${name}”${theme} para WhatsApp. Ouça o som, receba grátis no seu WhatsApp ou salve num pacote.`
 }
@@ -92,7 +96,7 @@ function isoDuration(seconds: number) {
 
 /** Dados estruturados (schema.org VideoObject) da figurinha, para o Google mostrar nos resultados de vídeo. */
 export function stickerJsonLd(sticker: Sticker, pageUrl: string) {
-  const name = sticker.title?.trim() || "Figurinha com áudio"
+  const name = stickerName(sticker)
   return {
     "@context": "https://schema.org",
     "@type": "VideoObject",
@@ -113,23 +117,46 @@ export function jsonLdScript(data: unknown) {
   return JSON.stringify(data).replace(/</g, "\\u003c")
 }
 
-type SitemapStickerRow = { id: string; createdAt: string | Date }
+/** Dados da home para o Google mostrar o nome do site. */
+export function websiteJsonLd(siteUrl: string) {
+  return { "@context": "https://schema.org", "@type": "WebSite", name: BRAND_NAME, url: `${siteUrl}/`, inLanguage: "pt-BR" }
+}
 
-/** Figurinhas do sitemap: as indexáveis, das mais novas para as mais antigas. */
-export async function sitemapStickers(limit = SITEMAP_MAX_URLS): Promise<{ id: string; lastModified: Date }[]> {
+/** O Next escreve o sitemap sem escapar os textos: um "&" no nome quebraria o XML inteiro. */
+export function escapeXml(text: string) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+}
+
+type SitemapStickerRow = {
+  id: string
+  title: string | null
+  category: string | null
+  thumbnailUrl: string
+  videoUrl: string
+  duration: number | string
+  createdAt: string | Date
+}
+
+export type SitemapSticker = Omit<SitemapStickerRow, "duration" | "createdAt"> & { duration: number; lastModified: Date }
+
+/** Figurinhas do sitemap: as públicas no ar, das mais novas para as mais antigas. */
+export async function sitemapStickers(limit = SITEMAP_MAX_URLS): Promise<SitemapSticker[]> {
   const sql = getSql()
   if (!sql) return []
   try {
     const rows = (await sql`
-      SELECT id, "createdAt"
+      SELECT id, title, category, "thumbnailUrl", "videoUrl", duration, "createdAt"
       FROM stickers
       WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
         AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
-        AND char_length(btrim(coalesce(title, ''))) >= ${TITLE_MIN_LENGTH}
       ORDER BY "createdAt" DESC
       LIMIT ${limit}
     `) as SitemapStickerRow[]
-    return rows.map((row) => ({ id: row.id, lastModified: new Date(row.createdAt) }))
+    return rows.map(({ duration, createdAt, ...row }) => ({
+      ...row,
+      duration: Number(duration),
+      lastModified: new Date(createdAt),
+    }))
   } catch (error) {
     unstable_rethrow(error)
     console.error("sitemapStickers failed", safeErrorMessage(error))
@@ -137,30 +164,49 @@ export async function sitemapStickers(limit = SITEMAP_MAX_URLS): Promise<{ id: s
   }
 }
 
-export type CategorySticker = Pick<Sticker, "id" | "title" | "thumbnailUrl" | "duration">
+export type CategorySticker = Pick<Sticker, "id" | "title" | "category" | "thumbnailUrl" | "duration">
+
+/** Endereço da página N de uma categoria: a primeira é o da própria categoria. */
+export function categoryPagePath(slug: string, page: number) {
+  return page <= 1 ? categoryPath(slug) : `${categoryPath(slug)}/${page}`
+}
 
 /**
  * Figurinhas de uma página de categoria: as mais mandadas primeiro, depois as mais novas. A ordem é fixa (sem a
- * mistura do feed) para o Google ver a mesma página a cada visita.
+ * mistura do feed) para o Google ver a mesma página a cada visita. As páginas seguintes dão um link a todas; as sem
+ * categoria entram em "outros".
  */
-export async function categoryStickers(category: CategorySlug, limit = CATEGORY_PAGE_SIZE): Promise<CategorySticker[]> {
+export async function categoryStickers(
+  category: CategorySlug,
+  page = 1,
+): Promise<{ stickers: CategorySticker[]; total: number }> {
+  const empty = { stickers: [], total: 0 }
   const sql = getSql()
-  if (!sql) return []
+  if (!sql) return empty
   try {
     const rows = (await sql`
-      SELECT id, title, "thumbnailUrl", duration
+      SELECT id, title, category, "thumbnailUrl", duration, count(*) OVER () AS total
       FROM stickers
-      WHERE NOT "isPrivate" AND "hiddenAt" IS NULL AND category = ${category}
+      WHERE NOT "isPrivate" AND "hiddenAt" IS NULL
+        AND (category = ${category} OR (${category} = 'outros' AND category IS NULL))
         AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
-        AND char_length(btrim(coalesce(title, ''))) >= ${TITLE_MIN_LENGTH}
-      ORDER BY (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = stickers.id) DESC, "createdAt" DESC
-      LIMIT ${limit}
-    `) as { id: string; title: string | null; thumbnailUrl: string; duration: number | string }[]
-    return rows.map((row) => ({ ...row, duration: Number(row.duration) }))
+      ORDER BY (SELECT count(*) FROM sticker_sends s WHERE s."stickerId" = stickers.id) DESC, "createdAt" DESC, id
+      LIMIT ${CATEGORY_PAGE_SIZE} OFFSET ${(page - 1) * CATEGORY_PAGE_SIZE}
+    `) as (Omit<CategorySticker, "duration"> & { duration: number | string; total: number | string })[]
+    return {
+      total: Number(rows[0]?.total ?? 0),
+      stickers: rows.map(({ id, title, category, thumbnailUrl, duration }) => ({
+        id,
+        title,
+        category,
+        thumbnailUrl,
+        duration: Number(duration),
+      })),
+    }
   } catch (error) {
     unstable_rethrow(error)
     console.error("categoryStickers failed", safeErrorMessage(error))
-    return []
+    return empty
   }
 }
 

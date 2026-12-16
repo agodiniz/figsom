@@ -5,7 +5,7 @@ import { FeedOpened } from "@/components/feed/feed-opened"
 import { FeedWatchPage } from "@/components/feed/feed-watch-page"
 import { getPublicSticker, listStickers } from "@/lib/stickers"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
-import { isIndexableSticker, jsonLdScript, stickerDescription, stickerJsonLd } from "@/lib/seo"
+import { jsonLdScript, stickerDescription, stickerJsonLd, stickerName } from "@/lib/seo"
 import { SITE_URL } from "@/lib/site-url"
 
 // Rota dinâmica: o cabeçalho lê o caminho, então ela renderiza na hora do pedido (como /pacotes/[id]).
@@ -18,14 +18,12 @@ export async function generateMetadata({ params }: PageProps<"/feed/[id]">): Pro
   const { id } = await params
   const sticker = STICKER_ID.test(id) ? await getPublicSticker(id) : null
   if (!sticker) return { title: "Figurinha não encontrada · Figurinhas com áudio", robots: { index: false } }
-  const title = sticker.title?.trim() || "Figurinha com áudio"
+  const title = stickerName(sticker)
   const description = stickerDescription(sticker)
   return {
     title: `${title} · Figurinha com áudio para WhatsApp`,
     description,
     alternates: { canonical: `/feed/${sticker.id}` },
-    // Sem nome, a página não tem o que mostrar na busca: fica fora do índice, mas os links dela seguem valendo.
-    ...(isIndexableSticker(sticker) ? {} : { robots: { index: false, follow: true } }),
     // A capa quadrada aparece na prévia do link no WhatsApp.
     openGraph: { title, description, images: [{ url: sticker.thumbnailUrl, width: 512, height: 512, alt: title }] },
     twitter: { card: "summary", title, description, images: [sticker.thumbnailUrl] },
