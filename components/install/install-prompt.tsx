@@ -16,7 +16,9 @@ export function InstallPrompt() {
   // A confirmação do WhatsApp aberta tem a vez: o convite volta quando ela fecha.
   const confirming = useSyncExternalStore(subscribePhoneState, () => readPhoneState().promptOpen, () => false)
 
-  if (mode === "none" || confirming) return null
+  // Quem recebe um cartão de Natal (/c/<código>) veio abrir o presente: nada na frente dele.
+  // mode é "none" no servidor, então aqui já existe window.
+  if (mode === "none" || confirming || window.location.pathname.startsWith("/c/")) return null
 
   return (
     <Dialog open onOpenChange={(open) => !open && dismissInstall()}>
