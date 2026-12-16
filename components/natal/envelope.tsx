@@ -7,7 +7,7 @@ export function EnvelopeArt({ envelope, label, className }: { envelope: Envelope
   return (
     <div
       aria-hidden={label ? undefined : true}
-      className={cn("relative aspect-[3/2] w-full overflow-hidden rounded-2xl", className)}
+      className={cn("relative aspect-[3/2] w-full overflow-hidden rounded-[1.8rem]", className)}
       style={{ background: colors.paper }}
     >
       <span

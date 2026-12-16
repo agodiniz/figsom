@@ -163,6 +163,13 @@ html[data-bot-back="off"] [data-bot-back-notice] {
   display: none;
 }
 
+/* Cartão de Natal: o papel sobe de dentro do envelope. */
+@keyframes figsom-card-rise {
+  from {
+    transform: translateY(45%);
+  }
+}
+
 @keyframes figsom-wave {
   0%,
   100% {

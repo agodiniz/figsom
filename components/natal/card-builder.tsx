@@ -41,7 +41,7 @@ const EMPTY: Draft = { id: null, recipient: "", sender: "", message: "", envelop
 const STORAGE = "figsom-cartao"
 const STEPS = ["Escolha as figurinhas", "Escreva a mensagem", "Escolha o envelope", "Veja como fica"]
 const PRIMARY = "h-14 w-full rounded-full bg-[#25D366] text-base font-extrabold text-[#111B21] disabled:bg-[#111B21]/10 disabled:text-[#111B21]/45"
-const FIELD = "w-full rounded-2xl bg-white p-4 text-base ring-1 ring-[#111B21]/10 outline-none focus:ring-4 focus:ring-[#25D366]"
+const FIELD = "w-full rounded-[1.8rem] bg-white p-4 text-base font-bold ring-1 ring-[#111B21]/10 outline-none focus:ring-4 focus:ring-[#25D366]"
 
 export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, number>; botNumber: string | null }) {
   const { data: session, isPending } = authClient.useSession()
@@ -248,7 +248,7 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
             {draft.message.length} de {MESSAGE_MAX} caracteres
           </p>
           {SUGGESTIONS.map((text) => (
-            <button key={text} type="button" onClick={() => update({ message: text })} className="rounded-2xl bg-[#E6FFDA] p-4 text-left text-sm font-semibold">
+            <button key={text} type="button" onClick={() => update({ message: text })} className="rounded-[1.8rem] bg-[#E6FFDA] p-4 text-left text-sm font-semibold">
               + {text}
             </button>
           ))}
@@ -264,8 +264,8 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
                 aria-pressed={draft.envelope === envelope.id}
                 disabled={tier ? !TIERS[tier].envelopes.includes(envelope.id) : false}
                 onClick={() => update({ envelope: envelope.id })}
-                className={`flex w-full items-center gap-4 rounded-[1.5rem] bg-white p-4 text-left disabled:opacity-40 ${
-                  draft.envelope === envelope.id ? "ring-4 ring-[#25D366]" : "ring-1 ring-[#111B21]/10"
+                className={`flex w-full items-center gap-4 rounded-3xl bg-white p-4 text-left disabled:opacity-40 ${
+                  draft.envelope === envelope.id ? "shadow-[0_0_5px_#25D366] ring-1 ring-[#25D366]/60" : "ring-1 ring-[#111B21]/10"
                 }`}
               >
                 <EnvelopeArt envelope={envelope.id} className="w-32 shrink-0" />
@@ -292,7 +292,7 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
             <div className="rounded-[1.75rem] bg-[#103928] p-6">
               <EnvelopeArt envelope={draft.envelope} label={`Para ${draft.recipient}, de ${draft.sender}`} />
             </div>
-            <p className="rounded-2xl bg-white p-4 text-sm">
+            <p className="rounded-[1.8rem] bg-white p-4 text-sm">
               {count} figurinhas · mensagem de {draft.sender} · envelope {draft.envelope}
             </p>
             <button
