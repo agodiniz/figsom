@@ -62,6 +62,9 @@ test("dev keys are told apart from production keys", () => {
 })
 
 test("the Pix text of each plan option is plain ASCII, as the banks require", () => {
-  for (const option of PLAN_OPTIONS) assert.match(planPixDescription(option), /^[\x20-\x7E]+$/)
+  for (const option of PLAN_OPTIONS) {
+    assert.match(planPixDescription(option), /^[\x20-\x7E]+$/)
+    assert.ok(planPixDescription(option).length <= 37, "o Asaas recusa descrição com mais de 37 caracteres")
+  }
   assert.equal(new Set(CREDIT_PACKAGES.map((pack) => pack.id)).size, CREDIT_PACKAGES.length)
 })

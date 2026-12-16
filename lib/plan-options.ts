@@ -12,9 +12,9 @@ export function monthlyCents(plan: { valor: number; dias: number }) {
   return Math.round((plan.valor * 30) / Math.max(30, plan.dias - (plan.dias >= 365 ? 5 : 0)))
 }
 
-/** Texto do Pix no app do banco. Sem emoji nem acento: os provedores recusam alguns caracteres. */
+/** Texto do Pix no app do banco. Sem emoji nem acento: os provedores recusam alguns caracteres, e o Asaas recusa mais de 37. */
 export function planPixDescription(option: PlanOption) {
-  return `Figurinhas com audio - ${PLAN_NAME} ${PLAN_LABEL[option]}`
+  return `Figurinhas - Ilimitado ${PLAN_LABEL[option]}`
 }
 
 /** Onde a pessoa estava quando viu a oferta. */
