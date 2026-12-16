@@ -20,8 +20,9 @@ export function SiteHeader() {
   // Os atalhos do topo são da conta: visitante (ou sessão ainda carregando) vê só a marca e o "Entrar".
   const { data: session, isPending } = authClient.useSession()
   const forYou = pathname.startsWith("/inicio")
-  // O montador do cartão veste o cabeçalho de Natal (pen.dev, "2b").
-  const christmas = pathname === "/natal/montar"
+  // O montador (pen.dev, "2b") e o link de cartão que não existe (pen.dev, "R6") vestem o cabeçalho de Natal.
+  // No cartão que existe o cabeçalho fica coberto pela tela cheia.
+  const christmas = pathname === "/natal/montar" || pathname.startsWith("/c/")
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#111B21]/10 bg-[#FCF5EB]/90 backdrop-blur-md">
