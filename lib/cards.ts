@@ -18,6 +18,7 @@ import {
 } from "@/lib/card-rules"
 import { CreditError } from "@/lib/credits"
 import { getSql } from "@/lib/db"
+import { hashStickerClaim } from "@/lib/login-request"
 import { isUuid } from "@/lib/pack-rules"
 
 function db() {
@@ -155,6 +156,7 @@ export async function saveCard(userId: string, input: CardInput): Promise<Card |
     `
   }
   if (Array.isArray(input.stickers)) {
+    await claimStickers(userId, input.claims)
     const ids = [...new Set(input.stickers.filter(isUuid))].slice(0, MAX_STICKERS)
     await sql`DELETE FROM card_stickers WHERE "cardId" = ${id}`
     // Só entra figurinha pública ou da própria pessoa.
@@ -169,10 +171,23 @@ export async function saveCard(userId: string, input: CardInput): Promise<Card |
   return ownCard(userId, id)
 }
 
-/** A compra libera criar figurinha no cartão enquanto ele não tem link. */
-export async function creationCard(userId: string, cardId: unknown) {
+/** O cartão que ainda aceita figurinha nova: o da pessoa e sem link. */
+export async function openCard(userId: string, cardId: unknown) {
   const card = await ownCard(userId, cardId)
-  return card && card.paid && !card.published ? card : null
+  return card && !card.published ? card : null
+}
+
+/** Figurinha criada antes da conta: quem guardou o segredo dela vira dono. */
+async function claimStickers(userId: string, claims: unknown) {
+  if (!Array.isArray(claims)) return
+  for (const item of claims.slice(0, MAX_STICKERS)) {
+    const { id, claim } = (item ?? {}) as { id?: unknown; claim?: unknown }
+    if (!isUuid(id) || typeof claim !== "string") continue
+    await db()`
+      UPDATE stickers SET "userId" = ${userId}, "claimHash" = NULL
+      WHERE id = ${id} AND "userId" IS NULL AND "claimHash" = ${hashStickerClaim(claim)}
+    `
+  }
 }
 
 /** Reserva uma busca de link do cartão pago. release() devolve quando a busca falha. */

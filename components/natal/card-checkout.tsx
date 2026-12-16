@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { TIERS, type CardTier } from "@/lib/card-rules"
+import { TIERS, type CardTier, type Envelope } from "@/lib/card-rules"
 import { formatBRL } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -13,16 +13,23 @@ type Pix = { orderId: string; brCode: string; qrCode: string }
 export function CardCheckout({
   cardId,
   prices,
+  count,
+  envelope,
   onPaid,
 }: {
   cardId: string
   prices: Record<CardTier, number>
+  /** O que já foi montado: não oferece um cartão que não comporta. */
+  count: number
+  envelope: Envelope
   onPaid: () => void
 }) {
   const [tier, setTier] = useState<CardTier>("presente")
   const [pix, setPix] = useState<Pix | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; confirm?: boolean } | null>(null)
+
+  const fits = (id: CardTier) => count <= TIERS[id].max && TIERS[id].envelopes.includes(envelope)
 
   useEffect(() => {
     if (!pix) return
@@ -33,7 +40,7 @@ export function CardCheckout({
       if (stopped) return
       if (data?.order?.status === "PAID") {
         window.clearInterval(timer)
-        toast.success("Pagamento confirmado. Criar está liberado.")
+        toast.success("Pagamento confirmado. Agora é só gerar o link.")
         onPaid()
       } else if (data?.order?.status === "EXPIRED") {
         setPix(null)
@@ -106,8 +113,12 @@ export function CardCheckout({
           key={id}
           type="button"
           aria-pressed={tier === id}
+          disabled={!fits(id)}
           onClick={() => setTier(id)}
-          className={cn("rounded-[1.5rem] bg-white p-4 text-left ring-1 ring-[#111B21]/10", tier === id && "ring-4 ring-[#25D366]")}
+          className={cn(
+            "rounded-[1.5rem] bg-white p-4 text-left ring-1 ring-[#111B21]/10 disabled:opacity-40",
+            tier === id && "ring-4 ring-[#25D366]",
+          )}
         >
           <span className="flex items-baseline justify-between gap-2">
             <span className="text-lg font-extrabold">{TIERS[id].name}</span>

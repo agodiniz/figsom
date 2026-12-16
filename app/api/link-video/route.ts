@@ -137,15 +137,7 @@ async function reserve(request: Request) {
   }
 
   const cookie = (response: NextResponse) => {
-    if (fresh) {
-      response.cookies.set(DEVICE_COOKIE, fresh, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 365 * 24 * 60 * 60,
-      })
-    }
+    if (fresh) setDevice(response, fresh)
     return response
   }
 
@@ -173,20 +165,65 @@ async function reserve(request: Request) {
   return { ok: true as const, release, cookie }
 }
 
-/** Busca de dentro do cartão: quem libera é a compra dele, e a cota diária da conta não é tocada. */
+/** Links por dia no cartão antes de pagar: por conta ou aparelho e, por baixo, por IP. */
+const CARD_FREE_LINKS = 10
+const CARD_FREE_LINKS_IP = 30
+
+/**
+ * Busca de dentro do cartão: não toca a cota diária de criação. Cartão pago usa o teto dele; antes de pagar, um teto
+ * próprio do dia, com ou sem conta.
+ */
 async function reserveForCard(request: Request, cardId: unknown) {
   const user = await getCurrentUser(request.headers)
-  const release = user && isUuid(cardId) ? await takeCardLink(user.id, cardId).catch(() => null) : null
-  if (!release) {
+  const paid = user && isUuid(cardId) ? await takeCardLink(user.id, cardId).catch(() => null) : null
+  if (paid) return { ok: true as const, release: paid, cookie: (response: NextResponse) => response }
+
+  let device = user ? null : readDevice(request.headers.get("cookie"))
+  let fresh: string | null = null
+  if (!user && !device) {
+    const created = newDevice()
+    device = created.id
+    fresh = created.cookie
+  }
+  const cookie = (response: NextResponse) => {
+    if (fresh) setDevice(response, fresh)
+    return response
+  }
+  const taken: Extract<LinkSlot, { ok: true }>[] = []
+  const release = async () => {
+    await Promise.all(taken.map((slot) => slot.release()))
+  }
+  for (const [subject, max] of [
+    [user ? `cartao-user:${user.id}` : `cartao-aparelho:${device}`, CARD_FREE_LINKS],
+    [`cartao-ip:${clientAddress(request.headers)}`, CARD_FREE_LINKS_IP],
+  ] as const) {
+    const slot = await takeLink(subject, max)
+    if (slot.ok) {
+      taken.push(slot)
+      continue
+    }
+    await release()
     return {
       ok: false as const,
-      response: NextResponse.json(
-        { error: "Não deu para buscar por este cartão. Envie o vídeo da galeria." },
-        { status: 403 },
+      response: cookie(
+        NextResponse.json(
+          { error: "Você chegou ao limite de links de hoje. Envie o vídeo da galeria, que não tem limite." },
+          { status: 429 },
+        ),
       ),
     }
   }
-  return { ok: true as const, release, cookie: (response: NextResponse) => response }
+  return { ok: true as const, release, cookie }
+}
+
+function setDevice(response: NextResponse, value: string) {
+  response.cookies.set(DEVICE_COOKIE, value, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 365 * 24 * 60 * 60,
+  })
 }
 
 /** O vídeo em stream, "too-big", ou o motivo da falha em código ("http_403", "html", "rede"). */

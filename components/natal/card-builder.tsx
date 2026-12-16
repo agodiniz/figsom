@@ -39,7 +39,7 @@ type Server = Draft & { id: string; code: string; tier: CardTier | null; paid: b
 const EMPTY: Draft = { id: null, recipient: "", sender: "", message: "", envelope: "vermelho", stickers: [] }
 /** Rascunho no aparelho: sobrevive ao login, que tira a pessoa da página. */
 const STORAGE = "figsom-cartao"
-const STEPS = ["Escolha as figurinhas", "Escreva a mensagem", "Escolha o envelope", "Veja como fica"]
+const STEPS = ["Escreva a mensagem", "Escolha o envelope", "Escolha as figurinhas", "Veja como fica"]
 const PRIMARY = "h-14 w-full rounded-full bg-[#25D366] text-base font-extrabold text-[#111B21] disabled:bg-[#111B21]/10 disabled:text-[#111B21]/45"
 const FIELD = "w-full rounded-[1.8rem] bg-white p-4 text-base font-bold ring-1 ring-[#111B21]/10 outline-none focus:ring-4 focus:ring-[#25D366]"
 
@@ -71,7 +71,12 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
       const response = await fetch("/api/cartao", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...next, id: next.id ?? undefined, stickers: next.stickers.map((s) => s.id) }),
+        body: JSON.stringify({
+          ...next,
+          id: next.id ?? undefined,
+          stickers: next.stickers.map((s) => s.id),
+          claims: next.stickers.filter((s) => s.claim).map(({ id, claim }) => ({ id, claim })),
+        }),
       }).catch(() => null)
       const data = (await response?.json().catch(() => null)) as { card?: Server } | null
       if (!data?.card) return null
@@ -108,6 +113,8 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
       setDraft(next)
       latest.current = next
       if (remote) setCard({ tier: remote.tier, paid: remote.paid })
+      // Quem volta com o cartão completo (depois de entrar na conta, por exemplo) cai direto na conferência.
+      if (!publishProblem({ ...next, count: next.stickers.length }, "presente")) setStep(3)
       setReady(true)
     }
     void load()
@@ -149,11 +156,17 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
       .then((data: { card?: Server }) => data.card && apply(data.card))
   }, [apply])
 
-  const onCreated = useCallback(() => {
-    void fetch(`/api/cartao?id=${latest.current.id}`)
-      .then((response) => response.json())
-      .then((data: { card?: Server }) => data.card && apply(data.card))
-  }, [apply])
+  const onCreated = useCallback(
+    (sticker: Picked) => {
+      const current = latest.current
+      if (current.stickers.some((item) => item.id === sticker.id)) return
+      const next = { ...current, stickers: [...current.stickers, sticker] }
+      latest.current = next
+      setDraft(next)
+      if (next.id) void save(next)
+    },
+    [save],
+  )
 
   async function publish() {
     setBusy(true)
@@ -185,7 +198,7 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
 
   const login = (
     <div className="grid gap-3 rounded-[1.75rem] bg-white p-5 text-center">
-      <p className="text-lg font-extrabold">Entre para salvar seu cartão</p>
+      <p className="text-lg font-extrabold">Entre para publicar seu cartão</p>
       <p className="text-sm text-[#111B21]/65">Nada do que você montou se perde.</p>
       <Link href="/entrar?volta=%2Fnatal%2Fmontar" className={`${PRIMARY} grid place-items-center`}>
         Entrar ou criar conta
@@ -197,7 +210,13 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
     return (
       <div className="grid gap-4">
         <Header title="Escolha o seu cartão" onBack={() => setCheckout(false)} />
-        {userId ? <CardCheckout cardId={draft.id} prices={prices} onPaid={onPaid} /> : login}
+        <CardCheckout
+          cardId={draft.id}
+          prices={prices}
+          count={draft.stickers.length}
+          envelope={draft.envelope}
+          onPaid={onPaid}
+        />
       </div>
     )
   }
@@ -206,9 +225,9 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
   const problem = publishProblem({ ...draft, count }, tier ?? "presente")
   const blocked =
     step === 0
-      ? count < MIN_STICKERS || count > max
-      : step === 1
-        ? !draft.recipient.trim() || !draft.sender.trim() || !draft.message.trim()
+      ? !draft.recipient.trim() || !draft.sender.trim() || !draft.message.trim()
+      : step === 2
+        ? count < MIN_STICKERS || count > max
         : false
 
   return (
@@ -216,21 +235,6 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
       <Header title={STEPS[step]!} step={step} onBack={step > 0 ? () => setStep(step - 1) : undefined} />
 
       {step === 0 ? (
-        <>
-          <StickerPicker
-            cardId={draft.id}
-            paid={card.paid}
-            max={max}
-            picked={draft.stickers}
-            onToggle={toggle}
-            onCreated={onCreated}
-            onUnlock={() => (userId ? void unlock() : setCheckout(true))}
-          />
-          {!userId && checkout ? login : null}
-        </>
-      ) : null}
-
-      {step === 1 ? (
         <div className="grid gap-3">
           <label className="grid gap-1 text-sm font-bold">
             Para quem é?
@@ -255,7 +259,7 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
         </div>
       ) : null}
 
-      {step === 2 ? (
+      {step === 1 ? (
         <ul className="grid gap-3">
           {ENVELOPES.map((envelope) => (
             <li key={envelope.id}>
@@ -277,6 +281,10 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {step === 2 ? (
+        <StickerPicker cardId={draft.id} max={max} picked={draft.stickers} onToggle={toggle} onCreated={onCreated} />
       ) : null}
 
       {step === 3 ? (
@@ -322,7 +330,7 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
             window.scrollTo({ top: 0 })
           }}
         >
-          {step === 0 && count < MIN_STICKERS ? `Escolha ${MIN_STICKERS - count} para continuar` : "Continuar"}
+          {step === 2 && count < MIN_STICKERS ? `Escolha ${MIN_STICKERS - count} para continuar` : "Continuar"}
         </button>
       ) : !userId ? null : card.paid ? (
         <button type="button" className={PRIMARY} disabled={busy || problem !== null} onClick={() => void publish()}>
@@ -330,7 +338,7 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
         </button>
       ) : (
         <button type="button" className={PRIMARY} disabled={busy} onClick={() => void unlock()}>
-          Escolher o cartão
+          Publicar o cartão
         </button>
       )}
     </div>

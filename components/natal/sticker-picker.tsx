@@ -7,7 +7,8 @@ import { MIN_STICKERS } from "@/lib/card-rules"
 import { thumbSrc } from "@/lib/media-url"
 import { cn } from "@/lib/utils"
 
-export type Picked = { id: string; title: string | null; thumbnailUrl: string; videoUrl: string }
+/** `claim` é o segredo de uma figurinha criada antes da conta. */
+export type Picked = { id: string; title: string | null; thumbnailUrl: string; videoUrl: string; claim?: string }
 type Tab = "criar" | "acervo" | "minhas"
 
 const TABS: { id: Tab; label: string }[] = [
@@ -16,24 +17,19 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "minhas", label: "Minhas" },
 ]
 
-/** Passo 1: criar (só com o cartão comprado), acervo de Natal ou as figurinhas da pessoa. */
+/** Passo das figurinhas: criar, acervo de Natal ou as figurinhas da pessoa. */
 export function StickerPicker({
   cardId,
-  paid,
   max,
   picked,
   onToggle,
   onCreated,
-  onUnlock,
 }: {
   cardId: string | null
-  paid: boolean
   max: number
   picked: Picked[]
   onToggle: (sticker: Picked) => void
-  /** Figurinha criada no cartão: o servidor já a guardou nele. */
-  onCreated: () => void
-  onUnlock: () => void
+  onCreated: (sticker: Picked) => void
 }) {
   const [tab, setTab] = useState<Tab>("criar")
   // Aviso depois de criar; some ao sair do passo, junto com o componente.
@@ -101,31 +97,18 @@ export function StickerPicker({
       </div>
 
       {tab === "criar" ? (
-        paid && cardId ? (
-          picked.length >= max ? (
-            <p className="rounded-2xl bg-white p-4 text-sm">O cartão está cheio. Tire uma para criar outra.</p>
-          ) : (
-            <CardStickerEditor
-              card={{
-                id: cardId,
-                onSticker: () => {
-                  setCreated(true)
-                  onCreated()
-                },
-              }}
-            />
-          )
+        picked.length >= max ? (
+          <p className="rounded-2xl bg-white p-4 text-sm">O cartão está cheio. Tire uma para criar outra.</p>
         ) : (
-          <div className="grid justify-items-center gap-3 rounded-[1.75rem] bg-white p-6 text-center">
-            <Lock className="size-8 text-[#008069]" aria-hidden="true" />
-            <p className="font-extrabold">Figurinhas dos vídeos de vocês</p>
-            <p className="text-sm text-[#111B21]/65">
-              Cole o link de um Reels ou TikTok, ou suba um vídeo da galeria. Liberado para quem compra o cartão.
-            </p>
-            <button type="button" onClick={onUnlock} className="h-12 w-full rounded-full bg-[#25D366] font-extrabold">
-              Liberar no cartão
-            </button>
-          </div>
+          <CardStickerEditor
+            card={{
+              id: cardId,
+              onSticker: (sticker) => {
+                setCreated(true)
+                onCreated(sticker)
+              },
+            }}
+          />
         )
       ) : list?.source !== tab ? (
         <div className="h-48 animate-pulse rounded-2xl bg-[#111B21]/8" />

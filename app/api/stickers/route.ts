@@ -11,7 +11,7 @@ import { blockBots } from "@/lib/bot-check"
 import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log"
 import { limitRequest } from "@/lib/shared-rate-limit"
 import { isValidTitle, safeErrorMessage, sanitizeTitle, TITLE_REQUIRED_MESSAGE } from "@/lib/sanitize"
-import { addCardSticker, creationCard } from "@/lib/cards"
+import { addCardSticker, openCard } from "@/lib/cards"
 import { isCategory } from "@/lib/categories"
 import { normalizeLink, searchFilters } from "@/lib/search-link"
 import { parseVideoLink } from "@/lib/whatsapp-bot"
@@ -84,7 +84,8 @@ export async function POST(request: Request) {
   // Publicar não pede conta, mas sem conta o limite é menor. O limite por IP vale para todas as
   // instâncias, há um teto diário e robô não publica (BotID).
   const user = await getCurrentUser(request.headers)
-  const limits = user ? PUBLISH_LIMITS.account : PUBLISH_LIMITS.anonymous
+  // O cartão de Natal pede várias figurinhas seguidas, antes da conta: usa o teto de quem tem conta.
+  const limits = user || new URL(request.url).searchParams.has("cartao") ? PUBLISH_LIMITS.account : PUBLISH_LIMITS.anonymous
   const limited =
     (await limitRequest(request, "publish", limits.perTenMinutes, 10 * 60 * 1000, {
       message: "Calma aí. Espera um pouco antes de publicar de novo.",
@@ -192,16 +193,10 @@ export async function POST(request: Request) {
     if (validateSticker(bytes, thumbBytes, { maxDuration: WHATSAPP_STICKER_SECONDS }).ok) sealedBytes = bytes
   }
 
-  // Feita dentro do cartão de Natal: só com o cartão pago, e sempre privada.
+  // Feita dentro do cartão de Natal: sempre privada. Criar é livre; conta e Pix só são pedidos para gerar o link.
   const cardField = form.get("cartao")
-  let cardId: string | null = null
-  if (cardField !== null) {
-    const card = user ? await creationCard(user.id, cardField).catch(() => null) : null
-    if (!card) {
-      return NextResponse.json({ error: "Compre o cartão para criar figurinhas nele." }, { status: 403 })
-    }
-    cardId = card.id
-  }
+  const forCard = cardField !== null
+  const cardId = forCard && user ? ((await openCard(user.id, cardField).catch(() => null))?.id ?? null) : null
 
   const title = sanitizeTitle(form.get("title"))
   if (!isValidTitle(title)) {
@@ -218,7 +213,7 @@ export async function POST(request: Request) {
   if (!visibility) {
     return NextResponse.json({ error: "Escolha se a figurinha é pública ou privada." }, { status: 400 })
   }
-  const isPrivate = visibility === "privada" || cardId !== null
+  const isPrivate = visibility === "privada" || forCard
   // Id do envio, escolhido pelo aparelho: a fila offline tenta de novo sem saber se a primeira chegou.
   const submission = form.get("envio")
   if (submission !== null && (typeof submission !== "string" || !isUuid(submission))) {
@@ -276,7 +271,7 @@ export async function POST(request: Request) {
     if (cardId) await addCardSticker(cardId, id).catch((error) => console.error("card sticker failed", safeErrorMessage(error)))
     // Sem conta: quem publicou leva um segredo para assumir a figurinha quando criar a conta.
     let claim: string | undefined
-    if (!user && whatsappEntryEnabled()) {
+    if (!user && (forCard || whatsappEntryEnabled())) {
       claim = newStickerClaim()
       try {
         await sql`UPDATE stickers SET "claimHash" = ${hashStickerClaim(claim)} WHERE id = ${id}`

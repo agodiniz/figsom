@@ -66,7 +66,11 @@ export function VideoEditor() {
 }
 
 /** Cartão de Natal que recebe a figurinha criada. Sem passo de nome e categoria, e sem cota diária. */
-export type CardTarget = { id: string; onSticker: (id: string) => void }
+export type CardTarget = {
+  /** Null enquanto o cartão não está numa conta. */
+  id: string | null
+  onSticker: (sticker: { id: string; title: string | null; thumbnailUrl: string; videoUrl: string; claim?: string }) => void
+}
 
 export function CardStickerEditor({ card }: { card: CardTarget }) {
   return <Editor card={card} />
@@ -709,14 +713,19 @@ function Editor({ card }: { card?: CardTarget }) {
       category: category ?? "",
       visibility,
       origin: originLink,
-      card: card?.id,
+      card: card ? (card.id ?? "novo") : undefined,
+    }
+    // No cartão não há fila: publicada depois, a figurinha não voltaria para ele.
+    const offline = async () => {
+      if (!card) return keepForLater(draft)
+      setPublish({ status: "failed", message: "Sem conexão. Toca em tentar de novo quando a internet voltar." })
     }
     if (!navigator.onLine) {
-      await keepForLater(draft)
+      await offline()
       return
     }
     try {
-      const response = await uploadWithProgress("/api/stickers", publishForm(draft), (value) =>
+      const response = await uploadWithProgress(card ? "/api/stickers?cartao=1" : "/api/stickers", publishForm(draft), (value) =>
         setPublish((state) => (state.status === "publishing" ? { status: "publishing", progress: value } : state)),
       )
       const data = response.data
@@ -724,7 +733,13 @@ function Editor({ card }: { card?: CardTarget }) {
         setPublish({ status: "published", id: data.id, claim: data.claim })
         track("publicacao_concluida", { privacidade: visibility })
         if (card) {
-          card.onSticker(data.id)
+          card.onSticker({
+            id: data.id,
+            title: data.title ?? null,
+            thumbnailUrl: data.thumbnailUrl!,
+            videoUrl: data.videoUrl!,
+            claim: data.claim,
+          })
           resetAll()
         }
         return
@@ -736,7 +751,7 @@ function Editor({ card }: { card?: CardTarget }) {
       }
       setPublish({ status: "failed", message: data.error ?? "Não deu para publicar. O arquivo está pronto para baixar." })
     } catch {
-      await keepForLater(draft)
+      await offline()
     }
   }
 
@@ -818,7 +833,7 @@ function Editor({ card }: { card?: CardTarget }) {
           if (file) void accept(file)
         }}
       >
-        <LinkRequest onFile={accept} onPickFile={() => inputRef.current?.click()} busy={reading} card={card?.id} />
+        <LinkRequest onFile={accept} onPickFile={() => inputRef.current?.click()} busy={reading} card={card ? (card.id ?? "novo") : undefined} />
         <div className="my-5 flex items-center gap-3 text-sm text-[#111B21]/50" aria-hidden="true">
           <span className="h-px flex-1 bg-[#111B21]/10" />
           ou

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { identifyServer, posthogVisitor } from "@/lib/analytics-server"
-import { cardPixDescription, findTier } from "@/lib/card-rules"
+import { cardPixDescription, findTier, TIERS } from "@/lib/card-rules"
 import {
   attachCardPix,
   cardConfig,
@@ -46,6 +46,11 @@ export async function POST(request: Request) {
     const card = await ownCard(user.id, body.id)
     if (!card) return json({ error: "Cartão não encontrado." }, 404)
     if (card.paid) return json({ error: "Esse cartão já está pago." }, 409)
+    // Não vende um cartão que não comporta o que a pessoa já montou.
+    const rules = TIERS[tier]
+    if (card.stickers.length > rules.max || !rules.envelopes.includes(card.envelope)) {
+      return json({ error: `O ${rules.name} não comporta o cartão que você montou.` }, 400)
+    }
     const config = await cardConfig()
     const amountCents = config.prices[tier]
     orderId = await createCardOrder({

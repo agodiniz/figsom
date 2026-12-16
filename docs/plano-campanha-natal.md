@@ -108,3 +108,6 @@ Falta antes de publicar:
 - Testar num banco: SQL do cartão (`tests/card.test.ts` pula sem Postgres local), compra com Pix real, criação por link e galeria, resgate pelo bot.
 
 Fora desta versão: Inesquecível, bot mandando o link a quem comprou, imagem do link com o nome, lembretes, imagem para stories, trilha, cartões de exemplo que abrem, botão do pacote de Natal.
+
+### Mudança de 16/dez: criar é livre
+A ordem passou a ser mensagem, envelope, figurinhas e conferência. Qualquer pessoa cria as figurinhas, sem conta e sem compra (privadas; o aparelho guarda o segredo para assumi-las no login). Conta e Pix só são pedidos para publicar o cartão. Antes de pagar, o link tem teto de 10 por dia por conta ou aparelho e 30 por IP. Isso substitui "Liberação das figurinhas personalizadas".
