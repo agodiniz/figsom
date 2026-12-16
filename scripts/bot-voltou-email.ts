@@ -9,7 +9,7 @@
  *
  * Cada conta recebe uma vez: o envio fica em bot_notices (bucket abaixo, hash do id da conta), então rodar de novo
  * manda só para quem faltou. Com o bot fora do ar (bot_numbers), nada sai.
- * Site: --site=https://... (padrão BETTER_AUTH_URL ou figurinhascomaudio.vercel.app).
+ * Site: --site=https://... (padrão BETTER_AUTH_URL ou figurinhascomaudio.app).
  */
 import { createHash } from "node:crypto"
 import { BOT_BACK_KEY } from "../lib/bot-back"
@@ -26,7 +26,7 @@ const send = args.includes("--enviar")
 const site = (
   args.find((arg) => arg.startsWith("--site="))?.slice("--site=".length) ||
   process.env.BETTER_AUTH_URL ||
-  "https://figurinhascomaudio.vercel.app"
+  "https://figurinhascomaudio.app"
 ).replace(/\/+$/, "")
 
 type Row = { id: string; name: string; email: string; phoneVerified: boolean }

@@ -5,7 +5,7 @@
  *   npx tsx --env-file=.env.local scripts/email-modelos.ts --teste=a@b.com   # manda todos para a@b.com, com [Teste]
  *
  * Os links de confirmação e de senha do teste são de exemplo e não funcionam.
- * Site: --site=https://... (padrão BETTER_AUTH_URL ou figurinhascomaudio.vercel.app).
+ * Site: --site=https://... (padrão BETTER_AUTH_URL ou figurinhascomaudio.app).
  */
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -13,7 +13,7 @@ import { botBackEmail, resetPasswordEmail, sendTemplateSamples, verificationEmai
 
 const args = process.argv.slice(2)
 const option = (name: string) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
-const site = (option("site") || process.env.BETTER_AUTH_URL || "https://figurinhascomaudio.vercel.app").replace(/\/+$/, "")
+const site = (option("site") || process.env.BETTER_AUTH_URL || "https://figurinhascomaudio.app").replace(/\/+$/, "")
 const previewDir = option("previa")
 const testTo = option("teste")
 

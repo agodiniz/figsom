@@ -51,7 +51,7 @@ import { addStickerMetadata } from './webp.ts';
 
 const DATABASE_URL = process.env.DATABASE_URL?.trim();
 const AUTH_DIR = process.env.AUTH_DIR || './sessao';
-const SITE_URL = (process.env.SITE_URL || 'https://figurinhascomaudio.vercel.app').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://figurinhascomaudio.app').replace(/\/+$/, '');
 const MAX_PER_SENDER = Number(process.env.MAX_PER_SENDER || 6);
 const MAX_PENDING = Number(process.env.MAX_PENDING || 20);
 /** Pacotes por chat a cada 10 minutos. Cada pacote tem até 30 figurinhas. */
