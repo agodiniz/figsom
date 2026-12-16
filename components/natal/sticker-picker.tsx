@@ -2,6 +2,7 @@
 
 import { Lock, Pause, Play } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { toast } from "sonner"
 import { CardStickerEditor } from "@/components/editor/video-editor"
 import { MIN_STICKERS } from "@/lib/card-rules"
@@ -57,22 +58,15 @@ export function StickerPicker({
   const [playing, setPlaying] = useState<string | null>(null)
 
   function play(sticker: Picked) {
-    const video = videoRef.current
-    if (!video) return
-    if (playing === sticker.id) return stop()
-    video.src = mediaSrc(sticker.videoUrl)
-    setPlaying(sticker.id)
-    void video.play().catch((error: unknown) => {
+    if (playing === sticker.id) return setPlaying(null)
+    // O <video> da figurinha precisa existir ainda dentro do toque: o iPhone só libera o som assim.
+    flushSync(() => setPlaying(sticker.id))
+    void videoRef.current?.play().catch((error: unknown) => {
       // Trocar de figurinha interrompe a anterior: isso não é falha.
       if (error instanceof DOMException && error.name === "AbortError") return
       setPlaying(null)
       toast.error("Não deu pra tocar essa figurinha.")
     })
-  }
-
-  function stop() {
-    videoRef.current?.pause()
-    setPlaying(null)
   }
 
   const loaded = list?.source === tab ? list.stickers : null
@@ -118,7 +112,7 @@ export function StickerPicker({
             role="tab"
             aria-selected={tab === item.id}
             onClick={() => {
-              stop()
+              setPlaying(null)
               setTab(item.id)
             }}
             className={cn("h-11 rounded-full text-sm font-bold", tab === item.id && "bg-white shadow")}
@@ -166,6 +160,16 @@ export function StickerPicker({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={thumbSrc(sticker.thumbnailUrl, 256)} alt="" loading="lazy" className="size-full object-cover" />
               </button>
+              {playing === sticker.id ? (
+                <video
+                  ref={videoRef}
+                  src={mediaSrc(sticker.videoUrl)}
+                  poster={thumbSrc(sticker.thumbnailUrl, 256)}
+                  playsInline
+                  onEnded={() => setPlaying(null)}
+                  className="pointer-events-none absolute inset-0 size-full rounded-2xl object-cover"
+                />
+              ) : null}
               <button
                 type="button"
                 onClick={() => play(sticker)}
@@ -182,7 +186,6 @@ export function StickerPicker({
           ))}
         </ul>
       )}
-      <video ref={videoRef} playsInline onEnded={() => setPlaying(null)} className="hidden" />
     </div>
   )
 }
