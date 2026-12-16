@@ -1,10 +1,11 @@
 "use client"
 
-import { Lock } from "lucide-react"
-import { useEffect, useState } from "react"
+import { Lock, Pause, Play } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { toast } from "sonner"
 import { CardStickerEditor } from "@/components/editor/video-editor"
 import { MIN_STICKERS } from "@/lib/card-rules"
-import { thumbSrc } from "@/lib/media-url"
+import { mediaSrc, thumbSrc } from "@/lib/media-url"
 import { cn } from "@/lib/utils"
 
 /** `claim` é o segredo de uma figurinha criada antes da conta. */
@@ -13,8 +14,8 @@ type Tab = "criar" | "acervo" | "minhas"
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "criar", label: "Criar" },
+  { id: "minhas", label: "Criadas" },
   { id: "acervo", label: "Acervo" },
-  { id: "minhas", label: "Minhas" },
 ]
 
 /** Passo das figurinhas: criar, acervo de Natal ou as figurinhas da pessoa. */
@@ -22,12 +23,15 @@ export function StickerPicker({
   cardId,
   max,
   picked,
+  mine,
   onToggle,
   onCreated,
 }: {
   cardId: string | null
   max: number
   picked: Picked[]
+  /** Criadas neste cartão: sem conta, o servidor ainda não as lista em "Criadas". */
+  mine: Picked[]
   onToggle: (sticker: Picked) => void
   onCreated: (sticker: Picked) => void
 }) {
@@ -49,6 +53,31 @@ export function StickerPicker({
   }, [tab])
 
   const chosen = new Set(picked.map((sticker) => sticker.id))
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [playing, setPlaying] = useState<string | null>(null)
+
+  function play(sticker: Picked) {
+    const video = videoRef.current
+    if (!video) return
+    if (playing === sticker.id) return stop()
+    video.src = mediaSrc(sticker.videoUrl)
+    setPlaying(sticker.id)
+    void video.play().catch((error: unknown) => {
+      // Trocar de figurinha interrompe a anterior: isso não é falha.
+      if (error instanceof DOMException && error.name === "AbortError") return
+      setPlaying(null)
+      toast.error("Não deu pra tocar essa figurinha.")
+    })
+  }
+
+  function stop() {
+    videoRef.current?.pause()
+    setPlaying(null)
+  }
+
+  const loaded = list?.source === tab ? list.stickers : null
+  const stickers =
+    loaded && tab === "minhas" ? [...mine, ...loaded.filter((item) => !mine.some((own) => own.id === item.id))] : loaded
 
   return (
     <div className="grid gap-4">
@@ -88,7 +117,10 @@ export function StickerPicker({
             type="button"
             role="tab"
             aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              stop()
+              setTab(item.id)
+            }}
             className={cn("h-11 rounded-full text-sm font-bold", tab === item.id && "bg-white shadow")}
           >
             {item.label}
@@ -110,14 +142,16 @@ export function StickerPicker({
             }}
           />
         )
-      ) : list?.source !== tab ? (
+      ) : !stickers ? (
         <div className="h-48 animate-pulse rounded-2xl bg-[#111B21]/8" />
-      ) : list.stickers.length === 0 ? (
-        <p className="rounded-2xl bg-white p-4 text-sm">Nada por aqui ainda.</p>
+      ) : stickers.length === 0 ? (
+        <p className="rounded-2xl bg-white p-4 text-sm">
+          {tab === "minhas" ? "Você ainda não criou nenhuma figurinha." : "Nada por aqui ainda."}
+        </p>
       ) : (
         <ul className="grid grid-cols-3 gap-2">
-          {list.stickers.map((sticker) => (
-            <li key={sticker.id}>
+          {stickers.map((sticker) => (
+            <li key={sticker.id} className="relative">
               <button
                 type="button"
                 aria-pressed={chosen.has(sticker.id)}
@@ -132,10 +166,23 @@ export function StickerPicker({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={thumbSrc(sticker.thumbnailUrl, 256)} alt="" loading="lazy" className="size-full object-cover" />
               </button>
+              <button
+                type="button"
+                onClick={() => play(sticker)}
+                aria-label={`${playing === sticker.id ? "Parar" : "Ouvir"} ${sticker.title ?? "figurinha"}`}
+                className="absolute right-1.5 bottom-1.5 grid size-10 place-items-center rounded-full bg-[#103928]/85 text-white shadow"
+              >
+                {playing === sticker.id ? (
+                  <Pause className="size-4 fill-current" aria-hidden="true" />
+                ) : (
+                  <Play className="ml-0.5 size-4 fill-current" aria-hidden="true" />
+                )}
+              </button>
             </li>
           ))}
         </ul>
       )}
+      <video ref={videoRef} playsInline onEnded={() => setPlaying(null)} className="hidden" />
     </div>
   )
 }

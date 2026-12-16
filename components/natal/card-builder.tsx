@@ -32,6 +32,8 @@ type Draft = {
   message: string
   envelope: Envelope
   stickers: Picked[]
+  /** Criadas neste cartão, mesmo as tiradas dele. */
+  created?: Picked[]
 }
 
 type Server = Draft & { id: string; code: string; tier: CardTier | null; paid: boolean; published: boolean }
@@ -160,7 +162,7 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
     (sticker: Picked) => {
       const current = latest.current
       if (current.stickers.some((item) => item.id === sticker.id)) return
-      const next = { ...current, stickers: [...current.stickers, sticker] }
+      const next = { ...current, stickers: [...current.stickers, sticker], created: [sticker, ...(current.created ?? [])] }
       latest.current = next
       setDraft(next)
       if (next.id) void save(next)
@@ -284,7 +286,7 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
       ) : null}
 
       {step === 2 ? (
-        <StickerPicker cardId={draft.id} max={max} picked={draft.stickers} onToggle={toggle} onCreated={onCreated} />
+        <StickerPicker cardId={draft.id} max={max} picked={draft.stickers} mine={draft.created ?? []} onToggle={toggle} onCreated={onCreated} />
       ) : null}
 
       {step === 3 ? (
