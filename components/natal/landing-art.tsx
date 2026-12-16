@@ -24,7 +24,7 @@ export function HeroArt() {
             <Snowflake style={{ width: u(36), height: u(36) }} />
           </span>
           <span className="absolute font-extrabold whitespace-nowrap text-white/85" style={{ left: u(28), top: u(275), fontSize: u(21) }}>
-            Para a Marina, de Tiago
+            Para a Camila, de Tiago
           </span>
         </div>
         <div
@@ -32,10 +32,10 @@ export function HeroArt() {
           style={{ left: "calc(var(--u) * var(--card-x))", top: u(8), width: u(410), padding: u(24), borderRadius: u(28) }}
         >
           <p className="font-extrabold tracking-wider text-[#D7332B]" style={{ fontSize: u(14) }}>
-            PARA A MARINA
+            PARA A CAMILA
           </p>
           <p className="font-extrabold text-[#111B21]" style={{ fontSize: u(24), lineHeight: 1.15, marginTop: u(14) }}>
-            Feliz Natal, Marina! Cada figurinha aqui é um pedacinho do nosso ano.
+            Feliz Natal, Camila! Cada figurinha aqui é um pedacinho do nosso ano.
           </p>
           <div className="grid grid-cols-3" style={{ gap: u(12), marginTop: u(18) }}>
             {HERO_STICKERS.map((name) => (

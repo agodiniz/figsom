@@ -27,7 +27,7 @@ const EXAMPLES = [
   {
     title: "Para o namorado",
     text: "A risada, o “te amo” e o áudio da viagem.",
-    art: { paper: "#C42B24", flap: "#A8211B", seal: "#F2B84B", sealInk: "#103928", label: "Para o Caio, de Marina", stickers: ["papai-noel", "arvore"] },
+    art: { paper: "#C42B24", flap: "#A8211B", seal: "#F2B84B", sealInk: "#103928", label: "Para o Caio, de Camila", stickers: ["papai-noel", "arvore"] },
   },
   {
     title: "Para o amigo secreto",
