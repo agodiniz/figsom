@@ -27,17 +27,17 @@ const EXAMPLES = [
   {
     title: "Para o namorado",
     text: "A risada, o “te amo” e o áudio da viagem.",
-    art: { paper: "#C42B24", flap: "#A8211B", seal: "#F2B84B", sealInk: "#103928", label: "Para o Caio, de Camila", stickers: ["papai-noel", "arvore"] },
+    art: { paper: "#C42B24", flap: "#A8211B", seal: "#F2B84B", sealInk: "#103928", label: "Para a Camila, de Tiago", stickers: ["papai-noel", "arvore"] },
   },
   {
     title: "Para o amigo secreto",
     text: "O bordão do grupo, o “sextou” e o brinde.",
-    art: { paper: "#1B6B47", flap: "#155437", seal: "#F2B84B", sealInk: "#103928", label: "Para a Bia, de Rafa", stickers: ["panetone", "presente"] },
+    art: { paper: "#1B6B47", flap: "#155437", seal: "#F2B84B", sealInk: "#103928", label: "Para a Camila, de Tiago", stickers: ["panetone", "presente"] },
   },
   {
     title: "Para a família",
     text: "O “bom dia” da mãe e o tio do pavê.",
-    art: { paper: "#F2B84B", flap: "#DE9F2E", seal: "#D7332B", sealInk: "#FFFFFF", label: "Para a Vó Lúcia, de Tiago", stickers: ["rena", "ceia"] },
+    art: { paper: "#F2B84B", flap: "#DE9F2E", seal: "#D7332B", sealInk: "#FFFFFF", label: "Para a Camila, de Tiago", stickers: ["rena", "ceia"] },
   },
 ] as const
 
