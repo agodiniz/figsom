@@ -36,6 +36,8 @@ export function StickerPicker({
   onUnlock: () => void
 }) {
   const [tab, setTab] = useState<Tab>("criar")
+  // Aviso depois de criar; some ao sair do passo, junto com o componente.
+  const [created, setCreated] = useState(false)
   const [list, setList] = useState<{ source: Tab; stickers: Picked[] } | null>(null)
 
   useEffect(() => {
@@ -77,6 +79,12 @@ export function StickerPicker({
       <p className="text-sm text-[#111B21]/65">
         {picked.length} de {max} · mínimo {MIN_STICKERS}. Toque numa escolhida para tirar.
       </p>
+      {created ? (
+        <p role="status" className="flex items-center gap-3 rounded-2xl bg-[#E6FFDA] p-4 text-sm font-semibold text-[#103928]">
+          <Lock className="size-4 shrink-0" aria-hidden="true" />
+          Figurinha adicionada ao seu cartão. É privada: não aparece no feed.
+        </p>
+      ) : null}
       <div role="tablist" className="grid grid-cols-3 gap-1 rounded-full bg-[#111B21]/8 p-1">
         {TABS.map((item) => (
           <button
@@ -97,7 +105,15 @@ export function StickerPicker({
           picked.length >= max ? (
             <p className="rounded-2xl bg-white p-4 text-sm">O cartão está cheio. Tire uma para criar outra.</p>
           ) : (
-            <CardStickerEditor card={{ id: cardId, onSticker: onCreated }} />
+            <CardStickerEditor
+              card={{
+                id: cardId,
+                onSticker: () => {
+                  setCreated(true)
+                  onCreated()
+                },
+              }}
+            />
           )
         ) : (
           <div className="grid justify-items-center gap-3 rounded-[1.75rem] bg-white p-6 text-center">

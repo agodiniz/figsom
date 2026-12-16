@@ -27,6 +27,7 @@ import {
 } from "@/components/editor/tool-panels"
 import { TrimStrip } from "@/components/editor/trim-strip"
 import { InviteNudge } from "@/components/invite/invite-nudge"
+import { PaleTrees, StringLights } from "@/components/natal/decor"
 import { SaveToPack } from "@/components/packs/save-to-pack"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useSealedMp4 } from "@/hooks/use-sealed-mp4"
@@ -804,7 +805,7 @@ function Editor({ card }: { card?: CardTarget }) {
   if (phase === "pick" || !source) {
     return (
       <section
-        className="mt-6"
+        className={card ? undefined : "mt-6"}
         onDragOver={(event) => {
           event.preventDefault()
           setOver(true)
@@ -866,6 +867,36 @@ function Editor({ card }: { card?: CardTarget }) {
     )
   }
 
+  // No cartão, a figurinha pronta só salva e volta para as escolhidas: sem WhatsApp, pacote ou convite.
+  if (card && phase === "done" && resultUrl) {
+    const seconds = Math.round(Math.min(trim.end - trim.start, maxSelectionSeconds(speed, source.duration)) / speed)
+    const stuck = publish.status === "failed" || publish.status === "unavailable" || publish.status === "queued"
+    return (
+      <div data-testid="card-sticker-ready" className="fixed inset-0 z-[60] overflow-y-auto bg-[#FCF5EB] text-[#111B21]">
+        <StringLights className="top-0" />
+        <div className="relative mx-auto min-h-full max-w-[480px]">
+          <PaleTrees />
+          <div className="relative flex flex-col gap-4 px-4 pb-6">
+          <h2 className="flex h-18 items-end justify-center text-base font-extrabold">Figurinha pronta</h2>
+          <video src={resultUrl} playsInline autoPlay muted loop className="aspect-square w-full rounded-[1.75rem] bg-[#111B21]" />
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="min-w-0 truncate text-lg font-extrabold">{title.trim()}</p>
+            <p className="shrink-0 text-xs text-[#111B21]/55 tabular-nums">
+              #{category} · 0:{String(seconds).padStart(2, "0")}
+            </p>
+          </div>
+          <PublishStatus state={publish} isPrivate={isPrivate} onRetry={retryPublish} />
+          {stuck ? (
+            <button type="button" className="h-12 rounded-full bg-white font-bold ring-1 ring-[#111B21]/15" onClick={resetAll}>
+              Voltar ao cartão
+            </button>
+          ) : null}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (phase === "done" && resultUrl) {
     const published = publish.status === "published" ? publish : null
     const seconds = Math.round(Math.min(trim.end - trim.start, maxSelectionSeconds(speed, source.duration)) / speed)
@@ -895,11 +926,6 @@ function Editor({ card }: { card?: CardTarget }) {
             </div>
             <PublishStatus state={publish} isPrivate={isPrivate} onRetry={retryPublish} />
           </div>
-          {card ? (
-            <button type="button" className="h-12 rounded-full bg-[#111B21]/8 font-bold" onClick={resetAll}>
-              Voltar ao cartão
-            </button>
-          ) : null}
           <ReceiveAction
             publish={publish}
             downloadHref={withSeal && sealedUrl ? sealedUrl : (whatsappUrl ?? resultUrl)}
@@ -942,10 +968,10 @@ function Editor({ card }: { card?: CardTarget }) {
   const locked = exporting
   const stageOverlay = exporting
     ? { status: status || "Preparando…", progress, tone: "busy" as const }
-    : exportError
+    : exportError && !card
       ? { status: exportError, progress: null, tone: "error" as const }
       : null
-  const stepTitle = exporting ? "Exportando…" : phase === "details" ? "Dados · 2 de 2" : card ? "Editar" : "Editar · 1 de 2"
+  const stepTitle = card ? "Editar" : exporting ? "Exportando…" : phase === "details" ? "Dados · 2 de 2" : "Editar · 1 de 2"
   const panelOpen = tool !== null && phase === "edit"
 
   return (
@@ -954,6 +980,7 @@ function Editor({ card }: { card?: CardTarget }) {
       data-testid="editor"
       className="fixed inset-x-0 top-0 z-[60] flex h-dvh flex-col bg-[#FCF5EB] text-[#111B21]"
     >
+      {card ? <StringLights className="top-0" /> : null}
       <header className="flex h-14 shrink-0 items-center justify-between px-2">
         {phase === "details" ? (
           <button
@@ -1083,6 +1110,11 @@ function Editor({ card }: { card?: CardTarget }) {
       ) : (
         <footer className="shrink-0 border-t border-[#111B21]/8 bg-[#FCF5EB] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto max-w-[480px]">
+            {card && exportError && !exporting ? (
+              <p role="alert" className="mb-3 text-center text-sm font-semibold text-[#9b1c1c]">
+                {exportError}
+              </p>
+            ) : null}
             {phase === "details" ? (
               <>
                 <p

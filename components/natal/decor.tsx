@@ -100,3 +100,41 @@ export function Holly({ className }: { className?: string }) {
     </svg>
   )
 }
+
+/** Luzinhas claras do montador (pen.dev, "Enfeite · Luzinhas"): quem posiciona é o pai. */
+export function StringLights({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("pointer-events-none absolute inset-x-0 block h-8 bg-[url(/natal/luzinhas.svg)] bg-repeat-x", className)}
+    />
+  )
+}
+
+/**
+ * Pinheiros claros no rodapé do montador. Vem antes do conteúdo, que precisa ser `relative` para ficar por cima.
+ * Sem z-index de propósito: um contexto de empilhamento no pai prenderia o editor em tela cheia atrás do cabeçalho.
+ */
+export function PaleTrees({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute bottom-0 left-1/2 block h-43 w-screen -translate-x-1/2 bg-[url(/natal/pinheiros.svg)] bg-bottom bg-no-repeat",
+        className,
+      )}
+    />
+  )
+}
+
+/** Gorro sobre a marca: o pai é `relative`, do tamanho do logo. */
+export function SantaHat() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
+      <g transform="translate(1 -7)">
+        <path d="M3 19c-1-10 5-16 13-16 5 0 9 3 11 8-4-3-8-2-10 1-2 4-3 6-4 8z" fill="#D7332B" />
+        <path d="M1.5 17.5l14.5-5 2 6.5-14.5 5z" fill="#FFF" />
+      </g>
+    </svg>
+  )
+}

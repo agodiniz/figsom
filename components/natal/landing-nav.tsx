@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { MailOpen, Menu, X } from "lucide-react"
 import { Logo, Wordmark } from "@/components/brand/logo"
+import { SantaHat } from "@/components/natal/decor"
 import { OfflineNotice } from "@/components/pwa/offline-notice"
 
 const LINKS = [
@@ -22,12 +23,7 @@ export function LandingNav() {
         <Link href="/" aria-label="Figurinhas com áudio, início" className="relative flex items-center gap-2.5">
           <span className="relative">
             <Logo className="size-9 lg:size-11" />
-            <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
-              <g transform="translate(1 -7)">
-                <path d="M3 19c-1-10 5-16 13-16 5 0 9 3 11 8-4-3-8-2-10 1-2 4-3 6-4 8z" fill="#D7332B" />
-                <path d="M1.5 17.5l14.5-5 2 6.5-14.5 5z" fill="#FFF" />
-              </g>
-            </svg>
+            <SantaHat />
           </span>
           <Wordmark className="text-lg lg:text-xl" />
         </Link>

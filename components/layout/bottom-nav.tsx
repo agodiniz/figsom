@@ -16,7 +16,7 @@ export function BottomNav() {
   const pathname = usePathname()
   // Visitante (ou sessão ainda carregando) não vê a barra: os destinos são da conta.
   const { data: session } = authClient.useSession()
-  if (!session || pathname === "/entrar" || pathname === "/cadastro") return null
+  if (!session || pathname === "/entrar" || pathname === "/cadastro" || pathname === "/natal/montar") return null
   const creating = pathname.startsWith("/criar")
   return (
     <nav

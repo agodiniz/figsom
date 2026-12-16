@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { connection } from "next/server"
 import { Suspense } from "react"
 import { CardBuilder } from "@/components/natal/card-builder"
+import { PaleTrees } from "@/components/natal/decor"
 import { DEFAULT_PRICES } from "@/lib/card-rules"
 import { cardConfig } from "@/lib/cards"
 import { botNumber } from "@/lib/whatsapp-bot"
@@ -15,10 +16,13 @@ export const metadata: Metadata = {
 
 export default function MontarPage() {
   return (
-    <div className="mx-auto max-w-[480px] py-4">
-      <Suspense fallback={<div className="mt-6 h-96 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
-        <Builder />
-      </Suspense>
+    <div className="relative mx-auto min-h-[75dvh] max-w-[480px] py-4">
+      <PaleTrees />
+      <div className="relative">
+        <Suspense fallback={<div className="mt-6 h-96 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
+          <Builder />
+        </Suspense>
+      </div>
     </div>
   )
 }
