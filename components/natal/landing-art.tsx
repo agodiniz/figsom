@@ -18,7 +18,7 @@ export function HeroArt() {
         >
           <span className="absolute inset-x-0 top-0 bg-[#A8211B] [clip-path:polygon(0_0,100%_0,50%_100%)]" style={{ height: u(221) }} />
           <span
-            className="absolute grid place-items-center rounded-full bg-[#F2B84B] text-[#103928]"
+            className="figsom-pulse absolute grid place-items-center rounded-full bg-[#F2B84B] text-[#103928]"
             style={{ left: u(199.5), top: u(185.5), width: u(71), height: u(71) }}
           >
             <Snowflake style={{ width: u(36), height: u(36) }} />
@@ -28,7 +28,7 @@ export function HeroArt() {
           </span>
         </div>
         <div
-          className="absolute -rotate-3 bg-[#FFFDF8] shadow-[0_16px_30px_rgba(0,0,0,0.2)]"
+          className="figsom-float absolute -rotate-3 bg-[#FFFDF8] shadow-[0_16px_30px_rgba(0,0,0,0.2)]"
           style={{ left: "calc(var(--u) * var(--card-x))", top: u(8), width: u(410), padding: u(24), borderRadius: u(28) }}
         >
           <p className="font-extrabold tracking-wider text-[#D7332B]" style={{ fontSize: u(14) }}>
@@ -46,15 +46,19 @@ export function HeroArt() {
           </div>
         </div>
         <div
-          className="absolute flex items-center rounded-full bg-white font-extrabold text-[#111B21]"
-          style={{ left: "calc(var(--u) * var(--chip-x))", top: u(442), gap: u(10), padding: `${u(7)} ${u(18)} ${u(7)} ${u(7)}`, fontSize: u(16) }}
+          className="figsom-float absolute flex items-center rounded-full bg-white font-extrabold text-[#111B21]"
+          style={{ left: "calc(var(--u) * var(--chip-x))", top: u(442), gap: u(10), padding: `${u(7)} ${u(18)} ${u(7)} ${u(7)}`, fontSize: u(16), animationDelay: "-2.5s" }}
         >
           <span className="grid place-items-center rounded-full bg-[#25D366]" style={{ width: u(34), height: u(34) }}>
             <Play style={{ width: u(16), height: u(16) }} />
           </span>
           <span className="flex items-center" style={{ gap: u(2) }}>
             {WAVE.map((height, index) => (
-              <span key={index} className="rounded-full bg-[#103928]" style={{ width: u(3), height: u(height) }} />
+              <span
+                key={index}
+                className="figsom-bar rounded-full bg-[#103928]"
+                style={{ width: u(3), height: u(height), animationDelay: `-${(index % 5) * 0.23}s` }}
+              />
             ))}
           </span>
           tocando 0:03
@@ -95,7 +99,8 @@ export function ExampleArt({
         {stickers.map((name, index) => (
           <span
             key={name}
-            className={`absolute top-0 aspect-square w-[36%] rounded-2xl bg-[#F1EBDD] p-[2%] ${index === 0 ? "left-[28%] rotate-6" : "left-[62%] -rotate-6"}`}
+            style={{ animationDelay: `-${index * 2.5}s` }}
+            className={`figsom-float absolute top-0 aspect-square w-[36%] rounded-2xl bg-[#F1EBDD] p-[2%] ${index === 0 ? "left-[28%] rotate-6" : "left-[62%] -rotate-6"}`}
           >
             <Image src={`/natal/${name}.webp`} alt="" width={360} height={360} unoptimized className="size-full object-contain" />
           </span>

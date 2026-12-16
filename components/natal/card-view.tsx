@@ -94,7 +94,7 @@ export function CardView({ card, botNumber, preview = false }: { card: ViewCard;
             <p className="mt-1 text-lg opacity-80">de {sender}</p>
             <div className="relative mt-24">
               {card.stickers[0] ? (
-                <span className="absolute -top-16 right-9 size-26 rotate-10 overflow-hidden rounded-[22px] bg-[#F2ECE0] shadow-[0_0_8px_#25D366]">
+                <span className="figsom-float absolute -top-16 right-9 size-26 rotate-10 overflow-hidden rounded-[22px] bg-[#F2ECE0] shadow-[0_0_8px_#25D366]">
                   <Thumb url={card.stickers[0].thumbnailUrl} />
                 </span>
               ) : null}
@@ -103,7 +103,7 @@ export function CardView({ card, botNumber, preview = false }: { card: ViewCard;
                 type="button"
                 onClick={open}
                 aria-label="Abrir pelo lacre"
-                className="absolute top-[60%] left-1/2 size-16 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                className="figsom-ring absolute top-[60%] left-1/2 size-16 -translate-x-1/2 -translate-y-1/2 rounded-full"
               />
               <span
                 aria-hidden="true"
@@ -145,8 +145,8 @@ export function CardView({ card, botNumber, preview = false }: { card: ViewCard;
             </div>
             <h2 className="mt-4 text-xl font-extrabold">Nossas figurinhas</h2>
             <ul className="mt-3 grid grid-cols-3 gap-3">
-              {card.stickers.map((sticker) => (
-                <li key={sticker.id}>
+              {card.stickers.map((sticker, index) => (
+                <li key={sticker.id} className="figsom-pop" style={{ animationDelay: `${0.2 + index * 0.12}s` }}>
                   <StickerButton sticker={sticker} playing={playing === sticker.id} onPlay={play} className="w-full" />
                 </li>
               ))}
@@ -184,7 +184,7 @@ export function CardView({ card, botNumber, preview = false }: { card: ViewCard;
               className="relative mx-auto mt-8 block w-65 max-w-full"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/natal/caixa.svg" alt="" width={260} height={290} className="w-full" />
+              <img src="/natal/caixa.svg" alt="" width={260} height={290} className="figsom-shake w-full" />
               <span className="absolute -right-6 bottom-6 max-w-40 -rotate-8 rounded-[18px] bg-[#FFFDF8] px-5 py-2.5 text-[#111B21]">
                 <span className="block truncate text-[11px] font-extrabold text-[#C62F27] uppercase">De {sender}</span>
                 <span className="block truncate text-[17px] font-extrabold">para {recipient}</span>
@@ -217,8 +217,9 @@ export function CardView({ card, botNumber, preview = false }: { card: ViewCard;
                   sticker={sticker}
                   playing={playing === sticker.id}
                   onPlay={play}
+                  delay={index * 0.18}
                   className={cn(
-                    "absolute w-[32%]",
+                    "figsom-pop absolute w-[32%]",
                     ["top-[7%] left-[4%] -rotate-14", "top-0 left-[34%]", "top-[7%] left-[64%] rotate-14"][index],
                   )}
                 />
@@ -276,11 +277,13 @@ function StickerButton({
   playing,
   onPlay,
   className,
+  delay,
 }: {
   sticker: ViewCard["stickers"][number]
   playing: boolean
   onPlay: (id: string) => void
   className: string
+  delay?: number
 }) {
   return (
     <button
@@ -288,6 +291,7 @@ function StickerButton({
       onClick={() => onPlay(sticker.id)}
       aria-label={`Ouvir ${sticker.title ?? "figurinha"}`}
       aria-pressed={playing}
+      style={delay === undefined ? undefined : { animationDelay: `${delay}s` }}
       className={cn(
         "relative block aspect-square overflow-hidden rounded-[22px] bg-[#F2ECE0]",
         playing && "shadow-[0_0_10px_#25D366] ring-3 ring-[#25D366]",
