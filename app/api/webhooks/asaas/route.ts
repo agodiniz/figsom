@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { asaasWebhookToken, isAsaasPaidStatus, parseAsaasEvent, verifyAsaasWebhook } from "@/lib/asaas"
+import { markCardPaid, markCardRefunded } from "@/lib/cards"
 import { markPaid, markRefunded } from "@/lib/credits"
 import { markPlanPaid, markPlanRefunded } from "@/lib/plan"
 import { safeErrorMessage } from "@/lib/sanitize"
@@ -25,13 +26,18 @@ export async function POST(request: Request) {
 
   try {
     if ((event.event === "PAYMENT_RECEIVED" || event.event === "PAYMENT_CONFIRMED") && isAsaasPaidStatus(event.status)) {
-      // O Pix é do plano ou de um pedido de créditos antigo.
+      // O Pix é do plano, do cartão ou de um pedido de créditos antigo.
       const credited =
-        (await markPaid(event.pixId, event.amountCents)) || (await markPlanPaid(event.pixId, event.amountCents))
+        (await markPaid(event.pixId, event.amountCents)) ||
+        (await markPlanPaid(event.pixId, event.amountCents)) ||
+        (await markCardPaid(event.pixId, event.amountCents))
       return reply({ ok: true, credited })
     }
     if (event.event === "PAYMENT_REFUNDED") {
-      const refunded = (await markRefunded(event.pixId)) || (await markPlanRefunded(event.pixId))
+      const refunded =
+        (await markRefunded(event.pixId)) ||
+        (await markPlanRefunded(event.pixId)) ||
+        (await markCardRefunded(event.pixId))
       return reply({ ok: true, refunded })
     }
     return reply({ ok: true, ignored: event.event })

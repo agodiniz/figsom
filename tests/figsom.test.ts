@@ -267,8 +267,10 @@ test("search ignores accents, case and extra spaces, and escapes LIKE wildcards"
 test("the SQL constraint lists the same categories as the app", async () => {
   const { CATEGORIES } = await import("../lib/categories.ts")
   const { readFileSync } = await import("node:fs")
-  const sql = readFileSync(new URL("../sql/002_categories.sql", import.meta.url), "utf8")
-  const inSql = [...sql.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).filter((s) => s !== "stickers_category_check")
+  // A restrição que vale é a última: a do cartão de Natal recria a de 002.
+  const sql = readFileSync(new URL("../sql/042_cartao_natal.sql", import.meta.url), "utf8")
+  const list = /category IN \(([^)]*)\)/.exec(sql)![1]!
+  const inSql = [...list.matchAll(/'([a-z-]+)'/g)].map((m) => m[1])
   assert.deepEqual(inSql.sort(), CATEGORIES.map((c) => c.slug).sort())
 })
 

@@ -37,7 +37,10 @@ export function LinkRequest({
   onFile,
   onPickFile,
   busy,
+  card,
 }: {
+  /** Dentro do cartão de Natal: a busca vale pela compra dele, fora da cota diária. */
+  card?: string
   /** Abre a escolha de um vídeo da galeria, a saída quando o link não dá. */
   onPickFile: () => void
   /** `link` é o endereço do vídeo: vai junto na publicação para a figurinha aparecer na busca por link. */
@@ -104,7 +107,7 @@ export function LinkRequest({
       const response = await fetch("/api/link-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: target.url }),
+        body: JSON.stringify({ url: target.url, cartao: card }),
       })
       if (!response.ok || !response.body) {
         const data = (await response.json().catch(() => null)) as {

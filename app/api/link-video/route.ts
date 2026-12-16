@@ -2,6 +2,8 @@ import { NextResponse } from "next/server"
 import { io } from "next/cache"
 import { unstable_rethrow } from "next/navigation"
 import { appConfig } from "@/lib/app-config"
+import { takeCardLink } from "@/lib/cards"
+import { isUuid } from "@/lib/pack-rules"
 import { getCurrentUser } from "@/lib/auth"
 import { MAX_UPLOAD_BYTES } from "@/lib/constants"
 import { DEVICE_COOKIE, newDevice, readDevice, takeLink, type LinkSlot } from "@/lib/link-quota"
@@ -33,7 +35,7 @@ export async function POST(request: Request) {
   const bot = await blockBots()
   if (bot) return bot
 
-  const body = (await request.json().catch(() => null)) as { url?: unknown } | null
+  const body = (await request.json().catch(() => null)) as { url?: unknown; cartao?: unknown } | null
   const link = typeof body?.url === "string" && body.url.length <= 2048 ? parseVideoLink(body.url) : null
   if (!link) {
     return NextResponse.json({ error: "Cole um link de vídeo do TikTok ou do Instagram." }, { status: 400 })
@@ -42,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: pausedPlatformMessage(link.platform) }, { status: 422 })
   }
 
-  const quota = await reserve(request)
+  const quota = body?.cartao === undefined ? await reserve(request) : await reserveForCard(request, body.cartao)
   if (!quota.ok) return quota.response
 
   let tooBig = false
@@ -169,6 +171,22 @@ async function reserve(request: Request) {
     }
   }
   return { ok: true as const, release, cookie }
+}
+
+/** Busca de dentro do cartão: quem libera é a compra dele, e a cota diária da conta não é tocada. */
+async function reserveForCard(request: Request, cardId: unknown) {
+  const user = await getCurrentUser(request.headers)
+  const release = user && isUuid(cardId) ? await takeCardLink(user.id, cardId).catch(() => null) : null
+  if (!release) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { error: "Não deu para buscar por este cartão. Envie o vídeo da galeria." },
+        { status: 403 },
+      ),
+    }
+  }
+  return { ok: true as const, release, cookie: (response: NextResponse) => response }
 }
 
 /** O vídeo em stream, "too-big", ou o motivo da falha em código ("http_403", "html", "rede"). */

@@ -25,6 +25,11 @@ export function categoryPath(slug: string) {
 
 /** Texto de cada página de categoria: o título (H1) e a introdução, escritos para quem busca no Google. */
 export const CATEGORY_COPY: Record<CategorySlug, { heading: string; intro: string }> = {
+  "natal-acervo": {
+    heading: "Figurinhas de Natal com som",
+    intro:
+      "Figurinhas de Natal com áudio para mandar no grupo da família: toque para ouvir e receba no WhatsApp, prontas para usar.",
+  },
   memes: {
     heading: "Figurinhas de memes com áudio",
     intro:

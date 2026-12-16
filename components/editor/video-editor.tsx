@@ -64,12 +64,19 @@ export function VideoEditor() {
   )
 }
 
+/** Cartão de Natal que recebe a figurinha criada. Sem passo de nome e categoria, e sem cota diária. */
+export type CardTarget = { id: string; onSticker: (id: string) => void }
+
+export function CardStickerEditor({ card }: { card: CardTarget }) {
+  return <Editor card={card} />
+}
+
 /**
  * Editor v4: passo 1 (editar) e passo 2 (dados) em tela cheia, depois a figurinha pronta. Feito para celular fraco:
  * a prévia, a tira e o formulário são componentes separados e memorizados, e nada que muda a cada quadro (agulha,
  * arraste, pinça) passa pelo estado do React. O ffmpeg só carrega no passo 2, em aparelho com folga.
  */
-function Editor() {
+function Editor({ card }: { card?: CardTarget }) {
   const { data: session, isPending: sessionPending } = authClient.useSession()
   const inputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -337,11 +344,11 @@ function Editor() {
         return null
       })
       setTool(null)
-      setTitle("")
+      setTitle(card ? "Cartão de Natal" : "")
       setTitleError(false)
-      setCategory(null)
+      setCategory(card ? "outros" : null)
       setCategoryError(false)
-      setVisibility("publica")
+      setVisibility(card ? "privada" : "publica")
       setOriginLink(link ?? null)
       setExportError(null)
       setPlayingOnce(false)
@@ -634,6 +641,7 @@ function Editor() {
         duracao: Math.round(result.seconds * 10) / 10,
         velocidade: speed,
         logado,
+        ...(card ? { cartao_id: card.id, tag: "natal" } : {}),
         com_marca: !logado,
         // A escolhida na hora de exportar: pública vai para o feed (feed_figurinha_publicada sai do servidor).
         visibilidade: visibility,
@@ -700,6 +708,7 @@ function Editor() {
       category: category ?? "",
       visibility,
       origin: originLink,
+      card: card?.id,
     }
     if (!navigator.onLine) {
       await keepForLater(draft)
@@ -713,6 +722,10 @@ function Editor() {
       if (response.ok && data.id) {
         setPublish({ status: "published", id: data.id, claim: data.claim })
         track("publicacao_concluida", { privacidade: visibility })
+        if (card) {
+          card.onSticker(data.id)
+          resetAll()
+        }
         return
       }
       track("publicacao_falhou", { privacidade: visibility, motivo: String(response.status) })
@@ -804,7 +817,7 @@ function Editor() {
           if (file) void accept(file)
         }}
       >
-        <LinkRequest onFile={accept} onPickFile={() => inputRef.current?.click()} busy={reading} />
+        <LinkRequest onFile={accept} onPickFile={() => inputRef.current?.click()} busy={reading} card={card?.id} />
         <div className="my-5 flex items-center gap-3 text-sm text-[#111B21]/50" aria-hidden="true">
           <span className="h-px flex-1 bg-[#111B21]/10" />
           ou
@@ -836,7 +849,7 @@ function Editor() {
             <span className="block text-sm text-[#111B21]/60">MP4, MOV ou WebM, até 100 MB. Também dá para arrastar.</span>
           </span>
         </label>
-        {sessionPending || signedIn ? null : (
+        {card || sessionPending || signedIn ? null : (
           <p className="mt-4 text-sm text-[#111B21]/70">
             <Link href="/entrar?volta=%2Fcriar" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
               Entre
@@ -882,6 +895,11 @@ function Editor() {
             </div>
             <PublishStatus state={publish} isPrivate={isPrivate} onRetry={retryPublish} />
           </div>
+          {card ? (
+            <button type="button" className="h-12 rounded-full bg-[#111B21]/8 font-bold" onClick={resetAll}>
+              Voltar ao cartão
+            </button>
+          ) : null}
           <ReceiveAction
             publish={publish}
             downloadHref={withSeal && sealedUrl ? sealedUrl : (whatsappUrl ?? resultUrl)}
@@ -927,7 +945,7 @@ function Editor() {
     : exportError
       ? { status: exportError, progress: null, tone: "error" as const }
       : null
-  const stepTitle = exporting ? "Exportando…" : phase === "details" ? "Dados · 2 de 2" : "Editar · 1 de 2"
+  const stepTitle = exporting ? "Exportando…" : phase === "details" ? "Dados · 2 de 2" : card ? "Editar" : "Editar · 1 de 2"
   const panelOpen = tool !== null && phase === "edit"
 
   return (
@@ -1102,7 +1120,7 @@ function Editor() {
               <button
                 type="button"
                 data-testid="continue-editor"
-                onClick={() => void goToDetails()}
+                onClick={() => void (card ? onExport() : goToDetails())}
                 className="h-14 w-full touch-manipulation rounded-full bg-[#25D366] text-base font-extrabold text-[#111B21]"
               >
                 Continuar

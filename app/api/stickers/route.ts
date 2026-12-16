@@ -11,6 +11,7 @@ import { blockBots } from "@/lib/bot-check"
 import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log"
 import { limitRequest } from "@/lib/shared-rate-limit"
 import { isValidTitle, safeErrorMessage, sanitizeTitle, TITLE_REQUIRED_MESSAGE } from "@/lib/sanitize"
+import { addCardSticker, creationCard } from "@/lib/cards"
 import { isCategory } from "@/lib/categories"
 import { normalizeLink, searchFilters } from "@/lib/search-link"
 import { parseVideoLink } from "@/lib/whatsapp-bot"
@@ -191,6 +192,17 @@ export async function POST(request: Request) {
     if (validateSticker(bytes, thumbBytes, { maxDuration: WHATSAPP_STICKER_SECONDS }).ok) sealedBytes = bytes
   }
 
+  // Feita dentro do cartão de Natal: só com o cartão pago, e sempre privada.
+  const cardField = form.get("cartao")
+  let cardId: string | null = null
+  if (cardField !== null) {
+    const card = user ? await creationCard(user.id, cardField).catch(() => null) : null
+    if (!card) {
+      return NextResponse.json({ error: "Compre o cartão para criar figurinhas nele." }, { status: 403 })
+    }
+    cardId = card.id
+  }
+
   const title = sanitizeTitle(form.get("title"))
   if (!isValidTitle(title)) {
     return NextResponse.json({ error: TITLE_REQUIRED_MESSAGE }, { status: 400 })
@@ -206,7 +218,7 @@ export async function POST(request: Request) {
   if (!visibility) {
     return NextResponse.json({ error: "Escolha se a figurinha é pública ou privada." }, { status: 400 })
   }
-  const isPrivate = visibility === "privada"
+  const isPrivate = visibility === "privada" || cardId !== null
   // Id do envio, escolhido pelo aparelho: a fila offline tenta de novo sem saber se a primeira chegou.
   const submission = form.get("envio")
   if (submission !== null && (typeof submission !== "string" || !isUuid(submission))) {
@@ -233,7 +245,10 @@ export async function POST(request: Request) {
   if (sourceHash) {
     try {
       const sent = await sql`SELECT id FROM stickers WHERE "sourceHash" = ${sourceHash} LIMIT 1`
-      if (sent[0]) return NextResponse.json({ id: String(sent[0].id) })
+      if (sent[0]) {
+        if (cardId) await addCardSticker(cardId, String(sent[0].id))
+        return NextResponse.json({ id: String(sent[0].id) })
+      }
     } catch (error) {
       console.error("publish lookup failed", safeErrorMessage(error))
       return NextResponse.json({ error: "Não deu para publicar agora. Tenta de novo." }, { status: 502 })
@@ -258,6 +273,7 @@ export async function POST(request: Request) {
       VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${sealedUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)}, ${originLink})
     `
     forgetOldPublisherAddresses(sql)
+    if (cardId) await addCardSticker(cardId, id).catch((error) => console.error("card sticker failed", safeErrorMessage(error)))
     // Sem conta: quem publicou leva um segredo para assumir a figurinha quando criar a conta.
     let claim: string | undefined
     if (!user && whatsappEntryEnabled()) {

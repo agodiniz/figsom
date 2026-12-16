@@ -25,6 +25,23 @@ export function parsePackCode(text: string): string | undefined {
   return PACK_CODE.exec(text)?.[1]?.toLowerCase();
 }
 
+const CARD_CODE = /\bPACOTE-([A-HJKMNP-Z2-9]{10})\b/i;
+
+/** Código do cartão de Natal no texto "… PACOTE-<10 letras>", ou undefined. O de pacote comum é um uuid, com hífens. */
+export function parseCardCode(text: string): string | undefined {
+  return CARD_CODE.exec(text)?.[1]?.toUpperCase();
+}
+
+export const CARD_NOT_FOUND_TEXT = 'Não achei esse cartão. Confira o link que você recebeu.';
+
+export function cardStartText(sender: string, count: number): string {
+  return `${sender} te mandou um presente de Natal 🎁 São ${count} figurinhas com som, já estou enviando.`;
+}
+
+export function cardDoneText(signUpUrl: string): string {
+  return `Pronto! Toque no 🔊 para ouvir. Quer fazer um cartão também? ${signUpUrl}`;
+}
+
 const PHONE_CODE = /\bCONFIRMAR-([A-HJ-KM-NP-Z2-9]{10})\b/i;
 
 /** Código de confirmação do WhatsApp gerado no site ("… CONFIRMAR-ABCD234XYZ"), ou undefined. */
