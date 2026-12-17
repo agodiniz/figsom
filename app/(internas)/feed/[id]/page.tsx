@@ -17,7 +17,8 @@ const STICKER_ID = /^[A-Za-z0-9-]{8,64}$/
 export async function generateMetadata({ params }: PageProps<"/feed/[id]">): Promise<Metadata> {
   const { id } = await params
   const sticker = STICKER_ID.test(id) ? await getPublicSticker(id) : null
-  if (!sticker) return { title: "Figurinha não encontrada · Figurinhas com áudio", robots: { index: false } }
+  // Sem a figurinha pública: não existe ou é privada (a dona vê a página, mas a prévia do link não mostra nada).
+  if (!sticker) return { title: "Figurinha com áudio · Figurinhas com áudio", robots: { index: false } }
   const title = stickerName(sticker)
   const description = stickerDescription(sticker)
   return {

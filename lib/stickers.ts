@@ -249,7 +249,9 @@ export async function getPublicSticker(id: string, viewer: string | null = null)
       SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "userId",
         ${stickerStatsColumns(sql, sql`stickers.id`, viewer)}
       FROM stickers
-      WHERE id = ${id} AND NOT "isPrivate" AND "hiddenAt" IS NULL
+      WHERE id = ${id} AND "hiddenAt" IS NULL
+        -- A privada só abre para a dona: depois de entrar pelo WhatsApp, a volta é para a página da figurinha.
+        AND (NOT "isPrivate" OR ("userId" IS NOT NULL AND "userId" = ${viewer}))
         AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
       LIMIT 1
     `) as StickerRow[]
