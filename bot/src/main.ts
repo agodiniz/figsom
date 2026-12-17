@@ -521,7 +521,8 @@ async function deliver(
       await sayLimit(jid, phone, payer, origin);
       return;
     }
-    if (origin === 'link') {
+    // Quem paga com crédito cria por link sem limite do dia.
+    if (origin === 'link' && payer.kind !== 'credit') {
       const { links } = await config();
       const max = payer.account?.plan ? links.plano : payer.account ? links.comConta : links.semConta;
       const slot = await linkQuota.take(linkSubject(payer.account?.userId, chat), max);
