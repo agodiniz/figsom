@@ -1,11 +1,12 @@
 "use client"
 
-import { Lock, Pause, Play } from "lucide-react"
+import { Lock, Pause, Play, Search } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { toast } from "sonner"
 import { CardStickerEditor } from "@/components/editor/video-editor"
 import { MIN_STICKERS } from "@/lib/card-rules"
+import { CATEGORIES, normalizeSearch } from "@/lib/categories"
 import { mediaSrc, thumbSrc } from "@/lib/media-url"
 import { cn } from "@/lib/utils"
 
@@ -18,6 +19,14 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "minhas", label: "Criadas" },
   { id: "acervo", label: "Acervo" },
 ]
+
+function pageUrl(tab: Tab, term: string | null, category: string | null, skip: number) {
+  const params = new URLSearchParams({ de: tab })
+  if (term) params.set("q", term)
+  if (tab === "acervo" && category) params.set("categoria", category)
+  if (skip > 0) params.set("pular", String(skip))
+  return `/api/cartao/figurinhas?${params}`
+}
 
 /** Passo das figurinhas: criar, acervo de Natal ou as figurinhas da pessoa. */
 export function StickerPicker({
@@ -39,19 +48,52 @@ export function StickerPicker({
   const [tab, setTab] = useState<Tab>("criar")
   // Aviso depois de criar; some ao sair do passo, junto com o componente.
   const [created, setCreated] = useState(false)
-  const [list, setList] = useState<{ source: Tab; stickers: Picked[] } | null>(null)
+  const [query, setQuery] = useState("")
+  const [term, setTerm] = useState<string | null>(null)
+  const [category, setCategory] = useState<string | null>(null)
+  const [list, setList] = useState<{ key: string; stickers: Picked[]; more: boolean } | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const key = `${tab}|${term ?? ""}|${tab === "acervo" ? (category ?? "") : ""}`
+  const keyRef = useRef(key)
+
+  // Espera a pessoa parar de digitar antes de buscar (o limite do servidor é de 60 pedidos por minuto).
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(normalizeSearch(query)), 350)
+    return () => clearTimeout(timer)
+  }, [query])
 
   useEffect(() => {
+    keyRef.current = key
     if (tab === "criar") return
     let stale = false
-    fetch(`/api/cartao/figurinhas?de=${tab}`)
+    fetch(pageUrl(tab, term, category, 0))
       .then((response) => response.json())
-      .then((data: { stickers?: Picked[] }) => !stale && setList({ source: tab, stickers: data.stickers ?? [] }))
-      .catch(() => !stale && setList({ source: tab, stickers: [] }))
+      .then((data: { stickers?: Picked[]; more?: boolean }) => !stale && setList({ key, stickers: data.stickers ?? [], more: !!data.more }))
+      .catch(() => !stale && setList({ key, stickers: [], more: false }))
     return () => {
       stale = true
     }
-  }, [tab])
+  }, [key, tab, term, category])
+
+  async function loadMore() {
+    if (!list || loadingMore) return
+    const from = key
+    setLoadingMore(true)
+    try {
+      const data = (await (await fetch(pageUrl(tab, term, category, list.stickers.length))).json()) as { stickers?: Picked[]; more?: boolean }
+      if (keyRef.current !== from) return
+      setList((current) => {
+        if (!current || current.key !== from) return current
+        const seen = new Set(current.stickers.map((item) => item.id))
+        const added = (data.stickers ?? []).filter((item) => !seen.has(item.id))
+        return { ...current, stickers: [...current.stickers, ...added], more: !!data.more }
+      })
+    } catch {
+      toast.error("Não deu pra carregar mais. Tente de novo.")
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   const chosen = new Set(picked.map((sticker) => sticker.id))
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -69,9 +111,10 @@ export function StickerPicker({
     })
   }
 
-  const loaded = list?.source === tab ? list.stickers : null
-  const stickers =
-    loaded && tab === "minhas" ? [...mine, ...loaded.filter((item) => !mine.some((own) => own.id === item.id))] : loaded
+  const loaded = list?.key === key ? list.stickers : null
+  // Sem conta, o servidor não lista as criadas: entram as deste cartão, filtradas pela mesma busca.
+  const ownHere = tab === "minhas" ? mine.filter((item) => !term || (normalizeSearch(item.title) ?? "").includes(term)) : []
+  const stickers = loaded ? [...ownHere, ...loaded.filter((item) => !ownHere.some((own) => own.id === item.id))] : null
 
   return (
     <div className="grid gap-4">
@@ -122,6 +165,41 @@ export function StickerPicker({
         ))}
       </div>
 
+      {tab !== "criar" ? (
+        <div className="grid gap-3">
+          <label className="relative block">
+            <span className="sr-only">Buscar figurinha</span>
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#111B21]/50" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              maxLength={60}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Buscar figurinha"
+              className="h-12 w-full rounded-full bg-white pr-4 pl-11 text-base ring-1 ring-[#111B21]/10 outline-none focus:ring-4 focus:ring-[#25D366]"
+            />
+          </label>
+          {tab === "acervo" ? (
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Categorias">
+              {[{ slug: null, label: "Todas" }, ...[...CATEGORIES].sort((a, b) => Number(b.slug === "natal-acervo") - Number(a.slug === "natal-acervo"))].map((item) => (
+                <button
+                  key={item.slug ?? "todas"}
+                  type="button"
+                  aria-pressed={category === item.slug}
+                  onClick={() => setCategory(item.slug)}
+                  className={cn(
+                    "h-9 shrink-0 rounded-full px-4 text-sm font-bold ring-1 ring-[#111B21]/15",
+                    category === item.slug ? "bg-[#103928] text-white ring-0" : "bg-white",
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {tab === "criar" ? (
         picked.length >= max ? (
           <p className="rounded-2xl bg-white p-4 text-sm">O cartão está cheio. Tire uma para criar outra.</p>
@@ -140,7 +218,11 @@ export function StickerPicker({
         <div className="h-48 animate-pulse rounded-2xl bg-[#111B21]/8" />
       ) : stickers.length === 0 ? (
         <p className="rounded-2xl bg-white p-4 text-sm">
-          {tab === "minhas" ? "Você ainda não criou nenhuma figurinha." : "Nada por aqui ainda."}
+          {term || category
+            ? "Nenhuma figurinha com essa busca."
+            : tab === "minhas"
+              ? "Você ainda não criou nenhuma figurinha."
+              : "Nada por aqui ainda."}
         </p>
       ) : (
         <ul className="grid grid-cols-3 gap-2">
@@ -186,6 +268,16 @@ export function StickerPicker({
           ))}
         </ul>
       )}
+      {tab !== "criar" && list?.key === key && list.more ? (
+        <button
+          type="button"
+          onClick={() => void loadMore()}
+          disabled={loadingMore}
+          className="h-12 rounded-full bg-white font-bold ring-1 ring-[#111B21]/15 disabled:opacity-60"
+        >
+          {loadingMore ? "Carregando…" : "Carregar mais"}
+        </button>
+      ) : null}
     </div>
   )
 }

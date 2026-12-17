@@ -321,28 +321,31 @@ export function CardBuilder({ prices, botNumber }: { prices: Record<CardTier, nu
         )
       ) : null}
 
-      {step < 3 ? (
-        <button
-          type="button"
-          className={PRIMARY}
-          disabled={blocked}
-          onClick={() => {
-            setStep(step + 1)
-            if (draft.id) void save()
-            window.scrollTo({ top: 0 })
-          }}
-        >
-          {step === 2 && count < MIN_STICKERS ? `Escolha ${MIN_STICKERS - count} para continuar` : "Continuar"}
-        </button>
-      ) : !userId ? null : card.paid ? (
-        <button type="button" className={PRIMARY} disabled={busy || problem !== null} onClick={() => void publish()}>
-          {busy ? "Gerando…" : "Gerar link"}
-        </button>
-      ) : (
-        <button type="button" className={PRIMARY} disabled={busy} onClick={() => void unlock()}>
-          Publicar o cartão
-        </button>
-      )}
+      {/* Fixo no rodapé da tela: o botão não some quando a lista de figurinhas é longa. */}
+      <div className="sticky bottom-0 z-30 -mx-4 bg-gradient-to-t from-[#FCF5EB] from-70% to-transparent px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] empty:hidden">
+        {step < 3 ? (
+          <button
+            type="button"
+            className={PRIMARY}
+            disabled={blocked}
+            onClick={() => {
+              setStep(step + 1)
+              if (draft.id) void save()
+              window.scrollTo({ top: 0 })
+            }}
+          >
+            {step === 2 && count < MIN_STICKERS ? `Escolha ${MIN_STICKERS - count} para continuar` : "Continuar"}
+          </button>
+        ) : !userId ? null : card.paid ? (
+          <button type="button" className={PRIMARY} disabled={busy || problem !== null} onClick={() => void publish()}>
+            {busy ? "Gerando…" : "Gerar link"}
+          </button>
+        ) : (
+          <button type="button" className={PRIMARY} disabled={busy} onClick={() => void unlock()}>
+            Publicar o cartão
+          </button>
+        )}
+      </div>
     </div>
   )
 }

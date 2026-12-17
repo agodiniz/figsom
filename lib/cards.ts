@@ -16,6 +16,7 @@ import {
   type CardTier,
   type Envelope,
 } from "@/lib/card-rules"
+import { likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
 import { CreditError } from "@/lib/credits"
 import { getSql } from "@/lib/db"
 import { hashStickerClaim } from "@/lib/login-request"
@@ -227,26 +228,35 @@ export async function publishCard(userId: string, cardId: unknown): Promise<{ ca
 }
 
 export type PickSource = "acervo" | "minhas"
+export type PickFilters = { search: string | null; category: string | null; offset: number }
+export const PICK_PAGE_SIZE = 24
 
-/** Figurinhas prontas para escolher: o acervo de Natal (ou as públicas mais novas, enquanto ele está vazio) e as da pessoa. */
-export async function pickableStickers(source: PickSource, userId: string | null): Promise<CardSticker[]> {
+/**
+ * Figurinhas prontas para escolher, em páginas: o acervo (as de Natal primeiro, depois as públicas) e as da pessoa.
+ * `search` já normalizado (normalizeSearch) e `category` um slug conhecido; só o acervo filtra por categoria.
+ */
+export async function pickableStickers(
+  source: PickSource,
+  userId: string | null,
+  { search, category, offset }: PickFilters,
+): Promise<{ stickers: CardSticker[]; more: boolean }> {
+  if (source === "minhas" && !userId) return { stickers: [], more: false }
   const sql = db()
-  if (source === "minhas") {
-    if (!userId) return []
-    return (await sql`
-      SELECT id, title, "thumbnailUrl", "videoUrl" FROM stickers
-      WHERE "userId" = ${userId} AND "hiddenAt" IS NULL ORDER BY "createdAt" DESC LIMIT 60
-    `) as CardSticker[]
-  }
-  const christmas = (await sql`
-    SELECT id, title, "thumbnailUrl", "videoUrl" FROM stickers
-    WHERE category = 'natal-acervo' AND NOT "isPrivate" AND "hiddenAt" IS NULL ORDER BY "createdAt" DESC LIMIT 60
-  `) as CardSticker[]
-  if (christmas.length > 0) return christmas
-  return (await sql`
-    SELECT id, title, "thumbnailUrl", "videoUrl" FROM stickers
-    WHERE NOT "isPrivate" AND "hiddenAt" IS NULL ORDER BY "createdAt" DESC LIMIT 24
-  `) as CardSticker[]
+  const pattern = search ? likePattern(search) : null
+  const titleMatches = sql`(${pattern}::text IS NULL OR translate(lower(coalesce(title, '')), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}) LIKE ${pattern})`
+  const rows = (
+    source === "minhas"
+      ? await sql`
+          SELECT id, title, "thumbnailUrl", "videoUrl" FROM stickers
+          WHERE "userId" = ${userId} AND "hiddenAt" IS NULL AND ${titleMatches}
+          ORDER BY "createdAt" DESC, id LIMIT ${PICK_PAGE_SIZE + 1} OFFSET ${offset}`
+      : await sql`
+          SELECT id, title, "thumbnailUrl", "videoUrl" FROM stickers
+          WHERE NOT "isPrivate" AND "hiddenAt" IS NULL AND ${titleMatches}
+            AND (${category}::text IS NULL OR category = ${category})
+          ORDER BY (coalesce(category, '') = 'natal-acervo') DESC, "createdAt" DESC, id LIMIT ${PICK_PAGE_SIZE + 1} OFFSET ${offset}`
+  ) as CardSticker[]
+  return { stickers: rows.slice(0, PICK_PAGE_SIZE), more: rows.length > PICK_PAGE_SIZE }
 }
 
 export type CardOrder = {
