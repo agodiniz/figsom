@@ -98,7 +98,7 @@ export function CreditBadge() {
     )
   }
   // Sem crédito, o selo é a cota do dia ("1 de 1") e leva à carteira.
-  if (free) {
+  if (free && free.perDay > 0) {
     return (
       <Link
         href="/carteira"

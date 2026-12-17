@@ -101,7 +101,7 @@ export default function PrivacidadePage() {
           número não valer como convite duas vezes, guardamos um resumo (hash) de cada número já confirmado em uma conta.
         </p>
         <p>
-          O envio grátis, com ou sem conta, leva a marca d&apos;água &ldquo;Figurinhas com áudio&rdquo; no canto. Com
+          Todo envio grátis leva a marca d&apos;água &ldquo;Figurinhas com áudio&rdquo; no canto. Com
           créditos, a figurinha vai sem marca.
           {MP4_SEAL ? " O mesmo vale para o vídeo que você baixa ou envia pela galeria do site." : null}
         </p>

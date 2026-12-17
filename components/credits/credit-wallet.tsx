@@ -91,7 +91,16 @@ function FreeLine({ free, balance }: { free: FreeToday | null; balance: number |
   if (free === null) {
     return <p className="mt-3 text-sm text-white/70">Não deu para ver suas grátis de hoje agora.</p>
   }
-  if (free.perDay <= 0) return null
+  if (free.perDay <= 0) {
+    // Sem o WhatsApp confirmado não há envio (o bot trata como sem conta): o que a confirmação libera.
+    if (free.verified || free.unlock <= 0) return null
+    return (
+      <p className="mt-3 rounded-2xl bg-white/8 px-3 py-2.5 text-sm leading-relaxed text-white/80">
+        Confirme seu WhatsApp para enviar: são {free.unlock === 1 ? "1 envio grátis" : `${free.unlock} envios grátis`} por
+        dia, com marca d&apos;água.
+      </p>
+    )
+  }
   const label =
     free.left === 0
       ? "As grátis de hoje acabaram"

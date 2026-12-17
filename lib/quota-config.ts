@@ -7,7 +7,7 @@ import type { Plan, PlanOption } from "@/lib/app-config"
 export type QuotaConfig = { guestPerDay: number; accountPerDay: number; planos: Record<PlanOption, Plan> }
 
 let current: QuotaConfig = {
-  guestPerDay: 1,
+  guestPerDay: 0,
   accountPerDay: 5,
   planos: { mensal: { valor: 990, dias: 30 }, trimestral: { valor: 1990, dias: 90 }, anual: { valor: 4990, dias: 365 } },
 }

@@ -81,14 +81,10 @@ async function drain(bill: Billing, chat: string, phone: string | undefined, pac
   throw new Error('nunca bloqueou');
 }
 
-test('by default: 1 send a day without an account, 5 with one, always with the watermark', async () => {
+test('by default (17/12): no send without an account, 5 a day with one, always with the watermark', async () => {
   const guest = billing(fakeWallet({}).wallet);
-  const first = await guest.payer('c', PHONE);
-  assert.equal(first.kind, 'free');
-  assert.equal(needsWatermark(first), true);
-  const guestRun = await drain(guest, 'c', PHONE);
-  assert.deepEqual(guestRun.kinds, ['free']);
-  assert.equal(guestRun.blocked.hasAccount, false);
+  assert.deepEqual(await guest.payer('c', PHONE), { kind: 'none', hasAccount: false, used: 0 });
+  assert.equal(await guest.unlockable(PHONE), 5);
 
   const bill = billing(fakeWallet({ [PHONE]: {} }).wallet);
   const payer = await bill.payer('c', PHONE);

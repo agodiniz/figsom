@@ -35,8 +35,8 @@ export function WhatsappConfirmBanner() {
         ) : (
           <p className="min-w-0 flex-1">
             <strong>Ative sua conta no WhatsApp.</strong>{" "}
-            <span className="hidden sm:inline">Confirme seu número para o bot reconhecer sua conta e ganhe mais grátis por dia. Leva uns 10 segundos.</span>
-            <span className="sm:hidden">Confirme o número e ganhe mais grátis.</span>
+            <span className="hidden sm:inline">Confirme seu número para o bot reconhecer sua conta e mandar suas figurinhas. Leva uns 10 segundos.</span>
+            <span className="sm:hidden">Confirme o número para enviar.</span>
           </p>
         )}
         <button
