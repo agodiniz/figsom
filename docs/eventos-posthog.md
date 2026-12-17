@@ -16,7 +16,9 @@ Nenhum evento leva e-mail, telefone, senha, código Pix ou token de `/whatsapp/<
 | Servidor | `$identify` com `distinct_id` = id da conta, e `$anon_distinct_id` = o id do cookie `ph_…_posthog` quando a pessoa aceitou a medição. Dispara no cadastro, no login, na confirmação de e-mail, em cada Pix e na confirmação do WhatsApp pelo link. |
 | Bot | `$identify` na primeira vez, nesta execução, em que um evento tem conta: `distinct_id` = id da conta, `$anon_distinct_id` = `wa_` + hash. O hash não volta para o número. |
 
-Sem o cookie (a pessoa não aceitou a medição), só o `identify` do navegador junta a visita anônima à conta. O `$identify` do servidor ainda marca a pessoa, então o Pix e o cadastro não ficam num id solto.
+No cadastro pelo WhatsApp, o pedido do código (`/api/entrar`) leva no corpo o `ph`, o id do PostHog do navegador, que existe mesmo sem o cookie (fica só na memória da aba). Ele vai em `whatsapp_codigo_enviado`, fica guardado no pedido (`login_requests.anonId`) e vira o `$anon_distinct_id` do `$identify` quando a pessoa confirma pelo link. Assim o toque em Receber, o código, a confirmação e o que vem depois caem na mesma pessoa, mesmo que ela fique no WhatsApp e não volte ao site.
+
+Nos outros caminhos sem o cookie (a pessoa não aceitou a medição), só o `identify` do navegador junta a visita anônima à conta. O `$identify` do servidor ainda marca a pessoa, então o Pix e o cadastro não ficam num id solto.
 
 Propriedades fixas do navegador, em todo evento de lá: `cota_base` (envios grátis por dia com conta), `cota_sem_conta`, `mp4_com_selo`, `logado` e `modelo_versao`. O servidor e o bot também mandam `cota_base`, `cota_sem_conta` e `modelo_versao`.
 

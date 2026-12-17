@@ -6,6 +6,14 @@
 /** Separa os eventos do modelo de créditos que voltou em 17/12 dos de antes. O mesmo valor vai do servidor e do bot. */
 export const MODEL_VERSION = "monetizacao_v2"
 
+/**
+ * Id anônimo do PostHog que o navegador mandou no corpo de um pedido (`ph`), conferido: curto e sem espaço. Existe
+ * mesmo sem o aceite da medição (aí só na memória da aba), então é o que liga o pedido do servidor à visita.
+ */
+export function readPosthogId(value: unknown): string | null {
+  return typeof value === "string" && /^[\w.:$-]{1,200}$/.test(value) ? value : null
+}
+
 /** Cookie com o lugar de onde o pedido de cadastro abriu ("envio", "login"), lido no cadastro_concluido do servidor. */
 export const SIGNUP_PLACE_COOKIE = "figsom-lugar-cadastro"
 

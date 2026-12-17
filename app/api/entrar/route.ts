@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { posthogVisitor, trackServer } from "@/lib/analytics-server"
+import { readPosthogId } from "@/lib/analytics-shared"
 import { getCurrentUser } from "@/lib/auth"
 import { readOrigem } from "@/lib/bot-attribution"
 import { blockBots } from "@/lib/bot-check"
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
   if (!(await sharedRateLimit(`login-code:phone:${phone}`, 6, 60 * 60 * 1000)).ok) return json({ error: TOO_MANY }, 429)
 
   const invite = readCookie(request, INVITE_COOKIE)
+  // O navegador manda o id do PostHog no corpo: o cookie só existe para quem aceitou a medição.
+  const visitor = readPosthogId(body.ph) ?? posthogVisitor(request)
   try {
     const created = await createLoginRequest({
       phone,
@@ -38,9 +41,8 @@ export async function POST(request: Request) {
       stickerId: typeof body.stickerId === "string" && isUuid(body.stickerId) ? body.stickerId : null,
       claim: typeof body.claim === "string" && body.claim.length <= 64 ? body.claim : null,
       inviteCode: isInviteCode(invite) ? invite : null,
-      anonId: posthogVisitor(request),
+      anonId: visitor,
     })
-    const visitor = posthogVisitor(request)
     await trackServer("whatsapp_codigo_enviado", visitor ?? `anon_${crypto.randomUUID()}`, {
       lugar: readOrigem(typeof body.lugar === "string" ? body.lugar : null),
       ...(visitor ? {} : { $process_person_profile: false }),

@@ -128,3 +128,13 @@ test("robots, headless browsers and agents do not start PostHog", async () => {
   assert.equal(automatedBrowser("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", false), true)
   assert.equal(automatedBrowser("Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)", false), true)
 })
+
+test("readPosthogId accepts PostHog ids and rejects anything else", async () => {
+  const { readPosthogId } = await import("../lib/analytics-shared.ts")
+  assert.equal(readPosthogId("01a28410-99d8-7f72-9406-20d47dcac880"), "01a28410-99d8-7f72-9406-20d47dcac880")
+  assert.equal(readPosthogId("a b"), null)
+  assert.equal(readPosthogId(""), null)
+  assert.equal(readPosthogId("x".repeat(201)), null)
+  assert.equal(readPosthogId(42), null)
+  assert.equal(readPosthogId(undefined), null)
+})

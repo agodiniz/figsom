@@ -11,7 +11,7 @@ import { ChevronLeftIcon } from "@/components/icons/chevron-left"
 import { Spinner } from "@/components/icons/spinner"
 import { Button } from "@/components/ui/button"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
-import { rememberSignupPlace, track } from "@/lib/analytics"
+import { posthogBrowserId, rememberSignupPlace, track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import { recheckBotStatus } from "@/lib/bot-status"
 import { cheapestOfferLabel } from "@/lib/credit-packages"
@@ -61,6 +61,8 @@ async function requestCode(phone: string, context: SignupContext): Promise<Pendi
         stickerId: context.stickerId,
         claim: context.claim,
         lugar: context.place,
+        // Liga o cadastro à visita mesmo sem o cookie do PostHog (quem não aceitou a medição).
+        ph: posthogBrowserId(),
       }),
     })
     const body = (await response.json().catch(() => ({}))) as {

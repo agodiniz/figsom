@@ -232,15 +232,22 @@ export function resetFeedDepth(surface: FeedSurface) {
 }
 
 /**
+ * Id anônimo do PostHog deste navegador, para ir no corpo de um pedido ao servidor. Existe mesmo sem o aceite da
+ * medição (aí fica só na memória da aba, sem cookie), então é o que liga o evento do servidor à visita.
+ */
+export function posthogBrowserId(): string | undefined {
+  try {
+    return (posthog.__loaded && posthog.get_distinct_id()) || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Contexto que vai no corpo do pedido de reagir, comentar ou denunciar, para o evento do servidor sair igual ao
  * do navegador. `ph`: o id anônimo do PostHog deste navegador, que o servidor usa quando a pessoa não tem conta.
  */
 export function feedRequestContext(spot: FeedSpot | null, via?: ReactionVia): FeedRequestContext {
-  let ph: string | undefined
-  try {
-    if (posthog.__loaded) ph = posthog.get_distinct_id() || undefined
-  } catch {
-    ph = undefined
-  }
+  const ph = posthogBrowserId()
   return { superficie: spot?.superficie ?? "outra", posicao: spot?.posicao ?? null, ...(via ? { via } : {}), ...(ph ? { ph } : {}) }
 }
