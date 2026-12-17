@@ -114,7 +114,7 @@ test("o servidor espera o envio e identifica com o id da conta", async () => {
   assert.equal(sent[1]!.distinct_id, "user-1")
   assert.equal(sent[1]!.properties.pacote, "p30")
   assert.equal(sent[1]!.properties.valor, 4.99)
-  assert.equal(sent[1]!.properties.cota_base, 1)
+  assert.equal(sent[1]!.properties.cota_base, 5)
   assert.equal(sent[2]!.properties.$anon_distinct_id, undefined)
   assert.ok(!JSON.stringify(sent).includes("@"))
 })

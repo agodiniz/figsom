@@ -58,7 +58,7 @@ export function useCreateQuota() {
   const userId = data?.user.id ?? null
   const quota = createQuota({ pending: isPending, userId }, status)
   const reason = flagOn ? offerReason(quota, requests, config.guestPerDay) : null
-  return { quota, reason, flagOn, config, signedIn: Boolean(data?.user), userId }
+  return { quota, reason, flagOn, config, requests, signedIn: Boolean(data?.user), userId }
 }
 
 /** Manda o evento uma vez por montagem, quando `when` fica verdadeiro. */
@@ -77,8 +77,8 @@ function useTrackOnce(event: "oferta_creditos_mostrada" | "preco_mostrado", when
 
 /**
  * Todo botão que abre o bot com uma figurinha passa por aqui. Na ordem:
- * - sem conta: o bot não envia (envios sem conta = 0), então o toque abre o pedido de cadastro, pelo WhatsApp ou pelo
- *   e-mail, junto com a oferta de tirar a marca d'água;
+ * - sem conta, depois das grátis de quem não tem conta (contadas neste aparelho): o pedido de cadastro, pelo WhatsApp
+ *   ou pelo e-mail, com os envios a mais da conta e a oferta de tirar a marca d'água. Antes disso, segue direto;
  * - conta sem crédito e sem grátis (ou sem o WhatsApp confirmado): a folha de créditos, que sempre deixa abrir o
  *   WhatsApp mesmo assim;
  * - conta sem crédito, no primeiro envio neste aparelho: o modal da marca d'água, com "enviar com marca" e "tirar a
@@ -104,12 +104,12 @@ export function useBotRequest({
   claim?: string | null
   onOpen?: () => void
 }) {
-  const { quota, reason, config, userId } = useCreateQuota()
+  const { quota, reason, config, requests, userId } = useCreateQuota()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [entryOpen, setEntryOpen] = useState(false)
   const [watermarkOpen, setWatermarkOpen] = useState(false)
-  const needsAccount = quota.kind === "guest" && Boolean(stickerId)
+  const needsAccount = quota.kind === "guest" && Boolean(stickerId) && requests >= config.guestPerDay
   const props: Props = { ponto: "limite_envio", lugar, motivo: reason, ...quotaProps(quota), pedidos_hoje: requestsToday() }
   const botHref = stickerId ? soundStickerChatHref(stickerId, number) : null
 
@@ -148,6 +148,7 @@ export function useBotRequest({
   }
 
   let sheet: ReactNode = null
+  const accountCopy = guestLimitCopy(config.guestPerDay, config.accountPerDay)
   if (stickerId && (needsAccount || entryOpen)) {
     // A folha de entrada continua montada depois que a sessão chega, para mostrar "Conta ativada!".
     const returnTo = `/feed/${stickerId}`
@@ -155,8 +156,8 @@ export function useBotRequest({
       <WhatsappEntrySheet
         open={entryOpen}
         onOpenChange={setEntryOpen}
-        title="Crie sua conta para enviar"
-        description={`É grátis e sai com marca d'água. Para mandar sem marca: ${cheapestOfferLabel()}.`}
+        title={accountCopy.title}
+        description={accountCopy.description}
         returnTo={returnTo}
         stickerId={stickerId}
         claim={claim}
@@ -164,7 +165,7 @@ export function useBotRequest({
         haveAccountHref={`/entrar?volta=${encodeURIComponent(returnTo)}`}
       />
     ) : (
-      <AccountSheet open={entryOpen} onOpenChange={setEntryOpen} returnTo={returnTo} lugar={lugar} />
+      <AccountSheet open={entryOpen} onOpenChange={setEntryOpen} returnTo={returnTo} lugar={lugar} copy={accountCopy} />
     )
   } else if (reason && stickerId) {
     sheet = (
@@ -209,25 +210,38 @@ export function useBotRequest({
   return { onClick, sheet, reason }
 }
 
+/** Título e texto do pedido de conta, quando quem não tem conta gastou as grátis de hoje. */
+function guestLimitCopy(guestPerDay: number, accountPerDay: number) {
+  const title =
+    guestPerDay === 0 ? "Crie sua conta para enviar" : guestPerDay === 1 ? "Seu envio grátis de hoje já foi" : "Seus envios grátis de hoje acabaram"
+  const sends = accountPerDay === 1 ? "1 figurinha" : `${accountPerDay} figurinhas`
+  return {
+    title,
+    description: `Crie sua conta grátis e mande ${sends} por dia, com marca d'água. Para mandar sem marca: ${cheapestOfferLabel()}.`,
+  }
+}
+
 /** Sem o cadastro pelo WhatsApp ligado: o pedido de conta leva ao cadastro por e-mail, que volta para a figurinha. */
 function AccountSheet({
   open,
   onOpenChange,
   returnTo,
   lugar,
+  copy,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   returnTo: string
   lugar: string
+  copy: { title: string; description: string }
 }) {
   const back = encodeURIComponent(returnTo)
   return (
     <ResponsiveSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Crie sua conta para enviar"
-      description={`É grátis e sai com marca d'água. Para mandar sem marca: ${cheapestOfferLabel()}.`}
+      title={copy.title}
+      description={copy.description}
       wrap
       aboveWatch
     >
@@ -303,6 +317,11 @@ function WatermarkSheet({
   )
 }
 
+/** "Seu envio grátis de hoje já foi" / "Seus envios grátis de hoje acabaram". */
+function outOfFreeText(perDay: number) {
+  return perDay === 1 ? "Seu envio grátis de hoje já foi" : "Seus envios grátis de hoje acabaram"
+}
+
 function CreditOfferSheet({
   open,
   onOpenChange,
@@ -329,9 +348,10 @@ function CreditOfferSheet({
   const router = useRouter()
   // Sem o WhatsApp confirmado, o bot não reconhece a conta: confirmar vem antes de comprar.
   const confirmFirst = quota.kind === "confirm"
-  const title = reason === "sem_cota_conta" ? "Seu envio grátis de hoje já foi" : "Confirme seu WhatsApp para enviar"
+  const title =
+    reason === "sem_cota_conta" ? outOfFreeText(quota.kind === "empty" ? quota.perDay : 1) : "Confirme seu WhatsApp para mandar mais"
   const description = confirmFirst
-    ? `É grátis e libera ${accountPerDay === 1 ? "1 envio" : `${accountPerDay} envios`} por dia, com marca d'água.`
+    ? `Confirmar é grátis e libera ${accountPerDay === 1 ? "1 envio" : `${accountPerDay} envios`} por dia, com marca d'água.`
     : "Com créditos você manda agora, sem marca d'água. 1 crédito = 1 figurinha."
 
   function buy(pack: CreditPackage) {
@@ -454,7 +474,7 @@ export function CreateQuotaBar() {
     return (
       <div data-testid="quota-offer" role="status" className="mt-4 rounded-[1.75rem] bg-[#103928] p-4 text-white sm:p-5">
         <p className="text-base font-bold">
-          {confirmFirst ? "Confirme seu WhatsApp para enviar." : "Seu envio grátis de hoje já foi."}
+          {confirmFirst ? "Confirme seu WhatsApp para mandar mais." : `${outOfFreeText(quota.kind === "empty" ? quota.perDay : 1)}.`}
         </p>
         <p className="mt-1 text-sm leading-relaxed text-white/75">
           {confirmFirst
@@ -490,6 +510,14 @@ export function CreateQuotaBar() {
     )
   }
 
+  if (quota.kind === "guest" && config.guestPerDay > 0) {
+    return (
+      <QuotaLine testId="quota-guest">
+        Sem conta, {config.guestPerDay === 1 ? "1 envio grátis" : `${config.guestPerDay} envios grátis`} por dia no
+        WhatsApp, com marca d&apos;água. Com conta, <strong className="tabular-nums">{config.accountPerDay}</strong>.
+      </QuotaLine>
+    )
+  }
   if (quota.kind === "free") {
     return (
       <QuotaLine testId="quota-free">
@@ -512,7 +540,7 @@ export function CreateQuotaBar() {
   if (quota.kind === "confirm") {
     return (
       <QuotaLine testId="quota-confirm" tone="warn">
-        Confirme seu WhatsApp para enviar suas figurinhas e usar seus créditos.{" "}
+        Confirme seu WhatsApp para ter {config.accountPerDay} envios grátis por dia e usar seus créditos.{" "}
         <button type="button" onClick={openConfirmPrompt} className="font-bold underline underline-offset-2">
           Confirmar agora
         </button>

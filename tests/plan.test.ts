@@ -27,11 +27,6 @@ test("site e bot leem a mesma configuração, com os mesmos padrões da migraç�
     value: JSON.parse(value!),
   }))
   assert.ok(rows.length === 11, `linhas lidas: ${rows.length}`)
-  // A volta aos créditos (sql/043) troca os envios por dia uma vez; o resto fica como a 040 deixou.
-  const volta = readFileSync(new URL("../sql/043_volta_creditos.sql", import.meta.url), "utf8")
-  for (const [, value, key] of volta.matchAll(/SET value = '([^']*)'\s+WHERE key = '([a-z_]+)'/g)) {
-    rows.find((row) => row.key === key)!.value = JSON.parse(value!)
-  }
   assert.deepEqual(parseConfig(rows), DEFAULT_CONFIG)
   assert.deepEqual(botParse(rows), DEFAULT_CONFIG)
 })

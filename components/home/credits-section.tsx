@@ -29,8 +29,8 @@ export async function CreditsSection() {
             direto no seu WhatsApp
           </h2>
           <p className="mt-4 max-w-lg leading-relaxed text-white/75">
-            Criar e usar o feed é grátis. Pelo nosso número, são {freeRuleLabel(envios)}, com marca d&apos;água no
-            canto. Com créditos, toda figurinha sai <strong className="font-semibold text-white">sem marca</strong> e cada
+            Criar e usar o feed é grátis. Pelo nosso número no WhatsApp: {freeRuleLabel(envios)}, com marca d&apos;água
+            no canto. Com créditos, toda figurinha sai <strong className="font-semibold text-white">sem marca</strong> e cada
             uma usa 1 crédito. Compre no Pix, sem assinatura.
           </p>
           <Link

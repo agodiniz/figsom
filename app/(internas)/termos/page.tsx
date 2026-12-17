@@ -82,10 +82,12 @@ export default async function TermosPage() {
 
       <LegalSection title="4. Envios grátis e créditos">
         <p>
-          Criar figurinhas e usar o feed é grátis e não pede conta. Para receber uma figurinha pelo nosso número no
-          WhatsApp, é preciso ter conta com aquele WhatsApp confirmado. Os limites valem por dia e viram à meia-noite,
-          no horário de Brasília: quem tem conta recebe {freeSendsLabel(envios.comConta)} por dia
-          {envios.semConta > 0 ? `, e quem não tem, ${freeSendsLabel(envios.semConta)}` : ""}. Criar a partir de um link
+          Criar figurinhas e usar o feed é grátis e não pede conta. Os envios grátis pelo nosso número no WhatsApp
+          valem por dia e viram à meia-noite, no horário de Brasília:{" "}
+          {envios.semConta > 0
+            ? `sem conta, ${freeSendsLabel(envios.semConta)} por dia; com conta e o WhatsApp confirmado, ${freeSendsLabel(envios.comConta)}`
+            : `só com conta e o WhatsApp confirmado, ${freeSendsLabel(envios.comConta)} por dia`}
+          . Criar a partir de um link
           segue uma contagem separada: {links.semConta} por dia sem conta e {links.comConta} com conta. Criar enviando um
           vídeo do seu aparelho não tem limite. O envio grátis leva a marca d&apos;água do site
           {MP4_SEAL ? ", e o vídeo baixado por quem está sem crédito também" : ""}. Só conta o envio que chega com som e a

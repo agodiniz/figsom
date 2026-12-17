@@ -306,7 +306,7 @@ export function guestLimitText(
   const gain =
     offer.guestPerDay === 0
       ? `receba ${sends(offer.accountPerDay)} por dia, com marca d'água. Para mandar sem marca: ${CREDITS_OFFER}`
-      : `libere mais ${offer.unlock} hoje, sem pagar nada. Com conta, são ${offer.accountPerDay} por dia`;
+      : `libere mais ${offer.unlock} hoje, sem pagar nada. Com conta, são ${offer.accountPerDay} por dia, com marca d'água`;
   const how = oneTap
     ? `Crie sua conta com *este WhatsApp* e ${gain}. Este link já vem com o seu número e confirma este WhatsApp, sem código (vale 30 minutos): ${oneTap}\n\nJá tem conta? Use o mesmo link e toque em *Entrar*.`
     : `Crie sua conta com *este número de WhatsApp* e ${gain}: ${accountLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
@@ -321,14 +321,14 @@ export function guestShortText(offer: GuestOffer, moment: 'ultima' | 'bloqueado'
 
 /** Cota de envio do dia acabou: a oferta de créditos. `link`: o da compra (ou o de um toque, para quem não tem conta). */
 export function sendLimitText(link: string): string {
-  return `Você usou seu envio grátis de hoje. Amanhã tem mais, ou mande agora sem marca d'água com créditos: ${CREDITS_OFFER} no Pix. ${link}`;
+  return `Seus envios grátis de hoje acabaram. Amanhã tem mais, ou mande agora sem marca d'água com créditos: ${CREDITS_OFFER} no Pix. ${link}`;
 }
 
 /**
  * Sem cota nem crédito, de novo no mesmo dia: o link já foi no primeiro aviso, então vai só isto. Repetir o link a
  * cada pedido parece disparo em massa e ajuda o WhatsApp a bloquear o número do bot.
  */
-export const SEND_LIMIT_SHORT_TEXT = 'Você usou seu envio grátis de hoje. Amanhã tem mais.';
+export const SEND_LIMIT_SHORT_TEXT = 'Seus envios grátis de hoje acabaram. Amanhã tem mais.';
 
 /** Teto de uso justo do plano. Sem o número: o plano é divulgado como ilimitado. */
 export const FAIR_USE_TEXT = 'Você chegou ao uso justo de hoje. Amanhã tem mais.';

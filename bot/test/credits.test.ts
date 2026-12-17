@@ -66,7 +66,7 @@ function billing(wallet: Wallet, config: AppConfig = DEFAULT_CONFIG, errors: str
   return new Billing(new DailyQuota(), wallet, async () => config, (message) => errors.push(message));
 }
 
-/** Os limites do Plano Ilimitado (13 a 17/12), para testar a mecânica com mais de um envio por dia. */
+/** 1 sem conta e 5 com conta, fixos aqui para os testes da mecânica não mudarem junto com o padrão. */
 const WIDE: AppConfig = { ...DEFAULT_CONFIG, envios: { semConta: 1, comConta: 5, plano: 50 } };
 
 /** Envia até ser bloqueado. Devolve os tipos de pagamento, na ordem. */
@@ -81,17 +81,21 @@ async function drain(bill: Billing, chat: string, phone: string | undefined, pac
   throw new Error('nunca bloqueou');
 }
 
-test('by default (17/12): no send without an account, 1 a day with one, always with the watermark', async () => {
+test('by default: 1 send a day without an account, 5 with one, always with the watermark', async () => {
   const guest = billing(fakeWallet({}).wallet);
-  assert.deepEqual(await guest.payer('c', PHONE), { kind: 'none', hasAccount: false, used: 0 });
-  assert.equal(await guest.unlockable(PHONE), 1);
+  const first = await guest.payer('c', PHONE);
+  assert.equal(first.kind, 'free');
+  assert.equal(needsWatermark(first), true);
+  const guestRun = await drain(guest, 'c', PHONE);
+  assert.deepEqual(guestRun.kinds, ['free']);
+  assert.equal(guestRun.blocked.hasAccount, false);
 
   const bill = billing(fakeWallet({ [PHONE]: {} }).wallet);
   const payer = await bill.payer('c', PHONE);
   assert.equal(payer.kind, 'free');
   assert.equal(needsWatermark(payer), true);
   const { kinds, blocked } = await drain(bill, 'c', PHONE);
-  assert.deepEqual(kinds, ['free']);
+  assert.deepEqual(kinds, ['free', 'free', 'free', 'free', 'free']);
   assert.equal(blocked.hasAccount, true);
 });
 
@@ -241,7 +245,7 @@ test('messages: credit offers, account invite, packs, links and the watermark', 
   const text = await import('../src/request.ts');
   const credits = text.creditsLink('https://site', 'limite_envio');
   assert.equal(credits, 'https://site/creditos?de=bot&origem=limite_envio&utm_source=whatsapp&utm_medium=bot&utm_campaign=limite_envio');
-  assert.match(text.sendLimitText(credits), /^Você usou seu envio grátis de hoje\. Amanhã tem mais, ou mande agora sem marca d'água com créditos: 30 créditos por R\$ 4,99 no Pix\. https:/);
+  assert.match(text.sendLimitText(credits), /^Seus envios grátis de hoje acabaram\. Amanhã tem mais, ou mande agora sem marca d'água com créditos: 30 créditos por R\$ 4,99 no Pix\. https:/);
   assert.equal(
     text.signUpLink('https://site', 'aviso_sem_selo'),
     `https://site/cadastro?volta=${encodeURIComponent('/creditos?de=bot&origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo')}`,

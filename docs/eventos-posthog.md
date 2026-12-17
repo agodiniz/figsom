@@ -39,7 +39,7 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (envios grá
 | `limite_link_atingido` | A criação por link não coube no dia | `tem_conta`, `links_hoje`, `canal` (`site`, `bot`) | Navegador e bot |
 | `oferta_creditos_mostrada` | A oferta de créditos apareceu no criador (folha ao tocar em receber, ou faixa do topo do editor) | `ponto`, `lugar`, `motivo` (`sem_cota_conta`, `segundo_pedido`), `tem_conta`, `whatsapp_confirmado`, `pedidos_hoje` | Navegador |
 | `oferta_creditos_clicada` / `oferta_creditos_ignorada` | Toque num pacote da oferta, ou "Abrir o WhatsApp mesmo assim" | os mesmos, mais `pacote` | Navegador |
-| `cadastro_pedido_ao_enviar` | Quem não tem conta tocou para receber e viu o pedido de cadastro; o `cadastro_concluido` depois mostra quem concluiu | `lugar`, `metodo` (`whatsapp`, `email`) | Navegador |
+| `cadastro_pedido_ao_enviar` | Quem não tem conta já usou o envio grátis de hoje, tocou para receber e viu o pedido de cadastro; o `cadastro_concluido` depois mostra quem concluiu | `lugar`, `metodo` (`whatsapp`, `email`) | Navegador |
 | `modal_marca_exibido` | O modal da marca d'água apareceu no primeiro envio de quem tem conta e não tem crédito (uma vez por conta neste aparelho) | `lugar` | Navegador |
 | `modal_marca_creditos_clicado` / `modal_marca_enviou_com_marca` | A escolha no modal: tirar a marca com créditos (abre o Pix do menor pacote) ou enviar com marca | `lugar` | Navegador |
 | `creditos_visitado` / `pacote_escolhido` | Visita à compra de créditos e o pacote tocado | `origem`, `logado`, `pacote`; no `pacote_escolhido`, também `valor` e `origem_oferta` | Navegador |

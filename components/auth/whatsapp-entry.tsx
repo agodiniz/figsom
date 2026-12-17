@@ -433,7 +433,7 @@ function Activated({ stickerId, onClose }: WhatsappEntryProps) {
   return (
     <div role="status" data-testid="whatsapp-entry-done" className="grid justify-items-center gap-3 py-2 text-center">
       <p className="text-lg font-bold">Conta ativada!</p>
-      <p className="text-sm text-[#111B21]/75">Você tem até {accountPerDay} envios grátis por dia, sem o selo.</p>
+      <p className="text-sm text-[#111B21]/75">Você tem até {accountPerDay} envios grátis por dia, com marca d&apos;água.</p>
       {botHref ? (
         <a
           href={botHref}
