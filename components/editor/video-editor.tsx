@@ -112,7 +112,11 @@ function Editor() {
   const [titleError, setTitleError] = useState(false)
   const [category, setCategory] = useState<string | null>(null)
   const [categoryError, setCategoryError] = useState(false)
-  const [visibility, setVisibility] = useState<Visibility>("publica")
+  const [chosenVisibility, setVisibility] = useState<Visibility>("publica")
+  // Privada é só com conta: sem conta, a figurinha volta para a página dela no feed depois do cadastro, e a privada
+  // não abriria para quem ainda não é dona.
+  const privateLocked = !session
+  const visibility: Visibility = privateLocked ? "publica" : chosenVisibility
   // Link do TikTok/Instagram de onde veio o vídeo (nulo para vídeo do aparelho): a busca do feed acha por ele.
   const [originLink, setOriginLink] = useState<string | null>(null)
 
@@ -1020,6 +1024,7 @@ function Editor() {
               category={category}
               categoryError={categoryError}
               visibility={visibility}
+              privateLocked={privateLocked}
               titleRef={titleRef}
               categoryRef={categoryRef}
               onTitle={onTitle}

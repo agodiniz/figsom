@@ -207,6 +207,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Escolha se a figurinha é pública ou privada." }, { status: 400 })
   }
   const isPrivate = visibility === "privada"
+  // Privada é só com conta: sem dona, ela não abre para ninguém, nem depois do cadastro.
+  if (isPrivate && !user) {
+    return NextResponse.json({ error: "Figurinha privada é só para quem tem conta." }, { status: 400 })
+  }
   // Id do envio, escolhido pelo aparelho: a fila offline tenta de novo sem saber se a primeira chegou.
   const submission = form.get("envio")
   if (submission !== null && (typeof submission !== "string" || !isUuid(submission))) {
