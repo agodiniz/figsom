@@ -83,8 +83,8 @@ function FreeLine({ free, balance }: { free: FreeToday | null; balance: number |
   if (balance !== null && balance > 0) {
     return (
       <p className="mt-3 rounded-2xl bg-white/8 px-3 py-2.5 text-sm leading-relaxed text-white/80">
-        Enquanto você tem créditos, cada figurinha usa 1 crédito e sai sem marca d&apos;água. O envio grátis do dia volta, com marca,
-        quando o saldo acaba.
+        Enquanto você tem créditos, cada figurinha usa 1 crédito e sai sem marca d&apos;água. Os envios grátis do dia voltam, com
+        marca, quando o saldo acaba.
       </p>
     )
   }

@@ -345,7 +345,7 @@ export function packOfferText(link?: string): string {
 }
 
 export function creditsGoneText(link: string): string {
-  return `Seus créditos acabaram. As próximas saem com marca d'água, no envio grátis do dia. Para continuar sem marca: ${link}`;
+  return `Seus créditos acabaram. As próximas saem com marca d'água, nos envios grátis do dia. Para continuar sem marca: ${link}`;
 }
 
 /**

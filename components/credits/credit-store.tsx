@@ -573,7 +573,7 @@ export function CreditRule({ tone = "light" }: { tone?: "light" | "dark" }) {
       )}
     >
       Enquanto você tem créditos, cada figurinha usa 1 crédito e sai <strong className="font-semibold">sem marca d&apos;água</strong>.
-      O envio grátis do dia volta, com marca, quando o saldo acaba.
+      Os envios grátis do dia voltam, com marca, quando o saldo acaba.
     </p>
   )
 }

@@ -217,7 +217,7 @@ function guestLimitCopy(guestPerDay: number, accountPerDay: number) {
   const sends = accountPerDay === 1 ? "1 figurinha" : `${accountPerDay} figurinhas`
   return {
     title,
-    description: `Crie sua conta grátis e mande ${sends} por dia, com marca d'água. Para mandar sem marca: ${cheapestOfferLabel()}.`,
+    description: `${guestPerDay === 0 ? "É grátis: com conta, você recebe" : "Crie sua conta grátis e receba"} ${sends} por dia, com marca d'água. Para mandar sem marca: ${cheapestOfferLabel()}.`,
   }
 }
 
