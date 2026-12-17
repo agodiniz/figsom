@@ -83,9 +83,25 @@ async function requestCode(phone: string, context: SignupContext): Promise<Pendi
  * Abre a conversa com o bot já com a mensagem. No celular, pelo app (whatsapp://), sem trocar esta página; no
  * computador, o wa.me numa aba nova. Precisa vir de um toque, ou o navegador barra.
  */
-function openWhatsapp(pending: PendingSignup) {
-  if (isTouchDevice()) window.location.href = appHref(pending.href)
+function openWhatsapp(pending: PendingSignup, place: string, how: "automatico" | "botao" | "reenvio" | "novo_codigo") {
+  const touch = isTouchDevice()
+  track("whatsapp_aberto", { lugar: place, como: how, aparelho: touch ? "celular" : "computador" })
+  if (touch) window.location.href = appHref(pending.href)
   else window.open(pending.href, "_blank", "noopener,noreferrer")
+}
+
+/** Manda o evento uma vez por montagem, quando `when` fica verdadeiro. */
+function useTrackOnce(event: Parameters<typeof track>[0], when: boolean, properties: Record<string, string | number | boolean | null>) {
+  const sent = useRef(false)
+  const props = useRef(properties)
+  useEffect(() => {
+    props.current = properties
+  })
+  useEffect(() => {
+    if (!when || sent.current) return
+    sent.current = true
+    track(event, props.current)
+  }, [event, when])
 }
 
 /** O contexto guardado vale para este destino; sem ele, só o destino e o lugar da URL. */
@@ -163,6 +179,8 @@ export function WhatsappPhoneScreen({ returnTo, place, initialPhone }: { returnT
   useEffect(() => {
     rememberSignupPlace(place)
   }, [place])
+  useTrackOnce("cadastro_tela_numero_vista", true, { lugar: place })
+  useTrackOnce("bot_fora_do_ar_mostrado", botDown, { lugar: place, tela: "numero" })
 
   // Quem já entrou não cadastra de novo.
   useEffect(() => {
@@ -173,7 +191,10 @@ export function WhatsappPhoneScreen({ returnTo, place, initialPhone }: { returnT
     event.preventDefault()
     if (loading || botDown) return
     const normalized = normalizePhone(phone)
-    if (!normalized) return setError({ field: "phone", message: PHONE_ERROR })
+    if (!normalized) {
+      track("cadastro_numero_invalido", { lugar: place, momento: "continuar" })
+      return setError({ field: "phone", message: PHONE_ERROR })
+    }
     if (!adult) {
       track("cadastro_idade_barrada", { lugar: place, metodo: "whatsapp" })
       return setError({ field: "adult", message: ADULT_ERROR })
@@ -192,7 +213,7 @@ export function WhatsappPhoneScreen({ returnTo, place, initialPhone }: { returnT
     const pending = { ...result, openedAt: Date.now() }
     saveSignupContext(context)
     savePendingSignup(pending)
-    openWhatsapp(pending)
+    openWhatsapp(pending, place, "automatico")
     router.push(`${ACTIVATE_PATH}?volta=${encodeURIComponent(returnTo)}`)
   }
 
@@ -267,7 +288,9 @@ export function WhatsappPhoneScreen({ returnTo, place, initialPhone }: { returnT
                 if (phoneError) setError(null)
               }}
               onBlur={() => {
-                if (phone && !normalizePhone(phone)) setError({ field: "phone", message: PHONE_ERROR })
+                if (!phone || normalizePhone(phone) || phoneError) return
+                track("cadastro_numero_invalido", { lugar: place, momento: "campo" })
+                setError({ field: "phone", message: PHONE_ERROR })
               }}
               aria-invalid={phoneError || undefined}
               aria-describedby={phoneError ? `${id}-error` : undefined}
@@ -449,16 +472,21 @@ function Activate({
     }
   }, [opened, round, check])
 
-  function open(next: PendingSignup = pending) {
+  useTrackOnce("cadastro_esperando_confirmacao", view === "waiting", { lugar: place })
+  useTrackOnce("whatsapp_nao_abriu", view === "help", { lugar: place })
+  useTrackOnce("bot_fora_do_ar_mostrado", botDown, { lugar: place, tela: "ativar" })
+
+  function open(how: "botao" | "reenvio" | "novo_codigo", next: PendingSignup = pending) {
     const marked = { ...next, openedAt: Date.now() }
     onChange(marked)
-    openWhatsapp(marked)
+    openWhatsapp(marked, place, how)
     setStopped(false)
     setView("opening")
     setRound((value) => value + 1)
   }
 
   async function copy() {
+    track("whatsapp_codigo_copiado", { lugar: place, tela: view === "help" ? "nao_abriu" : "esperando" })
     try {
       await navigator.clipboard.writeText(code)
       toast.success("Código copiado. Cole na conversa com o bot e envie.")
@@ -478,14 +506,17 @@ function Activate({
       return
     }
     setState("aguardando")
-    open(result)
+    open("novo_codigo", result)
   }
 
   const changeNumber = (
     <Link
       href={signupHref({ returnTo: context.returnTo, place })}
       replace
-      onClick={() => savePendingSignup(null)}
+      onClick={() => {
+        track("cadastro_numero_trocado", { lugar: place, estado: state })
+        savePendingSignup(null)
+      }}
       className={`${LINK} justify-self-center`}
     >
       {phone} não é seu número? Trocar
@@ -535,7 +566,7 @@ function Activate({
           Copiar o código
         </button>
         ·
-        <button type="button" onClick={() => open()} className="font-semibold text-[#008069] underline-offset-2 hover:underline">
+        <button type="button" onClick={() => open("reenvio")} className="font-semibold text-[#008069] underline-offset-2 hover:underline">
           Enviar de novo
         </button>
       </p>
@@ -598,7 +629,7 @@ function Activate({
     )
   } else {
     action = (
-      <Button type="button" data-testid="whatsapp-entry-open" className="h-12 w-full text-base" onClick={() => open()}>
+      <Button type="button" data-testid="whatsapp-entry-open" className="h-12 w-full text-base" onClick={() => open("botao")}>
         <WhatsappIcon className="size-5" />
         Abrir o WhatsApp
       </Button>

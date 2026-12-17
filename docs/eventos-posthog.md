@@ -98,12 +98,20 @@ Origem da visita a `/creditos` (`/plano` redireciona para lá desde 17/12): do b
 | Evento | Quando | Propriedades | Lado |
 | --- | --- | --- | --- |
 | `cadastro_iniciado` | O formulário de cadastro abriu | `volta` (caminho interno, sem o token de um toque) | Navegador |
-| `cadastro_idade_barrada` | A idade informada é menor de 18 | `faixa_idade` (`menor`) | Navegador |
-| `cadastro_folha_aberta` / `cadastro_folha_fechada` | O pedido de cadastro abriu, ou fechou sem a pessoa entrar | `lugar` (`envio` no toque em Receber; `login` no botão de entrar); na folha por e-mail, também `tela` | Navegador |
-| `cadastro_metodo` | Escolheu como criar a conta | `metodo` (`whatsapp`, `email`, `whatsapp_web`, `link`), `lugar` | Navegador |
+| `cadastro_idade_barrada` | A idade informada é menor de 18 (formulário de e-mail), ou tentou continuar sem marcar "Tenho 18 anos ou mais" na tela do WhatsApp | e-mail: `faixa_idade` (`menor`); WhatsApp: `lugar`, `metodo` = `whatsapp` | Navegador |
+| `cadastro_folha_aberta` / `cadastro_folha_fechada` | O pedido de cadastro abriu, ou fechou sem a pessoa entrar. Desde 17/12 a folha só escolhe o jeito de entrar; "Continuar com WhatsApp" leva à tela do número e não conta como fechada | `lugar` (`envio` no toque em Receber; até 17/12, `login` no botão de entrar, que agora vai direto à tela do número); na folha por e-mail, também `tela` | Navegador |
+| `cadastro_metodo` | Escolheu como criar a conta. `whatsapp` sai ao tocar em "Continuar no WhatsApp" com número e idade válidos (tela do número); `whatsapp_web` em "Abrir no navegador" | `metodo` (`whatsapp`, `email`, `whatsapp_web`, `link`), `lugar` | Navegador |
+| `cadastro_tela_numero_vista` | A tela "Qual é o seu WhatsApp?" (`/cadastro/whatsapp`) abriu. Desde 17/12 | `lugar` (`envio`, `login`, `link_vencido`, `numero_com_conta`, `cadastro`) | Navegador |
+| `cadastro_numero_invalido` | O número não tem DDD + 9 dígitos | `lugar`, `momento` (`campo`: ao sair do campo; `continuar`: no toque em continuar) | Navegador |
+| `whatsapp_aberto` | O site abriu a conversa com o bot com o código. `automatico` é o toque em "Continuar no WhatsApp", que já abre o WhatsApp e leva à tela de ativar | `lugar`, `como` (`automatico`, `botao`, `reenvio`, `novo_codigo`), `aparelho` (`celular`: pelo app, `whatsapp://`; `computador`: wa.me em aba nova) | Navegador |
+| `whatsapp_nao_abriu` | A tela de ativar ficou na frente 3 s depois de abrir o WhatsApp: ele provavelmente não abriu (E1, mostra o código e "Abrir no navegador") | `lugar` | Navegador |
+| `cadastro_esperando_confirmacao` | A pessoa voltou do WhatsApp sem a conta ter entrado ainda ("Esperando a confirmação") | `lugar` | Navegador |
+| `whatsapp_codigo_copiado` | Copiou o código `ENTRAR-…` na tela de ativar | `lugar`, `tela` (`nao_abriu`, `esperando`) | Navegador |
+| `cadastro_numero_trocado` | Tocou em "não é seu número? Trocar" na tela de ativar | `lugar`, `estado` (o estado do código: `aguardando`, `enviado`, `numero_diferente`…) | Navegador |
+| `bot_fora_do_ar_mostrado` | O aviso de número do WhatsApp fora do ar apareceu no cadastro (E2) | `lugar`, `tela` (`numero`, `ativar`) | Navegador |
 | `whatsapp_codigo_enviado` | O site gerou o código para mandar ao bot | `lugar` | Servidor |
 | `whatsapp_codigo_erro` | O código venceu, já foi usado ou foi mandado de outro número | `motivo` (`expirado`, `usado`, `outro_numero`), `canal` (`site`, `bot`), `lugar` no site | Navegador e bot |
-| `whatsapp_codigo_reenviado` | Pediu um código novo depois do vencido | `lugar` | Navegador |
+| `whatsapp_codigo_reenviado` | Pediu um código novo depois do vencido ("Gerar novo código" na tela de ativar) | `lugar` | Navegador |
 | `cadastro_concluido` | A conta foi criada | `faixa_idade` (`18`, `19-24`, `25-34`, `35+`, `desconhecida`), `metodo` (`whatsapp`, `email`), `lugar` (`envio` quando o pedido veio do toque em Receber; no e-mail, o lugar guardado no cookie `figsom-lugar-cadastro`), `cota_base` | Servidor |
 | `login_iniciado` | O formulário de entrar abriu | `volta` | Navegador |
 | `login_concluido` | Entrou com e-mail e senha | `cota_base` | Servidor |
@@ -241,3 +249,8 @@ Com o feed novo (dez/2026), o `/feed` virou a lista "Para você" / "Seguindo" e 
 | Hashtags | `feed_tag_aberta` quebrado por `origem` e por `categoria` |
 | Perfis | `perfil_aberto` quebrado por `perfil_tipo` (`pessoa`, `casa`); funil `perfil_aberto` → `perfil_seguido` (só `pessoa`) |
 | Seguindo vazio | Pessoas com `feed_aba_trocada` para `seguindo` sem `feed_figurinha_vista` em `superficie = seguindo` no mesmo dia |
+
+### Funil do cadastro pelo WhatsApp (desde 17/12)
+
+Folha de conta (`cadastro_folha_aberta`, `lugar` = `envio`) → `cadastro_tela_numero_vista` → `cadastro_metodo` (`metodo` = `whatsapp`) → `whatsapp_codigo_enviado` (servidor) → `whatsapp_aberto` → `cadastro_concluido` (`metodo` = `whatsapp`). Onde se perde: `cadastro_numero_invalido`, `cadastro_idade_barrada`, `whatsapp_nao_abriu`, `cadastro_esperando_confirmacao` sem `cadastro_concluido` depois, `whatsapp_codigo_erro`, `bot_fora_do_ar_mostrado`.
+
