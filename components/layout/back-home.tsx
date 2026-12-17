@@ -18,6 +18,8 @@ export function BackHome() {
   const creating = pathname.startsWith("/criar")
   if (session && creating) return null
   if (pathname === "/perfil" || pathname.startsWith("/perfil/")) return null
+  // O cadastro pelo WhatsApp tem o próprio "Voltar" (volta para a figurinha, não para o início).
+  if (pathname.startsWith("/cadastro/whatsapp")) return null
 
   return (
     <Link

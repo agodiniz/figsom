@@ -7,6 +7,7 @@ import { WhatsappEntrySheet } from "@/components/auth/whatsapp-entry"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
+import { Button } from "@/components/ui/button"
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { useFlagOn } from "@/hooks/use-flag-on"
 import { rememberSignupPlace, track } from "@/lib/analytics"
@@ -156,7 +157,7 @@ export function useBotRequest({
   let sheet: ReactNode = null
   const accountCopy = guestLimitCopy(config.guestPerDay, config.accountPerDay)
   if (stickerId && (needsAccount || entryOpen)) {
-    // A folha de entrada continua montada depois que a sessão chega, para mostrar "Conta ativada!".
+    // A folha só escolhe o jeito de entrar; o cadastro pelo WhatsApp segue em tela cheia e volta para a figurinha.
     const returnTo = `/feed/${stickerId}`
     sheet = whatsappEntryEnabled() ? (
       <WhatsappEntrySheet
@@ -261,23 +262,21 @@ function AccountSheet({
       wrap
       aboveWatch
     >
-      <div className="grid gap-2" data-testid="account-needed-sheet">
-        <Link
-          href={`/cadastro?volta=${back}`}
-          onClick={() => {
-            track("convite_conta_clicado", { lugar, ponto: "envio" })
-            track("cadastro_metodo", { metodo: "email", lugar: "envio" })
-          }}
-          className="flex min-h-14 touch-manipulation items-center justify-center rounded-2xl bg-[#25D366] px-4 py-3 font-bold text-[#103928] transition-colors hover:bg-[#1ebe5d]"
-        >
-          Criar conta grátis
-        </Link>
-        <Link
-          href={`/entrar?volta=${back}`}
-          className="inline-flex h-11 items-center justify-center text-sm font-semibold text-[#008069] underline-offset-4 hover:underline"
-        >
-          Já tenho conta
-        </Link>
+      <div className="grid gap-3" data-testid="account-needed-sheet">
+        <Button asChild className="h-12 w-full text-base">
+          <Link
+            href={`/cadastro?volta=${back}`}
+            onClick={() => {
+              track("convite_conta_clicado", { lugar, ponto: "envio" })
+              track("cadastro_metodo", { metodo: "email", lugar: "envio" })
+            }}
+          >
+            Criar conta grátis
+          </Link>
+        </Button>
+        <Button asChild variant="outline" className="h-12 w-full text-base">
+          <Link href={`/entrar?volta=${back}`}>Já tenho conta</Link>
+        </Button>
       </div>
     </ResponsiveSheet>
   )

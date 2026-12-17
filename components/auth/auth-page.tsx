@@ -119,7 +119,7 @@ async function AuthFormForRequest({ mode, searchParams }: { mode: "entrar" | "ca
   return (
     <>
       <WhatsappEntryButton destination={sessionEntryPath(returnTo ?? "/")} />
-      <AuthForm mode={mode} returnTo={returnTo} />
+      <AuthForm mode={mode} returnTo={returnTo} secondary />
     </>
   )
 }
