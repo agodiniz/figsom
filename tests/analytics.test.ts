@@ -15,7 +15,7 @@ import { creditsQuery, offerPoint, planQuery, type BotOrigem } from "../bot/src/
 import { safeReturnPath } from "../lib/return-path.ts"
 
 const AVISO =
-  "de=bot&origem=aviso_sem_selo&ponto=perfil&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo"
+  "de=bot&origem=aviso_sem_selo&ponto=perfil&utm_source=whatsapp_bot&utm_medium=bot&utm_campaign=aviso_sem_selo"
 
 test("faixa de idade e origem do vídeo não guardam o dado cru", () => {
   assert.equal(ageRange(17), "menor")
@@ -54,7 +54,7 @@ test("link do bot leva origem, ponto e UTM, e cabe no volta do cadastro", () => 
   assert.equal(readOrigem("a".repeat(41)), null)
 
   const token = "a".repeat(22)
-  const back = `/whatsapp/${token}?origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo`
+  const back = `/whatsapp/${token}?origem=aviso_sem_selo&utm_source=whatsapp_bot&utm_medium=bot&utm_campaign=aviso_sem_selo`
   assert.equal(safeReturnPath(back), back)
   const plan = `/plano?${planSearch("pacote")}`
   assert.equal(safeReturnPath(plan), plan)
@@ -70,7 +70,7 @@ test("o bot e o site montam a mesma query do plano", () => {
 
 test("o convite do bot para criar a conta termina na Carteira; os outros links, na compra de créditos", () => {
   const wallet = botLinkDestination("conta_gratis")
-  assert.equal(wallet, "/carteira?origem=conta_gratis&utm_source=whatsapp&utm_medium=bot&utm_campaign=conta_gratis")
+  assert.equal(wallet, "/carteira?origem=conta_gratis&utm_source=whatsapp_bot&utm_medium=bot&utm_campaign=conta_gratis")
   assert.equal(safeReturnPath(wallet), wallet)
   assert.equal(botLinkDestination("limite_envio"), `/creditos?${creditsSearch("limite_envio")}`)
   assert.equal(botLinkDestination("lixo"), `/creditos?${creditsSearch(null)}`)
@@ -117,4 +117,14 @@ test("o servidor espera o envio e identifica com o id da conta", async () => {
   assert.equal(sent[1]!.properties.cota_base, 5)
   assert.equal(sent[2]!.properties.$anon_distinct_id, undefined)
   assert.ok(!JSON.stringify(sent).includes("@"))
+})
+
+test("robots, headless browsers and agents do not start PostHog", async () => {
+  const { automatedBrowser } = await import("../lib/analytics-shared.ts")
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+  assert.equal(automatedBrowser(iphone, false), false)
+  assert.equal(automatedBrowser(iphone, true), true)
+  assert.equal(automatedBrowser("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36", false), true)
+  assert.equal(automatedBrowser("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", false), true)
+  assert.equal(automatedBrowser("Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)", false), true)
 })

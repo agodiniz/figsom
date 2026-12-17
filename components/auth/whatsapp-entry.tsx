@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
-import { track } from "@/lib/analytics"
+import { rememberSignupPlace, track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import { displayPhone } from "@/lib/phone-code"
 import { readQuotaConfig } from "@/lib/quota-config"
@@ -88,13 +88,21 @@ export function WhatsappEntrySheet({
   title?: string
   description?: string
 } & Omit<WhatsappEntryProps, "onClose">) {
+  const { data: session } = authClient.useSession()
   useEffect(() => {
-    if (open) track("cadastro_folha_aberta", { lugar: props.place })
+    if (!open) return
+    track("cadastro_folha_aberta", { lugar: props.place })
+    if (props.place) rememberSignupPlace(props.place)
   }, [open, props.place])
+  // Fechou sem entrar: onde o pedido de conta perde gente. Depois de entrar, fechar a folha é só sair dela.
+  function change(next: boolean) {
+    if (!next && open && !session) track("cadastro_folha_fechada", { lugar: props.place })
+    onOpenChange(next)
+  }
   return (
     <ResponsiveSheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={change}
       title={title}
       description={description}
       aboveWatch
@@ -140,7 +148,7 @@ function PhoneStep({
       const response = await fetch("/api/entrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: normalized, adult, returnTo, stickerId, claim }),
+        body: JSON.stringify({ phone: normalized, adult, returnTo, stickerId, claim, lugar: place }),
       })
       const body = (await response.json().catch(() => ({}))) as {
         code?: string
@@ -264,6 +272,10 @@ function Waiting({
   const [stopped, setStopped] = useState(false)
   const expired = state === "expirado" || state === "usado"
   const opened = pending.openedAt !== null
+  // O site só vê o código vencido ou já usado; o código errado mandado ao bot sai do bot (whatsapp_codigo_erro, canal bot).
+  useEffect(() => {
+    if (expired) track("whatsapp_codigo_erro", { motivo: state, canal: "site", lugar: place })
+  }, [expired, state, place])
   // A identidade de refetch pode mudar a cada render, e isso não pode reiniciar a contagem dos 2 minutos.
   const reload = useRef(refetch)
   useEffect(() => {
@@ -329,7 +341,10 @@ function Waiting({
   const change = (
     <button
       type="button"
-      onClick={() => onChange(null)}
+      onClick={() => {
+        if (expired) track("whatsapp_codigo_reenviado", { lugar: place })
+        onChange(null)
+      }}
       className="h-11 justify-self-center text-sm font-semibold text-[#008069] underline-offset-4 hover:underline"
     >
       {expired ? "Gerar novo código" : `${phone} não é seu número? Trocar`}

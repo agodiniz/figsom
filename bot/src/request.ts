@@ -222,7 +222,7 @@ export function planQuery(origem: BotOrigem): string {
     de: 'bot',
     origem,
     ponto: offerPoint(origem),
-    utm_source: 'whatsapp',
+    utm_source: 'whatsapp_bot',
     utm_medium: 'bot',
     utm_campaign: origem,
   }).toString();
@@ -232,7 +232,7 @@ export function planQuery(origem: BotOrigem): string {
 export function oneTapQuery(origem: BotOrigem): string {
   return new URLSearchParams({
     origem,
-    utm_source: 'whatsapp',
+    utm_source: 'whatsapp_bot',
     utm_medium: 'bot',
     utm_campaign: origem,
   }).toString();
@@ -248,7 +248,7 @@ export function creditsQuery(origem: BotOrigem): string {
   return new URLSearchParams({
     de: 'bot',
     origem,
-    utm_source: 'whatsapp',
+    utm_source: 'whatsapp_bot',
     utm_medium: 'bot',
     utm_campaign: origem,
   }).toString();

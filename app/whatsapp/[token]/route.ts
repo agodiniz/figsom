@@ -43,7 +43,7 @@ export async function GET(request: Request, { params }: RouteContext<"/whatsapp/
     const confirmed = isLinkToken(token) ? await confirmWithLink(user.id, token).catch(() => false) : false
     if (confirmed) {
       await identifyServer(user.id, posthogVisitor(request))
-      await trackServer("whatsapp_confirmado", user.id, { via: "link", conta: "existente" })
+      await trackServer("whatsapp_confirmado", user.id, { via: "link", conta: "existente", $set: { whatsapp_confirmado: true } })
     }
     const response = redirect(destination)
     response.cookies.delete(WHATSAPP_LINK_COOKIE)
@@ -94,7 +94,7 @@ function attributionReturn(request: Request, token: string): string {
   const origem = sanitizeBotOrigin(new URL(request.url).searchParams.get("origem")) ?? "bot"
   const params = new URLSearchParams({
     origem,
-    utm_source: "whatsapp",
+    utm_source: "whatsapp_bot",
     utm_medium: "bot",
     utm_campaign: origem,
   })

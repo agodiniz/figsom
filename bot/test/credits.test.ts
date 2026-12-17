@@ -240,11 +240,11 @@ test('one-tap links: only Brazilian mobiles, hashed like the site', async () => 
 test('messages: credit offers, account invite, packs, links and the watermark', async () => {
   const text = await import('../src/request.ts');
   const credits = text.creditsLink('https://site', 'limite_envio');
-  assert.equal(credits, 'https://site/creditos?de=bot&origem=limite_envio&utm_source=whatsapp&utm_medium=bot&utm_campaign=limite_envio');
+  assert.equal(credits, 'https://site/creditos?de=bot&origem=limite_envio&utm_source=whatsapp_bot&utm_medium=bot&utm_campaign=limite_envio');
   assert.match(text.sendLimitText(credits), /^Seus envios grátis de hoje acabaram\. Amanhã tem mais, ou mande agora sem marca d'água com créditos: 30 créditos por R\$ 4,99 no Pix\. https:/);
   assert.equal(
     text.signUpLink('https://site', 'aviso_sem_selo'),
-    `https://site/cadastro?volta=${encodeURIComponent('/creditos?de=bot&origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo')}`,
+    `https://site/cadastro?volta=${encodeURIComponent('/creditos?de=bot&origem=aviso_sem_selo&utm_source=whatsapp_bot&utm_medium=bot&utm_campaign=aviso_sem_selo')}`,
   );
 
   // Sem conta não há envio: o primeiro pedido já pede a conta, com a oferta de tirar a marca.
@@ -267,7 +267,7 @@ test('messages: credit offers, account invite, packs, links and the watermark', 
   assert.match(text.creditsGoneText(credits), /^Seus créditos acabaram\. As próximas saem com marca d'água/);
   assert.equal(
     text.sealOfferText('https://site', true),
-    "Sua figurinha foi com marca d'água. Para mandar sem marca, leve 30 créditos por R$ 4,99 no Pix: https://site/creditos?de=bot&origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo",
+    "Sua figurinha foi com marca d'água. Para mandar sem marca, leve 30 créditos por R$ 4,99 no Pix: https://site/creditos?de=bot&origem=aviso_sem_selo&utm_source=whatsapp_bot&utm_medium=bot&utm_campaign=aviso_sem_selo",
   );
   assert.match(text.sealOfferText('https://site', false, oneTap), /no Pix: https:\/\/site\/whatsapp\/abc$/);
   assert.match(text.planExpiringText('https://site', 3, '16/12'), /vence em 3 dias \(16\/12\)/);

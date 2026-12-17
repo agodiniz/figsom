@@ -119,7 +119,6 @@ export function LinkRequest({
           const temConta = Boolean(data.temConta)
           setLimit({ temConta, plano: Boolean(data.plano) })
           track("limite_link_atingido", { tem_conta: temConta, links_hoje: data.usados ?? null, canal: "site" })
-          if (!data.plano) track("oferta_mostrada", { ponto: "limite_link", tem_conta: temConta })
           if (!temConta) track("convite_conta_mostrado", { ponto: "limite_link" })
           return
         }

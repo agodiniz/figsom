@@ -3,7 +3,7 @@
 import posthog from "posthog-js"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef } from "react"
-import { noteAppPath, whenPosthogReady } from "@/lib/analytics"
+import { MODEL_VERSION, noteAppPath, whenPosthogReady } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import { MP4_SEAL } from "@/lib/mp4-seal"
 
@@ -14,6 +14,37 @@ import { MP4_SEAL } from "@/lib/mp4-seal"
  * Todo evento do navegador leva a configuração dos testes do item 7: `cota_base` (envios por dia com conta, que só o
  * servidor conhece), `cota_sem_conta` e `mp4_com_selo` (a chave de lib/mp4-seal.ts). Assim dá para comparar os períodos antes e depois.
  */
+const INTERNAL_KEY = "figsom-interno"
+
+/**
+ * Aparelho da equipe: abrir qualquer página com `?interno=1` marca este navegador (e a conta dele) com interno = true,
+ * para o filtro de testes do PostHog tirar dos números; `?interno=0` desmarca.
+ */
+function internalDevice(): boolean {
+  try {
+    const flag = new URLSearchParams(window.location.search).get("interno")
+    if (flag === "1") localStorage.setItem(INTERNAL_KEY, "1")
+    if (flag === "0") localStorage.removeItem(INTERNAL_KEY)
+    return localStorage.getItem(INTERNAL_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+/** Propriedades fixas de todo evento do navegador. */
+function registerDefaults(freePerDay: number, guestFreePerDay: number, signedIn: boolean) {
+  const interno = internalDevice()
+  posthog.register({
+    cota_base: freePerDay,
+    cota_sem_conta: guestFreePerDay,
+    mp4_com_selo: MP4_SEAL,
+    logado: signedIn,
+    modelo_versao: MODEL_VERSION,
+    ...(interno ? { interno: true } : {}),
+  })
+  if (interno) posthog.setPersonProperties({ interno: true })
+}
+
 export function AnalyticsIdentify({ freePerDay, guestFreePerDay }: { freePerDay: number; guestFreePerDay: number }) {
   const { data: session, isPending } = authClient.useSession()
   const userId = session?.user.id ?? null
@@ -38,7 +69,7 @@ export function AnalyticsIdentify({ freePerDay, guestFreePerDay }: { freePerDay:
           last.current = null
         }
         // Depois do reset, que apaga as propriedades fixas. `logado` vai em todo evento (os do feed contam com ela).
-        posthog.register({ cota_base: freePerDay, cota_sem_conta: guestFreePerDay, mp4_com_selo: MP4_SEAL, logado: Boolean(userId) })
+        registerDefaults(freePerDay, guestFreePerDay, Boolean(userId))
       } catch {
         // Analytics nunca pode quebrar o site.
       }
@@ -52,7 +83,7 @@ export function AnalyticsIdentify({ freePerDay, guestFreePerDay }: { freePerDay:
       whenPosthogReady(() => {
         try {
           posthog.identify(userId)
-          posthog.register({ cota_base: freePerDay, cota_sem_conta: guestFreePerDay, mp4_com_selo: MP4_SEAL, logado: true })
+          registerDefaults(freePerDay, guestFreePerDay, true)
           last.current = userId
         } catch {
           // Analytics nunca pode quebrar o site.

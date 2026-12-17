@@ -14,7 +14,22 @@ import {
   type ReactionVia,
 } from "@/lib/feed-analytics"
 
-export { ageRange, analyticsPath, videoOrigin } from "@/lib/analytics-shared"
+import { SIGNUP_PLACE_COOKIE } from "@/lib/analytics-shared"
+
+export { ageRange, analyticsPath, MODEL_VERSION, videoOrigin } from "@/lib/analytics-shared"
+
+/**
+ * Guarda por 1 hora de onde abriu o pedido de cadastro, para o servidor pôr `lugar` no cadastro_concluido (o cadastro
+ * por e-mail termina em outra página). Não é dado pessoal: só o nome do lugar.
+ */
+export function rememberSignupPlace(place: string) {
+  if (!/^[a-z0-9_]{1,30}$/.test(place)) return
+  try {
+    document.cookie = `${SIGNUP_PLACE_COOKIE}=${place}; Path=/; Max-Age=3600; SameSite=Lax`
+  } catch {
+    // Sem cookie, o cadastro só vai sem lugar.
+  }
+}
 
 /**
  * Eventos do funil no PostHog, do lado do navegador (os do servidor estão em lib/analytics-server.ts e os do bot em
@@ -38,15 +53,17 @@ export type ClientEvent =
   | "convite_enviado_whatsapp"
   | "convite_compartilhado"
   | "pacote_compartilhado"
-  | "oferta_mostrada"
   | "preco_mostrado"
-  | "oferta_clicada"
   | "creditos_visitado"
   | "pacote_escolhido"
   | "oferta_creditos_mostrada"
   | "oferta_creditos_clicada"
   | "oferta_creditos_ignorada"
   | "cadastro_pedido_ao_enviar"
+  | "cadastro_folha_fechada"
+  | "whatsapp_codigo_erro"
+  | "whatsapp_codigo_reenviado"
+  | "limite_gratis_mostrado"
   | "modal_marca_exibido"
   | "modal_marca_creditos_clicado"
   | "modal_marca_enviou_com_marca"

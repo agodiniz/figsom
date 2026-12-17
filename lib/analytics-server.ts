@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { MODEL_VERSION, SIGNUP_PLACE_COOKIE } from "@/lib/analytics-shared"
 import { appConfig } from "@/lib/app-config"
 
 /**
@@ -42,7 +43,18 @@ export type FeedServerEvent =
 
 const region = process.env.NEXT_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
 
-type Properties = Record<string, string | number | boolean | null>
+type Value = string | number | boolean | null
+/** Valores do evento. `$set` e `$set_once` levam propriedades da pessoa (lib/person-props.ts). */
+type Properties = Record<string, Value | Record<string, Value>>
+
+/** O lugar do cadastro guardado nesse cookie, ou null. Só aceita texto curto e simples. */
+export function signupPlace(cookieHeader: string | null | undefined): string | null {
+  const raw = (cookieHeader ?? "")
+    .split(/;\s*/)
+    .find((part) => part.startsWith(`${SIGNUP_PLACE_COOKIE}=`))
+    ?.slice(SIGNUP_PLACE_COOKIE.length + 1)
+  return raw && /^[a-z0-9_]{1,30}$/.test(raw) ? raw : null
+}
 
 /** Manda agora e espera a resposta. Nunca lança: sem chave, sem rede ou com o PostHog fora, o evento só se perde. */
 export async function captureServer(event: ServerEvent | "$identify", distinctId: string, properties: Properties = {}) {
@@ -58,7 +70,13 @@ export async function captureServer(event: ServerEvent | "$identify", distinctId
         event,
         distinct_id: distinctId,
         timestamp: new Date().toISOString(),
-        properties: { cota_base: envios.comConta, cota_sem_conta: envios.semConta, ...properties, $lib: "figsom-servidor" },
+        properties: {
+          cota_base: envios.comConta,
+          cota_sem_conta: envios.semConta,
+          modelo_versao: MODEL_VERSION,
+          ...properties,
+          $lib: "figsom-servidor",
+        },
       }),
       signal: AbortSignal.timeout(2000),
     })

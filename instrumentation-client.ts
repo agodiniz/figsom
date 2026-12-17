@@ -1,5 +1,6 @@
 import { initBotId } from "botid/client/core"
 import posthog from "posthog-js"
+import { automatedBrowser } from "@/lib/analytics-shared"
 import { BOT_PROTECTED_ROUTES } from "@/lib/bot-routes"
 
 // Desafio invisível do Vercel BotID nos pedidos que robôs mais abusam (lib/bot-routes.ts).
@@ -71,7 +72,7 @@ function applyConsent(key: string, accepted: boolean) {
   }
 }
 
-if (posthogKey) {
+if (posthogKey && !automatedBrowser(navigator.userAgent, navigator.webdriver === true)) {
   try {
     const accepted = measurementAccepted()
     posthog.init(posthogKey, {

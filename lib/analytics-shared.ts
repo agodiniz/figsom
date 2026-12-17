@@ -3,6 +3,12 @@
  * O navegador reexporta em lib/analytics.ts.
  */
 
+/** Separa os eventos do modelo de créditos que voltou em 17/12 dos de antes. O mesmo valor vai do servidor e do bot. */
+export const MODEL_VERSION = "monetizacao_v2"
+
+/** Cookie com o lugar de onde o pedido de cadastro abriu ("envio", "login"), lido no cadastro_concluido do servidor. */
+export const SIGNUP_PLACE_COOKIE = "figsom-lugar-cadastro"
+
 /** Faixa de idade do cadastro, para ver o corte de 18 sem guardar a idade exata. */
 export function ageRange(age: number): string {
   if (age < 18) return "menor"
@@ -43,4 +49,15 @@ export function analyticsPath(path: string): string {
   params.delete("token")
   const query = params.toString()
   return (query ? `${pathname}?${query}` : pathname).slice(0, 180)
+}
+
+/**
+ * Robô, navegador automatizado ou agente (o do Claude incluso): o PostHog nem inicia, para não entrar nos números.
+ * O $virt_is_bot do PostHog pega pouco disso; os servidores de nuvem que abrem a home quase sempre se denunciam aqui.
+ */
+export function automatedBrowser(userAgent: string, webdriver: boolean): boolean {
+  if (webdriver) return true
+  return /bot\b|bot\/|crawl|spider|slurp|headless|lighthouse|puppeteer|playwright|selenium|phantomjs|claude|anthropic|chatgpt|openai|gptbot|perplexity|python-requests|curl\/|wget/i.test(
+    userAgent,
+  )
 }

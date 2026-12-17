@@ -74,7 +74,36 @@ export async function trackOrder(
   if (!row) return
   const order = row as OrderRow
   await identifyServer(order.userId, anonId)
-  await trackServer(event, order.userId, { pacote: order.packageId, valor: Number(order.amountCents) / 100, ...extra })
+  const people = event === "pix_pago" ? await buyerProps(order).catch(() => ({})) : {}
+  await trackServer(event, order.userId, {
+    pacote: order.packageId,
+    valor: Number(order.amountCents) / 100,
+    ...extra,
+    ...people,
+  })
+}
+
+/**
+ * Propriedades da pessoa depois de um Pix pago: saldo, quanto já pagou ao todo (em reais), o último pacote e a data da
+ * primeira compra (essa não muda depois). Servem para segmentar quem comprou e quanto.
+ */
+async function buyerProps(order: OrderRow) {
+  const rows = await db()`
+    SELECT
+      (SELECT COALESCE(SUM(delta), 0)::int FROM credit_ledger WHERE "userId" = ${order.userId}) AS balance,
+      (SELECT COALESCE(SUM("amountCents"), 0)::int FROM credit_orders WHERE "userId" = ${order.userId} AND status = 'PAID') AS paid,
+      (SELECT MIN("paidAt") FROM credit_orders WHERE "userId" = ${order.userId} AND status = 'PAID') AS first
+  `
+  const row = rows[0] as { balance: number; paid: number; first: Date | string | null } | undefined
+  const first = row?.first ? new Date(row.first).toISOString() : new Date().toISOString()
+  return {
+    $set: {
+      saldo_creditos: Number(row?.balance ?? 0),
+      total_pago: Number(row?.paid ?? 0) / 100,
+      pacote_ultima_compra: order.packageId,
+    },
+    $set_once: { primeira_compra_em: first },
+  }
 }
 
 /**

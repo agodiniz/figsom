@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { posthogVisitor, trackServer } from "@/lib/analytics-server"
 import { getCurrentUser } from "@/lib/auth"
+import { readOrigem } from "@/lib/bot-attribution"
 import { blockBots } from "@/lib/bot-check"
 import { INVITE_COOKIE, isInviteCode } from "@/lib/invites"
 import { createLoginRequest } from "@/lib/login-request"
@@ -41,6 +42,7 @@ export async function POST(request: Request) {
     })
     const visitor = posthogVisitor(request)
     await trackServer("whatsapp_codigo_enviado", visitor ?? `anon_${crypto.randomUUID()}`, {
+      lugar: readOrigem(typeof body.lugar === "string" ? body.lugar : null),
       ...(visitor ? {} : { $process_person_profile: false }),
     })
     return json(created, 201)

@@ -10,7 +10,7 @@ import { botVerdict } from "@/lib/bot-check"
 import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
 import { ageRange } from "@/lib/analytics-shared"
-import { captureServer, identifyServer, posthogDistinctId } from "@/lib/analytics-server"
+import { captureServer, identifyServer, posthogDistinctId, signupPlace } from "@/lib/analytics-server"
 import { whatsappEntry } from "@/lib/auth-whatsapp"
 import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
 import { isPlaceholderEmail } from "@/lib/whatsapp-entry"
@@ -146,8 +146,13 @@ function createAuth(url: string) {
             const requestHeaders = ctx?.headers ?? ctx?.request?.headers
             const age = typeof user.age === "number" ? user.age : Number(user.age)
             await identifyServer(user.id, posthogDistinctId(requestHeaders?.get("cookie")))
+            const lugar = signupPlace(requestHeaders?.get("cookie"))
             await captureServer("cadastro_concluido", user.id, {
               faixa_idade: Number.isFinite(age) ? ageRange(age) : "desconhecida",
+              metodo: "email",
+              lugar,
+              $set: { metodo_cadastro: "email", whatsapp_confirmado: false },
+              $set_once: { data_cadastro: new Date().toISOString() },
             })
             const code = readCookie(requestHeaders, INVITE_COOKIE)
             if (code) await recordInvite(user.id, code).catch(() => undefined)
@@ -156,7 +161,12 @@ function createAuth(url: string) {
             const token = readCookie(requestHeaders, WHATSAPP_LINK_COOKIE)
             if (token && (await confirmWithLink(user.id, token).catch(() => false))) {
               await identifyServer(user.id, posthogDistinctId(requestHeaders?.get("cookie")))
-              await captureServer("whatsapp_confirmado", user.id, { via: "link", conta: "nova" })
+              await captureServer("whatsapp_confirmado", user.id, {
+                via: "link",
+                conta: "nova",
+                lugar,
+                $set: { whatsapp_confirmado: true },
+              })
             }
           },
         },

@@ -53,7 +53,7 @@ export function planSearch(origem: string | null | undefined): string {
     de: "bot",
     origem: campaign,
     ponto: botOfferPoint(campaign),
-    utm_source: "whatsapp",
+    utm_source: "whatsapp_bot",
     utm_medium: "bot",
     utm_campaign: campaign,
   }).toString()
@@ -63,7 +63,7 @@ export function planSearch(origem: string | null | undefined): string {
 export function walletSearch(origem: BotLinkOrigin): string {
   return new URLSearchParams({
     origem,
-    utm_source: "whatsapp",
+    utm_source: "whatsapp_bot",
     utm_medium: "bot",
     utm_campaign: origem,
   }).toString()
@@ -82,7 +82,7 @@ export function creditsSearch(origem: string | null | undefined): string {
   return new URLSearchParams({
     de: "bot",
     origem: campaign,
-    utm_source: "whatsapp",
+    utm_source: "whatsapp_bot",
     utm_medium: "bot",
     utm_campaign: campaign,
   }).toString()

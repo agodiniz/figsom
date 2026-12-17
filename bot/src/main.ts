@@ -135,7 +135,8 @@ const MESSAGE_ERROR = 0;
 const ACCOUNT_RESTRICTED_TEXT = 'Your account has been restricted';
 const cache = new LruCache<ConvertedSticker>(40);
 /** Propriedades que vão em todo evento: as cotas do dia valendo agora. */
-const eventDefaults: Properties = {};
+// modelo_versao: separa os eventos do modelo de créditos que voltou em 17/12 dos de antes (mesmo valor no site).
+const eventDefaults: Properties = { modelo_versao: 'monetizacao_v2' };
 const readStored = createConfigReader(DATABASE_URL, (message) => logError(message));
 async function config(): Promise<AppConfig> {
   const current = await readStored();
@@ -262,12 +263,14 @@ async function sayLimit(
     withLink = await limitLinkNotice.take(personKey(jid, phone));
     const link = withLink ? await offerLink(phone, payer.account, pack ? 'pacote' : 'limite_envio') : undefined;
     await say(jid, pack ? packOfferText(link) : link ? sendLimitText(link) : SEND_LIMIT_SHORT_TEXT);
-    await analytics.capture('oferta_mostrada', who, { ponto: pack ? 'pacote' : 'limite_envio', com_link: withLink });
+    await analytics.capture('oferta_creditos_mostrada', who, {
+      lugar: 'bot', motivo: pack ? 'pacote' : 'limite_envio', ponto: pack ? 'pacote' : 'limite_envio', com_link: withLink,
+    });
   }
   if (!pack) await analytics.capture('limite_envio_atingido', who, { envios_hoje: payer.used });
   await analytics.capture('limite_gratis_mostrado', who, {
     tinha_conta: payer.hasAccount, pedido: origin, momento: 'bloqueado', com_link: withLink,
-    oferta: offer ? 'conta' : 'plano',
+    oferta: offer ? 'conta' : 'creditos',
   });
 }
 
@@ -289,7 +292,7 @@ async function sayLinkLimit(jid: string, phone: string | undefined, payer: Payer
   }
   const withLink = await linkLimitNotice.take(personKey(jid, phone));
   await say(jid, linkLimitText(SITE_URL, withLink ? await offerLink(phone, payer.account, 'limite_link') : undefined));
-  await analytics.capture('oferta_mostrada', who, { ponto: 'limite_link', com_link: withLink });
+  await analytics.capture('oferta_creditos_mostrada', who, { lugar: 'bot', motivo: 'limite_link', ponto: 'limite_link', com_link: withLink });
 }
 
 /** O saldo acabou agora: a mensagem vai junto da entrega, uma vez. */
@@ -481,7 +484,9 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
       const withLink = !stopped.fairUse && (await limitLinkNotice.take(chat));
       const link = withLink ? await offerLink(phone, stopped.account, 'pacote') : undefined;
       done = packShortText(sent, pack.stickers.length, link, stopped.fairUse);
-      if (!stopped.fairUse) tracked.push(analytics.capture('oferta_mostrada', who, { ponto: 'pacote', com_link: withLink }));
+      if (!stopped.fairUse) {
+        tracked.push(analytics.capture('oferta_creditos_mostrada', who, { lugar: 'bot', motivo: 'pacote', ponto: 'pacote', com_link: withLink }));
+      }
     } else {
       done = packDoneText(sent, pack.stickers.length);
     }
@@ -554,8 +559,13 @@ async function deliver(
     await analytics.capture('figurinha_enviada_bot', who, {
       com_selo: watermarked, com_marca: watermarked, com_som: withSound, pagamento: paidWith(payer, withSound),
       origem: origin,
+      // Crédito gasto: quanto sobrou. O saldo também vai para a pessoa, para segmentar quem tem crédito.
+      ...(charged?.balance !== undefined ? { saldo_restante: charged.balance, $set: { saldo_creditos: charged.balance } } : {}),
     });
-    if (offer) await analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
+    if (offer) {
+      await analytics.capture('aviso_sem_selo_enviado', who, { pedido: origin });
+      await analytics.capture('oferta_creditos_mostrada', who, { lugar: 'bot', motivo: 'marca_dagua', pedido: origin, com_link: true });
+    }
     if (guestOut) await analytics.capture('convite_conta_mostrado', who, { ponto: 'limite_envio' });
     log(`figurinha ${withSound ? 'com som' : 'sem som'} em ${((performance.now() - started) / 1000).toFixed(1)} s`);
   } catch (error) {
@@ -589,8 +599,12 @@ async function confirmPhone(jid: string, phone: string | undefined, code: string
     await say(jid, account ? phoneConfirmedText(account.name, account.email, SITE_URL, (await config()).envios.comConta) : PHONE_NOT_CONFIRMED_TEXT);
     if (account) {
       const who = { userId: account.userId, person: personKey(jid, phone) };
-      await analytics.capture('whatsapp_confirmado', who);
-      if (account.inviterId) await analytics.capture('convite_convertido', who, { quem_convidou: account.inviterId });
+      await analytics.capture('whatsapp_confirmado', who, { via: 'codigo', $set: { whatsapp_confirmado: true } });
+      if (account.inviterId) {
+        await analytics.capture('convite_convertido', who, {
+          quem_convidou: account.inviterId, creditos_ganhos: (await config()).convite.creditos,
+        });
+      }
     }
   } catch (error) {
     logError('Não consegui confirmar o WhatsApp:', errorText(error));
@@ -610,6 +624,12 @@ async function startLogin(jid: string, phone: string | undefined, code: string):
   }
   try {
     const result = await wallet.startLogin(phone, code);
+    if (result.status !== 'ok') {
+      // Código vencido, já usado ou mandado de outro número: onde o cadastro pelo WhatsApp mais perde gente.
+      await analytics.capture('whatsapp_codigo_erro', { person: personKey(jid, phone) }, {
+        motivo: result.status === 'mismatch' ? 'outro_numero' : 'expirado', canal: 'bot',
+      });
+    }
     await say(
       jid,
       result.status === 'ok'

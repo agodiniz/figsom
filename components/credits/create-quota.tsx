@@ -9,7 +9,7 @@ import { DollarSignIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet"
 import { useFlagOn } from "@/hooks/use-flag-on"
-import { track } from "@/lib/analytics"
+import { rememberSignupPlace, track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import { tagBotRequest } from "@/lib/bot-ref"
 import { CREDIT_PACKAGES, cheapestOfferLabel, type CreditPackage } from "@/lib/credit-packages"
@@ -129,6 +129,12 @@ export function useBotRequest({
     if (reason && stickerId) {
       event.preventDefault()
       setOpen(true)
+      // Conta confirmada que já usou os grátis de hoje: o limite visto no site (o bot manda o dele quando bloqueia).
+      if (reason === "sem_cota_conta") {
+        track("limite_gratis_mostrado", {
+          canal: "site", lugar, momento: "bloqueado", tem_conta: true, oferta: "creditos", envios_por_dia: quota.kind === "empty" ? quota.perDay : null,
+        })
+      }
       track("oferta_creditos_mostrada", props)
       return
     }
@@ -161,7 +167,7 @@ export function useBotRequest({
         returnTo={returnTo}
         stickerId={stickerId}
         claim={claim}
-        place={lugar}
+        place="envio"
         haveAccountHref={`/entrar?volta=${encodeURIComponent(returnTo)}`}
       />
     ) : (
@@ -236,10 +242,20 @@ function AccountSheet({
   copy: { title: string; description: string }
 }) {
   const back = encodeURIComponent(returnTo)
+  // Os mesmos eventos da folha do WhatsApp (components/auth/whatsapp-entry.tsx), com lugar "envio".
+  useEffect(() => {
+    if (!open) return
+    track("cadastro_folha_aberta", { lugar: "envio", tela: lugar })
+    rememberSignupPlace("envio")
+  }, [open, lugar])
+  function change(next: boolean) {
+    if (!next && open) track("cadastro_folha_fechada", { lugar: "envio", tela: lugar })
+    onOpenChange(next)
+  }
   return (
     <ResponsiveSheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={change}
       title={copy.title}
       description={copy.description}
       wrap
@@ -248,7 +264,10 @@ function AccountSheet({
       <div className="grid gap-2" data-testid="account-needed-sheet">
         <Link
           href={`/cadastro?volta=${back}`}
-          onClick={() => track("convite_conta_clicado", { lugar, ponto: "envio" })}
+          onClick={() => {
+            track("convite_conta_clicado", { lugar, ponto: "envio" })
+            track("cadastro_metodo", { metodo: "email", lugar: "envio" })
+          }}
           className="flex min-h-14 touch-manipulation items-center justify-center rounded-2xl bg-[#25D366] px-4 py-3 font-bold text-[#103928] transition-colors hover:bg-[#1ebe5d]"
         >
           Criar conta grátis

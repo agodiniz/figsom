@@ -1,7 +1,7 @@
 import { APIError, createAuthEndpoint } from "better-auth/api"
 import { setSessionCookie } from "better-auth/cookies"
 import type { BetterAuthPlugin } from "better-auth"
-import { captureServer, identifyServer, posthogDistinctId } from "@/lib/analytics-server"
+import { captureServer, identifyServer, posthogDistinctId, signupPlace } from "@/lib/analytics-server"
 import { getSql } from "@/lib/db"
 import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
 import { safeReturnPath } from "@/lib/return-path"
@@ -123,8 +123,16 @@ export function whatsappEntry() {
           const invite = request?.inviteCode ?? ctx.getCookie(INVITE_COOKIE)
           if (invite) await recordInvite(userId, invite).catch(() => undefined)
           await rewardInvite(userId)
-          await captureServer("cadastro_concluido", userId, { faixa_idade: "desconhecida", metodo: "whatsapp" })
-          await captureServer("whatsapp_confirmado", userId, { via: "entrada", conta: "nova" })
+          // Pedido com figurinha: veio do toque em Receber (components/credits/create-quota.tsx).
+          const lugar = request?.stickerId ? "envio" : signupPlace(cookie)
+          await captureServer("cadastro_concluido", userId, {
+            faixa_idade: "desconhecida",
+            metodo: "whatsapp",
+            lugar,
+            $set: { metodo_cadastro: "whatsapp", whatsapp_confirmado: true },
+            $set_once: { data_cadastro: new Date().toISOString() },
+          })
+          await captureServer("whatsapp_confirmado", userId, { via: "entrada", conta: "nova", lugar })
         } else {
           await captureServer("login_concluido", userId, { metodo: "whatsapp" })
         }
