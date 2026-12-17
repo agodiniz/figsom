@@ -111,8 +111,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/creditos/extrato", destination: "/carteira", permanent: true },
-      // A compra de créditos virou a tela do plano. A query (origem, UTM) segue junto: links antigos do bot caem certo.
-      { source: "/creditos", destination: "/plano", permanent: false },
+      // O Plano Ilimitado saiu da venda em 17/12: a tela dele leva à compra de créditos. A query (origem, UTM) segue
+      // junto, então links antigos do bot caem certo.
+      { source: "/plano", destination: "/creditos", permanent: false },
       ...rootEntryRedirects(),
     ]
   },

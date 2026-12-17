@@ -4,18 +4,18 @@ import Link from "next/link"
 import { LegalDocument, LegalList, LegalSection } from "@/components/legal/legal-document"
 import { formatBRL } from "@/lib/format"
 import { freeSendsLabel } from "@/lib/free-quota"
-import { PLAN_LABEL, PLAN_NAME, PLAN_OPTIONS } from "@/lib/plan-options"
+import { CREDIT_PACKAGES } from "@/lib/credit-packages"
 import { publicConfig } from "@/lib/public-config"
 import { MP4_SEAL } from "@/lib/mp4-seal"
 import { MIN_AGE } from "@/lib/signup-rules"
 
 export const metadata: Metadata = {
   title: "Termos de Uso · Figurinhas com áudio",
-  description: "As regras para usar o Figurinhas com áudio: feed, figurinhas, conta, Plano Ilimitado e WhatsApp.",
+  description: "As regras para usar o Figurinhas com áudio: feed, figurinhas, conta, créditos e WhatsApp.",
 }
 
 export default async function TermosPage() {
-  const { envios, links, planos, convite } = await publicConfig()
+  const { envios, links, convite } = await publicConfig()
   return (
     <LegalDocument
       title="Termos de Uso"
@@ -80,42 +80,35 @@ export default async function TermosPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="4. Envios grátis, Plano Ilimitado e créditos">
+      <LegalSection title="4. Envios grátis e créditos">
         <p>
-          Criar figurinhas e usar o feed é grátis e não pede conta. Os limites valem por dia e viram à meia-noite, no
-          horário de Brasília. Pelo nosso número no WhatsApp, quem não tem conta recebe {freeSendsLabel(envios.semConta)}{" "}
-          por dia; quem tem conta com aquele WhatsApp confirmado, {envios.comConta}. Criar a partir de um link segue uma
-          contagem separada: {links.semConta} por dia sem conta e {links.comConta} com conta. Com o {PLAN_NAME}, os envios
-          e as criações por link não têm essas cotas. Criar enviando um vídeo do seu aparelho não tem limite.
-          Sem conta, a figurinha leva o selo do site{MP4_SEAL ? ", e o vídeo baixado também" : ""}. Só conta o envio
-          que chega com som e a criação por link que funciona.
+          Criar figurinhas e usar o feed é grátis e não pede conta. Para receber uma figurinha pelo nosso número no
+          WhatsApp, é preciso ter conta com aquele WhatsApp confirmado. Os limites valem por dia e viram à meia-noite,
+          no horário de Brasília: quem tem conta recebe {freeSendsLabel(envios.comConta)} por dia
+          {envios.semConta > 0 ? `, e quem não tem, ${freeSendsLabel(envios.semConta)}` : ""}. Criar a partir de um link
+          segue uma contagem separada: {links.semConta} por dia sem conta e {links.comConta} com conta. Criar enviando um
+          vídeo do seu aparelho não tem limite. O envio grátis leva a marca d&apos;água do site
+          {MP4_SEAL ? ", e o vídeo baixado por quem está sem crédito também" : ""}. Só conta o envio que chega com som e a
+          criação por link que funciona.
         </p>
         <p>
-          O {PLAN_NAME} é comprado por Pix, por um período:{" "}
-          {PLAN_OPTIONS.map(
-            (option) => `${PLAN_LABEL[option].toLowerCase()}, ${formatBRL(planos[option].valor / 100)} por ${planos[option].dias} dias`,
-          ).join("; ")}
-          . Não há renovação nem cobrança automática: ao terminar o período, a conta volta aos limites grátis. Quem renova
-          antes do fim soma o novo período ao atual. Além de tirar as cotas diárias, o plano libera os pacotes pelo bot, dá
-          prioridade na fila e tira os anúncios do site. O plano é para uso pessoal e está sujeito a
-          uso justo: para barrar automação e revenda, um volume muito acima do normal num mesmo dia pode ser pausado até o
-          dia seguinte. Exige conta
-          com o WhatsApp confirmado, e não pode ser transferido para outra conta.
-        </p>
-        <p>
-          Créditos não são mais vendidos. Quem comprou continua com eles, sem prazo para vencer: cada envio pelo bot usa
-          1 crédito enquanto houver saldo (quem tem o plano não gasta créditos), e depois a conta volta aos limites
-          grátis. {convite.creditos > 0
+          Créditos são comprados por Pix, em pacotes:{" "}
+          {CREDIT_PACKAGES.map((pack) => `${pack.credits} créditos por ${formatBRL(pack.amountCents / 100)}`).join("; ")}
+          . Não há assinatura nem cobrança automática, e os créditos não vencem. Enquanto houver saldo, cada figurinha
+          enviada pelo bot usa 1 crédito e sai sem marca d&apos;água; quando o saldo acaba, a conta volta aos envios
+          grátis. Os créditos exigem conta com o WhatsApp confirmado.{" "}
+          {convite.creditos > 0
             ? `Quem convida um amigo ganha ${convite.creditos} créditos quando ele cria a conta e confirma um número de WhatsApp que ainda não tinha sido usado, até ${convite.teto} amigos. Convites com números falsos ou repetidos podem ser anulados. `
             : ""}
           Créditos não são trocados por dinheiro nem transferidos. O extrato da conta mostra quando entraram e onde
-          foram usados.
+          foram usados. Quem assinou o Plano Ilimitado antes de ele sair de venda, em 17 de dezembro de 2026, mantém o
+          plano até o fim do período pago.
         </p>
         <p>
-          Como prevê o art. 49 do Código de Defesa do Consumidor, você pode desistir da compra do plano (ou de um pacote
-          de créditos comprado antes) em até 7 dias depois do pagamento. O pedido é feito pelo atendimento do Figurinhas
-          com áudio, e o valor volta pelo mesmo Pix; no caso de créditos, o valor dos que ainda não foram usados. Se um
-          Pix for pago e o plano não aparecer, ele entra na conta assim que o processador confirma o pagamento.
+          Como prevê o art. 49 do Código de Defesa do Consumidor, você pode desistir da compra de créditos em até 7 dias
+          depois do pagamento. O pedido é feito pelo atendimento do Figurinhas com áudio, e o valor dos créditos ainda não
+          usados volta pelo mesmo Pix. Se um Pix for pago e os créditos não aparecerem, eles entram na conta assim que o
+          processador confirma o pagamento.
         </p>
       </LegalSection>
 

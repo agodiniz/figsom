@@ -7,7 +7,7 @@ import { CircleAlertIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { Spinner } from "@/components/icons/spinner"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
-import { CreditPriceLine, useBotRequest } from "@/components/credits/create-quota"
+import { useBotRequest } from "@/components/credits/create-quota"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { track } from "@/lib/analytics"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
@@ -147,7 +147,6 @@ export function ReceiveAction({
           Receber no WhatsApp
         </a>
         {request.sheet}
-        <CreditPriceLine lugar="criar" />
         <WhatsappConfirmHint />
       </div>
     )

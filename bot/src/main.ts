@@ -29,7 +29,7 @@ import {
   packOfferText, packShortText, packStartText, parseLinkRequest, parsePackCode, parsePhoneCode, parseStickerCode, parseLoginCode, loginLinkText, loginUnknownText, LOGIN_EXPIRED_TEXT,
   LOGIN_MISMATCH_TEXT,
   parseStickerRef, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText, planExpiringText,
-  planLink, sealOfferText, SEND_LIMIT_SHORT_TEXT, sendLimitText, SenderLimiter, SENT_TEXT, signUpLink, SILENT_TEXT,
+  creditsLink, planLink, sealOfferText, SEND_LIMIT_SHORT_TEXT, sendLimitText, SenderLimiter, SENT_TEXT, signUpLink, SILENT_TEXT,
   usageText, type BotOrigem, type GuestOffer, type Limit, type LinkRequest,
 } from './request.ts';
 import { createAnalytics, type Properties } from './analytics.ts';
@@ -123,7 +123,8 @@ const limitNotice = new SenderLimiter(1, 60 * 60_000);
  * Links de compra e de cadastro: o mesmo link repetido em muitas conversas parece disparo em massa. "Quer sem o selo?"
  * vai uma vez por pessoa, para sempre; os links de limite, uma vez a cada 24 horas (depois, só o texto curto).
  */
-const sealNotice = new OnceNotice('aviso-selo', hits, (message) => logError(message));
+// Bucket novo em 17/12: com a marca d'água de volta para quem tem conta, todo mundo vê a oferta uma vez de novo.
+const sealNotice = new OnceNotice('aviso-marca', hits, (message) => logError(message));
 const limitLinkNotice = shared('aviso-sem-credito', 1, DAY_MS);
 const linkLimitNotice = shared('aviso-limite-link', 1, DAY_MS);
 /** proto.WebMessageInfo.Status.DELIVERY_ACK: chegou ao celular (dois tiques). Leitura e reprodução vêm depois. */
@@ -207,9 +208,9 @@ async function oneTapLink(phone: string | undefined, origem: BotOrigem): Promise
   }
 }
 
-/** Link da tela do plano. O plano exige conta com o WhatsApp confirmado: sem ela, o link já cadastra e confirma. */
+/** Link da compra de créditos. Créditos exigem conta com o WhatsApp confirmado: sem ela, o link já cadastra e confirma. */
 async function offerLink(phone: string | undefined, account: Account | undefined, origem: BotOrigem): Promise<string> {
-  if (account) return planLink(SITE_URL, origem);
+  if (account) return creditsLink(SITE_URL, origem);
   return (await oneTapLink(phone, origem)) ?? signUpLink(SITE_URL, origem);
 }
 
@@ -295,7 +296,7 @@ async function sayLinkLimit(jid: string, phone: string | undefined, payer: Payer
 async function creditsGone(who: Who): Promise<string> {
   const comprados = who.userId ? await wallet.purchased(who.userId).catch(() => 0) : 0;
   await analytics.capture('creditos_esgotados', who, { creditos_comprados: comprados });
-  return creditsGoneText(planLink(SITE_URL, 'creditos_esgotados'));
+  return creditsGoneText(creditsLink(SITE_URL, 'creditos_esgotados'));
 }
 
 let socket: WASocket;
@@ -547,7 +548,7 @@ async function deliver(
     // Com selo: a oferta de tirar o selo vai junto, na mesma mensagem, só na primeira vez desta pessoa.
     const offer = watermarked && !guest && (await sealNotice.take(chat));
     if (offer) {
-      reply = `${reply}\n\n${sealOfferText(SITE_URL, (await config()).envios.comConta, await oneTapLink(phone, 'aviso_sem_selo'))}`;
+      reply = `${reply}\n\n${sealOfferText(SITE_URL, Boolean(payer.account), payer.account ? undefined : await oneTapLink(phone, 'aviso_sem_selo'))}`;
     }
     await say(jid, reply);
     await analytics.capture('figurinha_enviada_bot', who, {

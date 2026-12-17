@@ -54,7 +54,7 @@ export function loginUnknownText(site: string): string {
 export function phoneConfirmedText(name: string, email: string, site: string, perDay: number): string {
   // Conta criada pelo WhatsApp ainda não tem nome nem e-mail de verdade.
   const first = name === 'Sem nome' ? 'tudo certo' : name.trim().split(/\s+/)[0] || 'tudo certo';
-  return `Pronto, ${first}! Este WhatsApp agora está confirmado ${email ? `na conta ${email}` : 'na sua conta'}. Aqui você tem ${sends(perDay)} por dia, sem o selo. Sua conta: ${site}/carteira`;
+  return `Pronto, ${first}! Este WhatsApp agora está confirmado ${email ? `na conta ${email}` : 'na sua conta'}. Aqui você tem ${sends(perDay)} por dia, com marca d'água; com créditos, elas saem sem marca. Sua conta: ${site}/carteira`;
 }
 
 export const PHONE_NOT_CONFIRMED_TEXT =
@@ -238,15 +238,34 @@ export function oneTapQuery(origem: BotOrigem): string {
   }).toString();
 }
 
-/** Tela do plano. */
+/** Tela do plano: só para o aviso de vencimento de quem assinou antes de o plano sair da venda (17/12). */
 export function planLink(site: string, origem: BotOrigem = 'bot'): string {
   return `${site}/plano?${planQuery(origem)}`;
 }
 
-/** Cadastro que volta direto para o plano, com a mesma origem. */
-export function signUpLink(site: string, origem: BotOrigem = 'bot'): string {
-  return `${site}/cadastro?volta=${encodeURIComponent(`/plano?${planQuery(origem)}`)}`;
+/** Query da compra de créditos. Igual a creditsSearch de lib/bot-attribution.ts do site. */
+export function creditsQuery(origem: BotOrigem): string {
+  return new URLSearchParams({
+    de: 'bot',
+    origem,
+    utm_source: 'whatsapp',
+    utm_medium: 'bot',
+    utm_campaign: origem,
+  }).toString();
 }
+
+/** Compra de créditos. */
+export function creditsLink(site: string, origem: BotOrigem = 'bot'): string {
+  return `${site}/creditos?${creditsQuery(origem)}`;
+}
+
+/** Cadastro que volta direto para a compra de créditos, com a mesma origem. */
+export function signUpLink(site: string, origem: BotOrigem = 'bot'): string {
+  return `${site}/cadastro?volta=${encodeURIComponent(`/creditos?${creditsQuery(origem)}`)}`;
+}
+
+/** O menor pacote, como as mensagens falam dele. Igual a cheapestOfferLabel de lib/credit-packages.ts do site. */
+export const CREDITS_OFFER = '30 créditos por R$ 4,99';
 
 /** Cadastro que volta para a Carteira: para quem cria a conta pelos envios grátis, não para comprar. */
 export function accountLink(site: string, origem: BotOrigem = 'conta_gratis'): string {
@@ -265,6 +284,10 @@ export type Limit = 'envio' | 'link';
 
 /** Primeira linha para quem não tem conta e gastou a cota de hoje: logo depois da última, ou num pedido a mais. */
 function guestOutText(offer: GuestOffer, moment: 'ultima' | 'bloqueado', limit: Limit): string {
+  // Sem conta não há envio (17/12): o primeiro pedido já cai aqui.
+  if (offer.guestPerDay === 0) {
+    return limit === 'link' ? 'Para criar por link aqui, crie sua conta grátis.' : 'Para receber figurinhas aqui, crie sua conta grátis.';
+  }
   const what = limit === 'link' ? 'criação por link' : 'envio grátis';
   const whats = limit === 'link' ? 'criações por link' : 'envios grátis';
   const count = offer.guestPerDay === 1 ? `é 1 ${what}` : `são ${offer.guestPerDay} ${whats}`;
@@ -280,7 +303,10 @@ function guestOutText(offer: GuestOffer, moment: 'ultima' | 'bloqueado', limit: 
 export function guestLimitText(
   site: string, offer: GuestOffer, moment: 'ultima' | 'bloqueado', oneTap?: string, limit: Limit = 'envio',
 ): string {
-  const gain = `libere mais ${offer.unlock} hoje, sem pagar nada. Com conta, são ${offer.accountPerDay} por dia, sem o selo`;
+  const gain =
+    offer.guestPerDay === 0
+      ? `receba ${sends(offer.accountPerDay)} por dia, com marca d'água. Para mandar sem marca: ${CREDITS_OFFER}`
+      : `libere mais ${offer.unlock} hoje, sem pagar nada. Com conta, são ${offer.accountPerDay} por dia`;
   const how = oneTap
     ? `Crie sua conta com *este WhatsApp* e ${gain}. Este link já vem com o seu número e confirma este WhatsApp, sem código (vale 30 minutos): ${oneTap}\n\nJá tem conta? Use o mesmo link e toque em *Entrar*.`
     : `Crie sua conta com *este número de WhatsApp* e ${gain}: ${accountLink(site)}\n\nJá tem conta? Confirme este WhatsApp na Carteira do site: ${site}/carteira`;
@@ -289,19 +315,20 @@ export function guestLimitText(
 
 /** O mesmo aviso sem link, quando o link já foi nas últimas 24 horas. */
 export function guestShortText(offer: GuestOffer, moment: 'ultima' | 'bloqueado', limit: Limit = 'envio'): string {
+  if (offer.guestPerDay === 0) return `${guestOutText(offer, moment, limit)} Com conta neste WhatsApp, você recebe ${sends(offer.accountPerDay)} por dia.`;
   return `${guestOutText(offer, moment, limit)} Com conta neste WhatsApp, são ${offer.accountPerDay} por dia. Senão, amanhã tem mais.`;
 }
 
-/** Cota de envio do dia acabou: a oferta do plano. `link`: o da tela do plano (ou o de um toque, para quem não tem conta). */
+/** Cota de envio do dia acabou: a oferta de créditos. `link`: o da compra (ou o de um toque, para quem não tem conta). */
 export function sendLimitText(link: string): string {
-  return `Você usou seus envios grátis de hoje. Amanhã tem mais, ou libere envios ilimitados e pacotes no Plano Ilimitado: ${link}`;
+  return `Você usou seu envio grátis de hoje. Amanhã tem mais, ou mande agora sem marca d'água com créditos: ${CREDITS_OFFER} no Pix. ${link}`;
 }
 
 /**
  * Sem cota nem crédito, de novo no mesmo dia: o link já foi no primeiro aviso, então vai só isto. Repetir o link a
  * cada pedido parece disparo em massa e ajuda o WhatsApp a bloquear o número do bot.
  */
-export const SEND_LIMIT_SHORT_TEXT = 'Você usou seus envios grátis de hoje. Amanhã tem mais.';
+export const SEND_LIMIT_SHORT_TEXT = 'Você usou seu envio grátis de hoje. Amanhã tem mais.';
 
 /** Teto de uso justo do plano. Sem o número: o plano é divulgado como ilimitado. */
 export const FAIR_USE_TEXT = 'Você chegou ao uso justo de hoje. Amanhã tem mais.';
@@ -309,24 +336,25 @@ export const FAIR_USE_TEXT = 'Você chegou ao uso justo de hoje. Amanhã tem mai
 /** Cota de criação por link acabou. Enviar o vídeo da galeria é pelo site, e não tem limite. */
 export function linkLimitText(site: string, link?: string): string {
   const text = `Você usou suas criações por link de hoje. Amanhã tem mais, ou crie agora enviando o vídeo da galeria, que não tem limite: ${site}/criar`;
-  return link ? `${text}\n\nPara criar por link sem limite, assine o Plano Ilimitado: ${link}` : text;
+  return link ? `${text}\n\nCom créditos, suas figurinhas saem sem marca d'água: ${link}` : text;
 }
 
 export function packOfferText(link?: string): string {
-  const text = 'Pacotes fazem parte do Plano Ilimitado, que também libera envios sem limite.';
-  return link ? `${text} Assine e peça o pacote de novo: ${link}` : text;
+  const text = 'Pacotes usam créditos: 1 por figurinha, todas sem marca d\'água.';
+  return link ? `${text} Compre (${CREDITS_OFFER}) e peça o pacote de novo: ${link}` : text;
 }
 
 export function creditsGoneText(link: string): string {
-  return `Seus créditos acabaram. Para enviar além do limite grátis e mandar pacotes, assine o Plano Ilimitado: ${link}`;
+  return `Seus créditos acabaram. As próximas saem com marca d'água, no envio grátis do dia. Para continuar sem marca: ${link}`;
 }
 
 /**
- * Selo: só em quem não tem conta. Vai uma vez por pessoa, para sempre (bot_notices), na primeira figurinha que sai com
- * ele e ainda há envio no dia.
+ * Marca d'água: todo envio grátis sai com ela. A oferta vai uma vez por pessoa, para sempre (bot_notices), na primeira
+ * figurinha que sai com marca. Quem tem conta vai direto à compra; quem não tem, pelo link de um toque.
  */
-export function sealOfferText(site: string, accountPerDay: number, oneTap?: string): string {
-  return `Quer sem o selo? É só criar sua conta grátis, que também passa a ter ${sends(accountPerDay)} por dia: ${oneTap ?? accountLink(site, 'aviso_sem_selo')}`;
+export function sealOfferText(site: string, hasAccount: boolean, oneTap?: string): string {
+  const link = hasAccount ? creditsLink(site, 'aviso_sem_selo') : (oneTap ?? signUpLink(site, 'aviso_sem_selo'));
+  return `Sua figurinha foi com marca d'água. Para mandar sem marca, leve ${CREDITS_OFFER} no Pix: ${link}`;
 }
 
 export function planExpiringText(site: string, days: number, date: string, over = false): string {
@@ -352,6 +380,6 @@ export function packShortText(sent: number, total: number, link?: string, fairUs
   const done = `Mandei ${sent} de ${total} figurinhas`;
   if (fairUse) return `${done}: você chegou ao uso justo de hoje. Peça o pacote de novo amanhã.`;
   return link
-    ? `${done}: acabaram seus créditos. Para mandar o pacote inteiro, assine o Plano Ilimitado: ${link}`
+    ? `${done}: acabaram seus créditos. Para mandar o pacote inteiro, compre mais (${CREDITS_OFFER}): ${link}`
     : `${done}: acabaram seus créditos.`;
 }

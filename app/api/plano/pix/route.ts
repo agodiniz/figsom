@@ -1,74 +1,14 @@
 import { NextResponse } from "next/server"
-import { posthogVisitor, identifyServer, trackServer } from "@/lib/analytics-server"
-import { appConfig } from "@/lib/app-config"
 import { creditFailure } from "@/lib/credit-api"
-import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
+import { crossSite, json, requireUser } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
-import { phoneStatus } from "@/lib/phone-confirmation"
-import { checkPix, createPix, pixDevMode, pixProvider } from "@/lib/pix"
-import {
-  attachPlanPix,
-  createPlanOrder,
-  expirePlanOrder,
-  failPlanOrder,
-  findPlanOption,
-  getPlanOrder,
-  markPlanPaid,
-  planProps,
-  planStatus,
-  type PlanOrder,
-} from "@/lib/plan"
-import { findOfferPoint, PIX_EXPIRES_SECONDS, planPixDescription } from "@/lib/plan-options"
+import { checkPix } from "@/lib/pix"
+import { expirePlanOrder, getPlanOrder, markPlanPaid, planStatus, type PlanOrder } from "@/lib/plan"
 import { limitRequest } from "@/lib/shared-rate-limit"
 
-/** POST { opcao, ponto }: cria o pedido do plano e o Pix. O preço vem da configuração, nunca do navegador. */
-export async function POST(request: Request) {
-  const user = await requireUser(request, "Entre na sua conta para assinar.")
-  if (user instanceof NextResponse) return user
-  if (!pixProvider()) return json({ error: "Os pagamentos ainda não estão configurados." }, 503)
-
-  const limited =
-    crossSite(request) ??
-    (await limitRequest(request, "plan-pix", 10, 10 * 60 * 1000, {
-      userId: user.id,
-      message: "Muitos Pix seguidos. Espera um pouco e tenta de novo.",
-    }))
-  if (limited) return limited
-
-  const body = await readJson(request)
-  const option = findPlanOption(body.opcao)
-  if (!option) return json({ error: "Escolhe uma das opções do plano." }, 400)
-
-  let orderId: string | null = null
-  try {
-    // O bot só reconhece conta com o WhatsApp confirmado: sem isso, o plano pago não valeria lá.
-    if (!(await phoneStatus(user.id)).verified) {
-      return json({ error: "Confirme seu WhatsApp antes de assinar.", confirmar: true }, 409)
-    }
-    const plan = (await appConfig()).planos[option]
-    const renewal = (await planStatus(user.id)).active
-    const point = findOfferPoint(body.ponto)
-    orderId = await createPlanOrder({ userId: user.id, option, plan, devMode: pixDevMode(), renewal, point })
-    const pix = await createPix({
-      amountCents: plan.valor,
-      description: planPixDescription(option),
-      orderId,
-      expiresIn: PIX_EXPIRES_SECONDS,
-    })
-    await attachPlanPix(orderId, pix.pixId)
-    await identifyServer(user.id, posthogVisitor(request))
-    await trackServer("pix_gerado", user.id, planProps({ opcao: option, amountCents: plan.valor, renovacao: renewal }))
-    return json(
-      {
-        order: { id: orderId, status: "PENDING", opcao: option, amountCents: plan.valor },
-        pix: { brCode: pix.brCode, qrCode: pix.qrCode, expiresAt: pix.expiresAt },
-      },
-      201,
-    )
-  } catch (error) {
-    if (orderId) await failPlanOrder(orderId).catch(() => undefined)
-    return creditFailure(error, "create plan pix")
-  }
+/** O Plano Ilimitado saiu da venda em 17/12: nenhum Pix novo do plano. GET e DELETE ficam para os pedidos já criados. */
+export async function POST() {
+  return json({ error: "O Plano Ilimitado não está mais à venda. Veja os créditos em /creditos." }, 410)
 }
 
 async function ownOrder(request: Request) {

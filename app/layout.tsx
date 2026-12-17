@@ -17,6 +17,7 @@ import { SiteHeader } from "@/components/layout/site-header"
 import { AppUpdate } from "@/components/pwa/app-update"
 import { BotBackNotice } from "@/components/pwa/bot-back-notice"
 import { BotNotice } from "@/components/pwa/bot-notice"
+import { LowBalance } from "@/components/pwa/low-balance"
 import { PendingPixWatcher } from "@/components/pwa/pending-pix"
 import { PublishQueue } from "@/components/pwa/publish-queue"
 import { ServiceWorker } from "@/components/pwa/service-worker"
@@ -76,6 +77,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <BotNotice />
           <BotBackNotice />
           <WhatsappConfirmBanner />
+          <LowBalance />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4">
             {children}
           </main>

@@ -1,5 +1,7 @@
 "use client"
 
+import { cheapestOfferLabel } from "@/lib/credit-packages"
+
 import Link from "next/link"
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { toast } from "sonner"
@@ -13,7 +15,6 @@ import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
 import { displayPhone } from "@/lib/phone-code"
-import { PLAN_NAME, planHref } from "@/lib/plan-options"
 import { readQuotaConfig } from "@/lib/quota-config"
 import { formatPhone, normalizePhone } from "@/lib/signup-rules"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
@@ -78,8 +79,15 @@ export function WhatsappEntry(props: WhatsappEntryProps) {
 export function WhatsappEntrySheet({
   open,
   onOpenChange,
+  title = "Entrar com WhatsApp",
+  description = "Grátis, sem e-mail e sem senha.",
   ...props
-}: { open: boolean; onOpenChange: (open: boolean) => void } & Omit<WhatsappEntryProps, "onClose">) {
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title?: string
+  description?: string
+} & Omit<WhatsappEntryProps, "onClose">) {
   useEffect(() => {
     if (open) track("cadastro_folha_aberta", { lugar: props.place })
   }, [open, props.place])
@@ -87,8 +95,8 @@ export function WhatsappEntrySheet({
     <ResponsiveSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Entrar com WhatsApp"
-      description="Grátis, sem e-mail e sem senha."
+      title={title}
+      description={description}
       aboveWatch
     >
       <div data-testid="whatsapp-entry-sheet">{open ? <WhatsappEntry {...props} onClose={() => onOpenChange(false)} /> : null}</div>
@@ -445,8 +453,11 @@ function Activated({ stickerId, onClose }: WhatsappEntryProps) {
           Continuar
         </Button>
       ) : null}
-      <Link href={planHref("limite_envio")} className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline">
-        Quer mandar mais? Conheça o {PLAN_NAME}
+      <Link
+        href="/creditos?origem=conta_ativada"
+        className="text-sm font-semibold text-[#008069] underline-offset-4 hover:underline"
+      >
+        Quer mandar sem marca d&apos;água? {cheapestOfferLabel()}
       </Link>
     </div>
   )

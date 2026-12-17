@@ -1,11 +1,9 @@
 import { identifyServer, trackServer } from "@/lib/analytics-server"
 import { getSql } from "@/lib/db"
 import { appConfig } from "@/lib/app-config"
+import { LOW_BALANCE, rechargePackage, type CreditPackage } from "@/lib/credit-packages"
 
 /**
- * Saldo de créditos e os pedidos antigos. Créditos não são mais vendidos: o que sobrou é usado até acabar, e um Pix
- * antigo que ainda confirmar continua creditando. O convite também dá créditos (sql/040_plano_ilimitado.sql).
- *
  * Pedidos de créditos e saldo. Creditar e estornar são idempotentes: o pedido só muda de estado uma vez
  * e o índice único (orderId, reason) de credit_ledger barra lançamento repetido. Webhook duplicado,
  * consulta de status e webhook chegando juntos não creditam duas vezes.
@@ -34,6 +32,23 @@ function db() {
   const sql = getSql()
   if (!sql) throw new CreditError("O banco ainda não está configurado.", 503)
   return sql
+}
+
+export async function createOrder(userId: string, pack: CreditPackage, devMode: boolean) {
+  const id = crypto.randomUUID()
+  await db()`
+    INSERT INTO credit_orders (id, "userId", "packageId", credits, "amountCents", "devMode")
+    VALUES (${id}, ${userId}, ${pack.id}, ${pack.credits}, ${pack.amountCents}, ${devMode})
+  `
+  return id
+}
+
+export async function attachPix(orderId: string, pixId: string) {
+  await db()`UPDATE credit_orders SET "pixId" = ${pixId} WHERE id = ${orderId}`
+}
+
+export async function failOrder(orderId: string) {
+  await db()`UPDATE credit_orders SET status = 'FAILED' WHERE id = ${orderId} AND status = 'PENDING'`
 }
 
 export async function expireOrder(orderId: string) {
@@ -125,6 +140,19 @@ export async function markRefunded(pixId: string) {
 export async function creditBalance(userId: string) {
   const rows = await db()`SELECT COALESCE(SUM(delta), 0)::int AS balance FROM credit_ledger WHERE "userId" = ${userId}`
   return Number(rows[0]?.balance ?? 0)
+}
+
+/** Pacote para oferecer a quem está com saldo baixo. null para quem tem saldo ou nunca teve créditos. */
+export async function rechargeOffer(userId: string, balance: number) {
+  if (balance > LOW_BALANCE) return null
+  const rows = await db()`
+    SELECT
+      EXISTS (SELECT 1 FROM credit_ledger WHERE "userId" = ${userId} AND delta > 0) AS "hadCredits",
+      (SELECT "packageId" FROM credit_orders WHERE "userId" = ${userId} AND status = 'PAID'
+       ORDER BY "paidAt" DESC LIMIT 1) AS "lastPackage"
+  `
+  if (!rows[0]?.hadCredits) return null
+  return { packageId: rechargePackage((rows[0].lastPackage as string | null) ?? null).id }
 }
 
 /**

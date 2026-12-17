@@ -6,8 +6,8 @@ import { useEffect, useState } from "react"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { DollarSignIcon } from "@/components/icons/custom"
 import { authClient } from "@/lib/auth-client"
-import { setCreditStatus, type FreeStatus, type PlanSummary } from "@/lib/credit-status"
-import { planHref } from "@/lib/plan-options"
+import { setCreditStatus, type FreeStatus, type PlanSummary, type Recharge } from "@/lib/credit-status"
+import { creditsHref } from "@/lib/bot-attribution"
 import { cn } from "@/lib/utils"
 
 /** Evento que a loja dispara quando um Pix é pago, para o saldo do topo atualizar na hora. */
@@ -33,13 +33,24 @@ export function CreditBadge() {
       try {
         const response = await fetch("/api/creditos", { cache: "no-store" })
         if (!response.ok) return
-        const body = (await response.json()) as { balance?: number; free?: FreeStatus | null; plan?: PlanSummary }
+        const body = (await response.json()) as {
+          balance?: number
+          free?: FreeStatus | null
+          plan?: PlanSummary
+          recharge?: Recharge | null
+        }
         if (stopped || typeof body.balance !== "number") return
         const plan = body.plan ?? { active: false, until: null }
         setBalance(body.balance)
         setFree(body.free ?? null)
         setPlanActive(plan.active)
-        setCreditStatus({ userId: userId as string, balance: body.balance, plan, free: body.free ?? null })
+        setCreditStatus({
+          userId: userId as string,
+          balance: body.balance,
+          recharge: body.recharge ?? null,
+          plan,
+          free: body.free ?? null,
+        })
       } catch {
         // Sem rede: fica o último saldo.
       }
@@ -86,7 +97,7 @@ export function CreditBadge() {
       </Link>
     )
   }
-  // Sem plano nem crédito, o selo é a cota do dia ("2 de 5") e leva à carteira.
+  // Sem crédito, o selo é a cota do dia ("1 de 1") e leva à carteira.
   if (free) {
     return (
       <Link
@@ -102,8 +113,8 @@ export function CreditBadge() {
     )
   }
   return (
-    <Link href={planHref("perfil")} className={chip}>
-      Plano
+    <Link href={creditsHref("selo_topo")} className={chip}>
+      Créditos
     </Link>
   )
 }

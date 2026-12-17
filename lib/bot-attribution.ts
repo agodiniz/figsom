@@ -1,5 +1,5 @@
 /**
- * De onde a pessoa chegou em /plano. Os links do bot (bot/src/request.ts) usam o mesmo formato: `de=bot` mais o ponto
+ * De onde a pessoa chegou em /creditos. Os links do bot (bot/src/request.ts) usam o mesmo formato: `de=bot` mais o ponto
  * da oferta e o UTM, que o PostHog lê no $pageview mesmo se o evento nosso se perder.
  */
 import type { OfferPoint } from "@/lib/plan-options"
@@ -73,5 +73,22 @@ export function walletSearch(origem: BotLinkOrigin): string {
 export function botLinkDestination(origem: string | null | undefined): string {
   const campaign = sanitizeBotOrigin(origem)
   if (campaign && WALLET_ORIGINS.includes(campaign)) return `/carteira?${walletSearch(campaign)}`
-  return `/plano?${planSearch(origem)}`
+  return `/creditos?${creditsSearch(origem)}`
+}
+
+/** Query da compra de créditos quando o clique saiu de uma mensagem do bot. */
+export function creditsSearch(origem: string | null | undefined): string {
+  const campaign = sanitizeBotOrigin(origem) ?? "bot"
+  return new URLSearchParams({
+    de: "bot",
+    origem: campaign,
+    utm_source: "whatsapp",
+    utm_medium: "bot",
+    utm_campaign: campaign,
+  }).toString()
+}
+
+/** Link interno do site para a compra, com a origem do clique (menu, home, saldo baixo…). */
+export function creditsHref(origem: string): string {
+  return `/creditos?origem=${encodeURIComponent(readOrigem(origem) ?? "site")}`
 }

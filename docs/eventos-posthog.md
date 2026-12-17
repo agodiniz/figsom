@@ -33,25 +33,31 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (envios grá
 | `mp4_baixado` | Toque em baixar, criar no WhatsApp ou enviar como vídeo | `botao` (`baixar`, `criar_figurinha`, `enviar_video`, `oferta_creditos`), `com_marca` (e o antigo `com_selo`) | Navegador |
 | `bot_pedido_aberto` | Toque em "Receber no WhatsApp" / "Receber com som" (abre o WhatsApp) | `lugar` (`criar`, `galeria`), `com_selo` | Navegador |
 | `figurinha_enviada_bot` | O bot entregou a figurinha | `com_marca`, `com_selo`, `com_som`, `pagamento` (`plano`, `credito`, `gratis`, `nada`, `nada_sem_som`), `origem`, `tem_conta` | Bot |
-| `aviso_sem_selo_enviado` | O bot mandou o texto de tirar o selo (uma vez por pessoa, para sempre) | `pedido` (origem do pedido), `tem_conta` | Bot |
+| `aviso_sem_selo_enviado` | O bot mandou a oferta de tirar a marca d'água com créditos, junto da figurinha com marca (uma vez por pessoa desde 17/12) | `pedido` (origem do pedido), `tem_conta` | Bot |
 | `limite_envio_atingido` | O envio não coube no dia (ou a figurinha entregue zerou a cota) | `tem_conta`, `envios_hoje` | Bot |
 | `limite_gratis_mostrado` | A mesma situação, com o momento | `momento` (`ultima`, `bloqueado`), `tinha_conta`, `pedido`, `com_link`, `tem_conta` | Bot |
 | `limite_link_atingido` | A criação por link não coube no dia | `tem_conta`, `links_hoje`, `canal` (`site`, `bot`) | Navegador e bot |
-| `oferta_mostrada` | A oferta do Plano Ilimitado apareceu (tela `/plano`, folha do editor, aviso ou link do bot) | `ponto` (`limite_envio`, `limite_link`, `pacote`, `anuncio`, `perfil`), `tem_conta`; no editor, também `lugar` e `motivo` | Navegador e bot |
-| `preco_mostrado` | A linha de preço do plano apareceu embaixo do botão do WhatsApp, antes de qualquer limite (até dez/2026 saía como `oferta_mostrada` com `motivo` = `preco_fixo`) | `ponto`, `lugar`, `motivo`, `tem_conta` | Navegador |
+| `oferta_creditos_mostrada` | A oferta de créditos apareceu no criador (folha ao tocar em receber, ou faixa do topo do editor) | `ponto`, `lugar`, `motivo` (`sem_cota_conta`, `segundo_pedido`), `tem_conta`, `whatsapp_confirmado`, `pedidos_hoje` | Navegador |
+| `oferta_creditos_clicada` / `oferta_creditos_ignorada` | Toque num pacote da oferta, ou "Abrir o WhatsApp mesmo assim" | os mesmos, mais `pacote` | Navegador |
+| `cadastro_pedido_ao_enviar` | Quem não tem conta tocou para receber e viu o pedido de cadastro; o `cadastro_concluido` depois mostra quem concluiu | `lugar`, `metodo` (`whatsapp`, `email`) | Navegador |
+| `modal_marca_exibido` | O modal da marca d'água apareceu no primeiro envio de quem tem conta e não tem crédito (uma vez por conta neste aparelho) | `lugar` | Navegador |
+| `modal_marca_creditos_clicado` / `modal_marca_enviou_com_marca` | A escolha no modal: tirar a marca com créditos (abre o Pix do menor pacote) ou enviar com marca | `lugar` | Navegador |
+| `creditos_visitado` / `pacote_escolhido` | Visita à compra de créditos e o pacote tocado | `origem`, `logado`, `pacote`; no `pacote_escolhido`, também `valor` e `origem_oferta` | Navegador |
+| `oferta_mostrada` | Até 17/12: a oferta do Plano Ilimitado. Hoje só o bot ainda manda, quando oferece créditos num aviso de limite | `ponto` (`limite_envio`, `limite_link`, `pacote`, `anuncio`, `perfil`), `tem_conta`; no editor, também `lugar` e `motivo` | Navegador e bot |
+| `preco_mostrado` | A linha de preço dos créditos apareceu embaixo do botão do WhatsApp da galeria (depois de publicar ela saiu em 17/12) (até dez/2026 saía como `oferta_mostrada` com `motivo` = `preco_fixo`) | `ponto`, `lugar`, `motivo`, `tem_conta` | Navegador |
 | `oferta_clicada` | Toque na oferta | `ponto`, `opcao` (`mensal`, `trimestral`, `anual`, ou null no link para a tela), `tem_conta` | Navegador |
 | `convite_conta_mostrado` / `convite_conta_clicado` | O convite para criar a conta | `ponto` | Navegador e bot |
 | `creditos_esgotados` | O saldo de créditos antigos chegou a zero (o bot avisa uma vez) | `creditos_comprados` | Bot |
 | `pacote_enviado` | O bot entregou um pacote | `acesso` (`plano`, `credito`), `qtd_figurinhas` | Bot |
-| `link_creditos_do_bot_aberto` | A visita a `/plano` veio do bot (`de=bot`) | `origem`, `logado` | Navegador |
-| `pix_gerado` | O QR do Pix do plano foi criado | `plano` (`plano_ilimitado`), `opcao`, `valor`, `renovacao`, `cota_base` | Servidor |
+| `link_creditos_do_bot_aberto` | A visita a `/creditos` veio do bot (`de=bot`) | `origem`, `logado` | Navegador |
+| `pix_gerado` | O QR do Pix foi criado | créditos: `pacote` (`p30`, `p70`, `p200`), `valor`, `origem_oferta` (`criar_sem_cota`, `modal_marca`, `aviso_sem_selo`, `limite_envio`, `oferta_preco`, `site`…); plano antigo: `plano`, `opcao`, `valor`, `renovacao`, `cota_base` | Servidor |
 | `pix_pago` | O pagamento foi confirmado | o mesmo; `plano` `p30`/`p70` só em Pix de créditos antigo (`pacote`) | Servidor |
 | `pix_expirou` | O Pix venceu ou a pessoa fechou | o mesmo, mais `motivo` (`venceu`, `fechou`) | Servidor |
 | `plano_ativado` | O plano passou a valer | `origem` (`compra`), `opcao` | Servidor |
 | `plano_vencido` | O bot avisou que o plano venceu | `opcao` | Bot |
 | `convite_convertido` | A pessoa convidada confirmou um WhatsApp novo | `quem_convidou` | Servidor e bot |
 
-Origem da visita a `/plano`: do bot, na query e no UTM (`utm_source=whatsapp`, `utm_medium=bot`, `utm_campaign` igual à origem); do site, o `ponto`. O cadastro leva UTM e referrer pelas propriedades iniciais que o `posthog-js` grava sozinho (`$initial_referrer`, `$initial_utm_*`), sem código nosso.
+Origem da visita a `/creditos` (`/plano` redireciona para lá desde 17/12): do bot, na query e no UTM (`utm_source=whatsapp`, `utm_medium=bot`, `utm_campaign` igual à origem); do site, o `ponto`. O cadastro leva UTM e referrer pelas propriedades iniciais que o `posthog-js` grava sozinho (`$initial_referrer`, `$initial_utm_*`), sem código nosso.
 
 ## Editor (v4)
 

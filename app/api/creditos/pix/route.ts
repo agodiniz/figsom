@@ -1,12 +1,74 @@
 import { NextResponse } from "next/server"
 import { creditFailure } from "@/lib/credit-api"
-import { cancelOrder, creditBalance, expireOrder, getOrder, markPaid } from "@/lib/credits"
-import { crossSite, json, requireUser } from "@/lib/pack-api"
+import { findCreditPackage, pixDescription } from "@/lib/credit-packages"
+import {
+  attachPix,
+  cancelOrder,
+  creditBalance,
+  createOrder,
+  expireOrder,
+  failOrder,
+  getOrder,
+  markPaid,
+  trackOrder,
+} from "@/lib/credits"
+import { posthogVisitor } from "@/lib/analytics-server"
+import { readOrigem } from "@/lib/bot-attribution"
+import { crossSite, json, readJson, requireUser } from "@/lib/pack-api"
 import { isUuid } from "@/lib/pack-rules"
-import { checkPix } from "@/lib/pix"
+import { checkPix, createPix, pixDevMode, pixProvider } from "@/lib/pix"
 import { limitRequest } from "@/lib/shared-rate-limit"
 
-/** Só para pedidos de créditos já criados: nenhum Pix novo de créditos é gerado (agora é /api/plano/pix). */
+const PIX_EXPIRES_IN = 30 * 60
+
+/** POST { pacote }: cria o pedido e o Pix. Devolve o QR e o copia e cola. */
+export async function POST(request: Request) {
+  const user = await requireUser(request)
+  if (user instanceof NextResponse) return user
+  if (!pixProvider()) return json({ error: "Os pagamentos ainda não estão configurados." }, 503)
+
+  const limited =
+    crossSite(request) ??
+    (await limitRequest(request, "credit-pix", 10, 10 * 60 * 1000, {
+      userId: user.id,
+      message: "Muitos Pix seguidos. Espera um pouco e tenta de novo.",
+    }))
+  if (limited) return limited
+
+  const body = await readJson(request)
+  const pack = findCreditPackage(body.pacote)
+  // Qual oferta levou ao Pix (criador, modal, marca d'água, aviso de limite). Só texto curto, nunca dado pessoal.
+  const origemOferta = readOrigem(typeof body.origem === "string" ? body.origem : null) ?? "site"
+  if (!pack) return json({ error: "Escolhe um dos pacotes." }, 400)
+
+  let orderId: string | null = null
+  try {
+    orderId = await createOrder(user.id, pack, pixDevMode())
+    const pix = await createPix({
+      amountCents: pack.amountCents,
+      description: pixDescription(pack),
+      orderId,
+      expiresIn: PIX_EXPIRES_IN,
+    })
+    await attachPix(orderId, pix.pixId)
+    await trackOrder(
+      "pix_gerado",
+      { userId: user.id, packageId: pack.id, amountCents: pack.amountCents },
+      { origem_oferta: origemOferta },
+      posthogVisitor(request),
+    )
+    return json(
+      {
+        order: { id: orderId, status: "PENDING", credits: pack.credits, amountCents: pack.amountCents },
+        pix: { brCode: pix.brCode, qrCode: pix.qrCode, expiresAt: pix.expiresAt },
+      },
+      201,
+    )
+  } catch (error) {
+    if (orderId) await failOrder(orderId).catch(() => undefined)
+    return creditFailure(error, "create pix")
+  }
+}
 
 /**
  * GET ?pedido=<id>: status do pedido e saldo. Reserva do webhook: se o pedido ainda está pendente,

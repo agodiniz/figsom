@@ -2,8 +2,16 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { ageRange, analyticsPath, videoOrigin } from "../lib/analytics-shared.ts"
 import { captureServer, identifyServer, posthogDistinctId } from "../lib/analytics-server.ts"
-import { botLinkDestination, botOfferPoint, BOT_LINK_ORIGINS, planSearch, readOrigem, sanitizeBotOrigin } from "../lib/bot-attribution.ts"
-import { offerPoint, planQuery, type BotOrigem } from "../bot/src/request.ts"
+import {
+  botLinkDestination,
+  botOfferPoint,
+  BOT_LINK_ORIGINS,
+  creditsSearch,
+  planSearch,
+  readOrigem,
+  sanitizeBotOrigin,
+} from "../lib/bot-attribution.ts"
+import { creditsQuery, offerPoint, planQuery, type BotOrigem } from "../bot/src/request.ts"
 import { safeReturnPath } from "../lib/return-path.ts"
 
 const AVISO =
@@ -60,13 +68,20 @@ test("o bot e o site montam a mesma query do plano", () => {
   }
 })
 
-test("o convite do bot para criar a conta termina na Carteira; os outros links, no plano", () => {
+test("o convite do bot para criar a conta termina na Carteira; os outros links, na compra de créditos", () => {
   const wallet = botLinkDestination("conta_gratis")
   assert.equal(wallet, "/carteira?origem=conta_gratis&utm_source=whatsapp&utm_medium=bot&utm_campaign=conta_gratis")
   assert.equal(safeReturnPath(wallet), wallet)
-  assert.equal(botLinkDestination("limite_envio"), `/plano?${planSearch("limite_envio")}`)
-  assert.equal(botLinkDestination("lixo"), `/plano?${planSearch(null)}`)
-  assert.equal(botLinkDestination(null), `/plano?${planSearch(null)}`)
+  assert.equal(botLinkDestination("limite_envio"), `/creditos?${creditsSearch("limite_envio")}`)
+  assert.equal(botLinkDestination("lixo"), `/creditos?${creditsSearch(null)}`)
+  assert.equal(botLinkDestination(null), `/creditos?${creditsSearch(null)}`)
+})
+
+test("o bot e o site montam a mesma query da compra de créditos", () => {
+  const old = ["limite_gratis", "pacote_incompleto"]
+  for (const origem of BOT_LINK_ORIGINS.filter((value) => !old.includes(value))) {
+    assert.equal(creditsQuery(origem as BotOrigem), creditsSearch(origem), origem)
+  }
 })
 
 test("o servidor espera o envio e identifica com o id da conta", async () => {
@@ -99,7 +114,7 @@ test("o servidor espera o envio e identifica com o id da conta", async () => {
   assert.equal(sent[1]!.distinct_id, "user-1")
   assert.equal(sent[1]!.properties.pacote, "p30")
   assert.equal(sent[1]!.properties.valor, 4.99)
-  assert.equal(sent[1]!.properties.cota_base, 5)
+  assert.equal(sent[1]!.properties.cota_base, 1)
   assert.equal(sent[2]!.properties.$anon_distinct_id, undefined)
   assert.ok(!JSON.stringify(sent).includes("@"))
 })

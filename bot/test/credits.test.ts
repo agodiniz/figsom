@@ -66,6 +66,9 @@ function billing(wallet: Wallet, config: AppConfig = DEFAULT_CONFIG, errors: str
   return new Billing(new DailyQuota(), wallet, async () => config, (message) => errors.push(message));
 }
 
+/** Os limites do Plano Ilimitado (13 a 17/12), para testar a mecânica com mais de um envio por dia. */
+const WIDE: AppConfig = { ...DEFAULT_CONFIG, envios: { semConta: 1, comConta: 5, plano: 50 } };
+
 /** Envia até ser bloqueado. Devolve os tipos de pagamento, na ordem. */
 async function drain(bill: Billing, chat: string, phone: string | undefined, pack = false) {
   const kinds: string[] = [];
@@ -78,8 +81,22 @@ async function drain(bill: Billing, chat: string, phone: string | undefined, pac
   throw new Error('nunca bloqueou');
 }
 
+test('by default (17/12): no send without an account, 1 a day with one, always with the watermark', async () => {
+  const guest = billing(fakeWallet({}).wallet);
+  assert.deepEqual(await guest.payer('c', PHONE), { kind: 'none', hasAccount: false, used: 0 });
+  assert.equal(await guest.unlockable(PHONE), 1);
+
+  const bill = billing(fakeWallet({ [PHONE]: {} }).wallet);
+  const payer = await bill.payer('c', PHONE);
+  assert.equal(payer.kind, 'free');
+  assert.equal(needsWatermark(payer), true);
+  const { kinds, blocked } = await drain(bill, 'c', PHONE);
+  assert.deepEqual(kinds, ['free']);
+  assert.equal(blocked.hasAccount, true);
+});
+
 test('without an account: 1 send a day, with the seal; the 2nd is blocked', async () => {
-  const bill = billing(fakeWallet({}).wallet);
+  const bill = billing(fakeWallet({}).wallet, WIDE);
   const payer = await bill.payer('c', PHONE);
   assert.equal(payer.kind, 'free');
   assert.equal(needsWatermark(payer), true);
@@ -88,9 +105,9 @@ test('without an account: 1 send a day, with the seal; the 2nd is blocked', asyn
   assert.deepEqual(blocked, { kind: 'none', hasAccount: false, used: 1 });
 });
 
-test('with a free account: 5 sends a day, without the seal; the 6th is blocked', async () => {
-  const bill = billing(fakeWallet({ [PHONE]: {} }).wallet);
-  assert.equal(needsWatermark(await bill.payer('c', PHONE)), false);
+test('with a free account: 5 sends a day, with the watermark; the 6th is blocked', async () => {
+  const bill = billing(fakeWallet({ [PHONE]: {} }).wallet, WIDE);
+  assert.equal(needsWatermark(await bill.payer('c', PHONE)), true);
   const { kinds, blocked } = await drain(bill, 'c', PHONE);
   assert.equal(kinds.length, 5);
   assert.equal(blocked.hasAccount, true);
@@ -99,7 +116,7 @@ test('with a free account: 5 sends a day, without the seal; the 6th is blocked',
 
 test('confirming the account the same day frees the rest of the account quota, not a new one', async () => {
   const accounts: Record<string, State> = {};
-  const bill = billing(fakeWallet(accounts).wallet);
+  const bill = billing(fakeWallet(accounts).wallet, WIDE);
   assert.equal(await bill.unlockable(PHONE), 5);
   await drain(bill, PHONE, PHONE);
   assert.equal(await bill.unlockable(PHONE), 4);
@@ -129,7 +146,7 @@ test('an expired plan goes back to the free rule without errors', async () => {
 
 test('old credits are spent first, with no daily limit; at zero the account goes back to the free rule', async () => {
   const { wallet, spent } = fakeWallet({ [PHONE]: { balance: 8 } });
-  const bill = billing(wallet);
+  const bill = billing(wallet, WIDE);
   const first = await bill.payer('c', PHONE);
   assert.equal(first.kind, 'credit');
   assert.equal(needsWatermark(first), false);
@@ -146,7 +163,7 @@ test('a negative balance (refund) falls back to the free quota', async () => {
 });
 
 test('sends already used by the account count, even from another chat', async () => {
-  const bill = billing(fakeWallet({ [PHONE]: { freeToday: 4 } }).wallet);
+  const bill = billing(fakeWallet({ [PHONE]: { freeToday: 4 } }).wallet, WIDE);
   assert.equal((await drain(bill, 'another-chat', PHONE)).kinds.length, 1);
 });
 
@@ -196,7 +213,7 @@ test('a database error never blocks a free send and never charges twice', async 
     startLogin: async () => { throw new Error('banco fora'); },
   };
   const errors: string[] = [];
-  const bill = billing(broken, DEFAULT_CONFIG, errors);
+  const bill = billing(broken, WIDE, errors);
   assert.equal((await bill.payer('c', PHONE)).kind, 'free');
   assert.deepEqual(await bill.charge('c', { kind: 'credit', account: { userId: 'u', balance: 3, freeToday: 0, plan: false } }), {});
   assert.equal(errors.length, 2);
@@ -220,35 +237,46 @@ test('one-tap links: only Brazilian mobiles, hashed like the site', async () => 
   assert.equal(hashLinkToken(token), createHash('sha256').update(`figsom-whatsapp:${token}`).digest('hex'));
 });
 
-test('messages: plan offers, account invite, packs, links and credits', async () => {
+test('messages: credit offers, account invite, packs, links and the watermark', async () => {
   const text = await import('../src/request.ts');
-  const plan = text.planLink('https://site', 'limite_envio');
-  assert.equal(plan, 'https://site/plano?de=bot&origem=limite_envio&ponto=limite_envio&utm_source=whatsapp&utm_medium=bot&utm_campaign=limite_envio');
-  assert.match(text.sendLimitText(plan), /^Você usou seus envios grátis de hoje\. Amanhã tem mais, ou libere envios ilimitados e pacotes no Plano Ilimitado: https:/);
+  const credits = text.creditsLink('https://site', 'limite_envio');
+  assert.equal(credits, 'https://site/creditos?de=bot&origem=limite_envio&utm_source=whatsapp&utm_medium=bot&utm_campaign=limite_envio');
+  assert.match(text.sendLimitText(credits), /^Você usou seu envio grátis de hoje\. Amanhã tem mais, ou mande agora sem marca d'água com créditos: 30 créditos por R\$ 4,99 no Pix\. https:/);
+  assert.equal(
+    text.signUpLink('https://site', 'aviso_sem_selo'),
+    `https://site/cadastro?volta=${encodeURIComponent('/creditos?de=bot&origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo')}`,
+  );
+
+  // Sem conta não há envio: o primeiro pedido já pede a conta, com a oferta de tirar a marca.
+  const none = { guestPerDay: 0, unlock: 1, accountPerDay: 1 };
+  const oneTap = 'https://site/whatsapp/abc';
+  const blocked = text.guestLimitText('https://site', none, 'bloqueado', oneTap);
+  assert.match(blocked, /^Para receber figurinhas aqui, crie sua conta grátis\./);
+  assert.match(blocked, /receba 1 envio grátis por dia, com marca d'água\. Para mandar sem marca: 30 créditos por R\$ 4,99/);
+  assert.equal(blocked.match(/https:\/\//g)?.length, 1);
+  assert.doesNotMatch(text.guestShortText(none, 'bloqueado'), /https?:|0 envio/);
 
   const offer = { guestPerDay: 1, unlock: 4, accountPerDay: 5 };
-  const oneTap = 'https://site/whatsapp/abc';
   const last = text.guestLimitText('https://site', offer, 'ultima', oneTap);
   assert.match(last, /^Esse foi o seu último envio grátis de hoje: sem conta, é 1 envio grátis por dia\./);
-  assert.match(last, /libere mais 4 hoje, sem pagar nada\. Com conta, são 5 por dia, sem o selo/);
-  assert.equal(last.match(/https:\/\//g)?.length, 1);
   assert.match(text.guestLimitText('https://site', offer, 'bloqueado', oneTap, 'link'), /^Sem conta, é 1 criação por link por dia, e hoje já foi\./);
-  assert.doesNotMatch(text.guestShortText(offer, 'bloqueado'), /https?:/);
 
-  assert.match(text.linkLimitText('https://site', plan), /vídeo da galeria, que não tem limite: https:\/\/site\/criar.*Plano Ilimitado: https:\/\/site\/plano/s);
-  assert.doesNotMatch(text.linkLimitText('https://site'), /Plano/);
-  assert.match(text.packOfferText(plan), /Plano Ilimitado.*https:\/\/site\/plano/);
+  assert.match(text.linkLimitText('https://site', credits), /vídeo da galeria, que não tem limite: https:\/\/site\/criar.*sem marca d'água: https:\/\/site\/creditos/s);
+  assert.match(text.packOfferText(credits), /1 por figurinha.*https:\/\/site\/creditos/);
   assert.equal(text.usageText({ balance: 12 }), 'Enviado com 1 crédito. Saldo: 12.');
-  assert.match(text.creditsGoneText(plan), /^Seus créditos acabaram\./);
-  assert.match(text.sealOfferText('https://site', 5, oneTap), /conta grátis.*5 envios grátis por dia: https:\/\/site\/whatsapp\/abc$/);
+  assert.match(text.creditsGoneText(credits), /^Seus créditos acabaram\. As próximas saem com marca d'água/);
+  assert.equal(
+    text.sealOfferText('https://site', true),
+    "Sua figurinha foi com marca d'água. Para mandar sem marca, leve 30 créditos por R$ 4,99 no Pix: https://site/creditos?de=bot&origem=aviso_sem_selo&utm_source=whatsapp&utm_medium=bot&utm_campaign=aviso_sem_selo",
+  );
+  assert.match(text.sealOfferText('https://site', false, oneTap), /no Pix: https:\/\/site\/whatsapp\/abc$/);
   assert.match(text.planExpiringText('https://site', 3, '16/12'), /vence em 3 dias \(16\/12\)/);
-  assert.match(text.planExpiringText('https://site', 0, '13/12', true), /venceu hoje/);
-  assert.match(text.phoneConfirmedText('Maria Silva', 'ma***@x.com', 'https://site', 5), /^Pronto, Maria!.*5 envios grátis por dia, sem o selo/);
+  assert.match(text.phoneConfirmedText('Maria Silva', 'ma***@x.com', 'https://site', 1), /^Pronto, Maria!.*1 envio grátis por dia, com marca d'água/);
 
-  // Nada no bot vende crédito nem fala em baixar vídeo de rede social.
-  const all = Object.values(text).filter((value) => typeof value === 'string').join(' ')
-    + [last, text.sendLimitText(plan), text.packOfferText(plan), text.linkLimitText('https://site', plan), text.creditsGoneText(plan)].join(' ');
-  assert.doesNotMatch(all, /R\$|compre|comprar créditos|baixar vídeo/i);
+  // Fora o aviso de vencimento de quem já assinou, nada no bot vende o plano.
+  const all = [blocked, text.sendLimitText(credits), text.packOfferText(credits), text.linkLimitText('https://site', credits),
+    text.creditsGoneText(credits), text.sealOfferText('https://site', true), text.packShortText(2, 5, credits)].join(' ');
+  assert.doesNotMatch(all, /Plano Ilimitado|\/plano|baixar vídeo/i);
 });
 
 test('the queue puts plan holders ahead of the others, keeping their own order', async () => {

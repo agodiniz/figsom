@@ -20,7 +20,7 @@ export function AdsenseLoader({ client }: { client: string }) {
   const { data, isPending } = authClient.useSession()
   const status = useSyncExternalStore(subscribeCreditStatus, readCreditStatus, () => null)
   const userId = data?.user.id ?? null
-  const adFree = isPending || (userId !== null && (status?.userId !== userId || status.plan.active))
+  const adFree = isPending || (userId !== null && (status?.userId !== userId || status.plan?.active))
 
   useEffect(() => {
     if (adFree) return

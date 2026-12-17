@@ -18,7 +18,7 @@ export type AppConfig = {
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
-  envios: { semConta: 1, comConta: 5, plano: 50 },
+  envios: { semConta: 0, comConta: 1, plano: 50 },
   links: { semConta: 1, comConta: 5, plano: 50, ipSemConta: 10 },
   pacotesGratis: false,
   convite: { creditos: 15, teto: 10 },
