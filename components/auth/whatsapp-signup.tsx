@@ -443,6 +443,8 @@ function Activate({
       if (result && !result.error) {
         handoff.current = "done"
         track("whatsapp_sessao_recebida", { lugar: place })
+        // Endpoint nosso: o Better Auth não relê a sessão sozinho depois dele.
+        authClient.$store.notify("$sessionSignal")
         await reload.current()
         return
       }

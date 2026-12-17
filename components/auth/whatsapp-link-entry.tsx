@@ -80,8 +80,11 @@ export function WhatsappLinkEntry(props: Props) {
       return
     }
     track("cadastro_metodo", { metodo: "link", lugar: "pagina_do_link" })
-    router.replace(result.data.returnTo ?? destination)
-    router.refresh()
+    // /whatsapp/enter é um endpoint nosso: o Better Auth não relê a sessão sozinho depois dele, e o site seguia como
+    // se a pessoa não tivesse conta (o pedido de conta voltava ao tocar em Receber). Avisa a sessão e carrega a página
+    // inteira, para nenhum componente ficar com a sessão vazia guardada.
+    authClient.$store.notify("$sessionSignal")
+    window.location.replace(result.data.returnTo ?? destination)
   }
 
   async function switchAccount() {
