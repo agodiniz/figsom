@@ -21,6 +21,7 @@ export type ServerEvent =
   | "convite_convertido"
   | "whatsapp_confirmado"
   | "whatsapp_codigo_enviado"
+  | "whatsapp_sessao_transferida"
   | "plano_ativado"
   | "perfil_ativado"
   | "perfil_apelido_trocado"

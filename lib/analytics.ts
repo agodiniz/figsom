@@ -68,6 +68,8 @@ export type ClientEvent =
   | "whatsapp_aberto"
   | "whatsapp_nao_abriu"
   | "whatsapp_codigo_copiado"
+  | "whatsapp_sessao_recebida"
+  | "whatsapp_sessao_nao_recebida"
   | "bot_fora_do_ar_mostrado"
   | "whatsapp_codigo_erro"
   | "whatsapp_codigo_reenviado"

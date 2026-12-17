@@ -1,6 +1,7 @@
 "use client"
 
 import { Share, SquarePlus } from "lucide-react"
+import { usePathname } from "next/navigation"
 import { useSyncExternalStore } from "react"
 import { Logo } from "@/components/brand/logo"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
@@ -15,8 +16,11 @@ export function InstallPrompt() {
   const mode = useSyncExternalStore<InstallMode>(subscribeInstall, readInstallMode, () => "none")
   // A confirmação do WhatsApp aberta tem a vez: o convite volta quando ela fecha.
   const confirming = useSyncExternalStore(subscribePhoneState, () => readPhoneState().promptOpen, () => false)
+  // No meio do cadastro ou da entrada, o convite cobria a tela de ativar o número e tirava a pessoa do caminho.
+  const pathname = usePathname()
+  const signingUp = /^\/(cadastro|entrar|whatsapp)(\/|$)/.test(pathname ?? "")
 
-  if (mode === "none" || confirming) return null
+  if (mode === "none" || confirming || signingUp) return null
 
   return (
     <Dialog open onOpenChange={(open) => !open && dismissInstall()}>

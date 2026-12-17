@@ -31,9 +31,12 @@ export function normalizeFullName(input: unknown): string | null {
 
 /* Celular */
 
-/** Só dígitos do celular, sem o 55, até 11. */
+/**
+ * Só dígitos do celular, sem o +55 e sem o 0 de interurbano, até 11. Aceita "+55 11 91234-5678", "011 91234-5678",
+ * "(11) 91234-5678" e o número colado de um contato.
+ */
 export function phoneDigits(input: string): string {
-  let digits = input.replace(/\D/g, "")
+  let digits = input.replace(/\D/g, "").replace(/^0+/, "")
   if (digits.length > 11 && digits.startsWith("55")) digits = digits.slice(2)
   return digits.slice(0, 11)
 }
@@ -53,9 +56,30 @@ export function formatPhone(input: string): string {
 /** Celular brasileiro (DDD + 9 + 8 dígitos) no formato que o banco guarda: "5511912345678". */
 export function normalizePhone(input: unknown): string | null {
   if (typeof input !== "string") return null
-  const digits = phoneDigits(input)
+  let digits = phoneDigits(input)
+  // Celular escrito do jeito antigo, sem o 9 da frente: (11) 8123-4567. Fixo (2 a 5) não recebe WhatsApp do bot.
+  if (/^[1-9][1-9][6-9]\d{7}$/.test(digits)) digits = `${digits.slice(0, 2)}9${digits.slice(2)}`
   if (!/^[1-9][1-9]9\d{8}$/.test(digits)) return null
   return `55${digits}`
+}
+
+export type PhoneProblem = "sem_ddd" | "curto" | "fixo" | "invalido"
+
+/** O que falta no número digitado, para a mensagem dizer exatamente o que corrigir. Null se está certo. */
+export function phoneProblem(input: string): PhoneProblem | null {
+  if (normalizePhone(input)) return null
+  const digits = phoneDigits(input)
+  if (/^9\d{7,8}$/.test(digits)) return "sem_ddd"
+  if (digits.length < 10) return "curto"
+  if (/^[1-9][1-9][2-5]\d{7}$/.test(digits)) return "fixo"
+  return "invalido"
+}
+
+export const PHONE_MESSAGES: Record<PhoneProblem, string> = {
+  sem_ddd: "Falta o DDD: coloque os 2 números da sua cidade antes, como (11) 91234-5678.",
+  curto: "Faltam números. Escreva o DDD e o celular, como (11) 91234-5678.",
+  fixo: "Esse parece um telefone fixo. Use o número do seu WhatsApp.",
+  invalido: "Confira o número: o DDD e o celular, como (11) 91234-5678.",
 }
 
 /* Idade */

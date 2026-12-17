@@ -17,7 +17,7 @@ import { recheckBotStatus } from "@/lib/bot-status"
 import { cheapestOfferLabel } from "@/lib/credit-packages"
 import { displayPhone } from "@/lib/phone-code"
 import { readQuotaConfig } from "@/lib/quota-config"
-import { formatPhone, normalizePhone } from "@/lib/signup-rules"
+import { formatPhone, normalizePhone, PHONE_MESSAGES, phoneProblem } from "@/lib/signup-rules"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { LOGIN_CODE_PREFIX, type LoginRequestState } from "@/lib/whatsapp-entry"
 import {
@@ -42,8 +42,8 @@ const POLL_FOR_MS = 2 * 60_000
 /** Se a página continuar na frente depois disso, o WhatsApp provavelmente não abriu (o navegador não diz). */
 const NOT_OPENED_AFTER_MS = 3000
 
-const PHONE_ERROR = "Confere o número: DDD + 9 dígitos."
-const ADULT_ERROR = "A conta é só para maiores de idade. Para criar uma, é preciso ter 18 anos ou mais."
+// Quem esquece a caixa não é menor de idade: a mensagem diz o que marcar, sem soar como recusa.
+const ADULT_ERROR = "Marque “Tenho 18 anos ou mais” para continuar."
 const OFFLINE = "Sem conexão. Confere a internet e tenta de novo."
 
 const LINK = "text-sm font-semibold text-[#008069] underline-offset-4 hover:underline"
@@ -194,8 +194,9 @@ export function WhatsappPhoneScreen({ returnTo, place, initialPhone }: { returnT
     if (loading || botDown) return
     const normalized = normalizePhone(phone)
     if (!normalized) {
-      track("cadastro_numero_invalido", { lugar: place, momento: "continuar" })
-      return setError({ field: "phone", message: PHONE_ERROR })
+      const problem = phoneProblem(phone) ?? "invalido"
+      track("cadastro_numero_invalido", { lugar: place, momento: "continuar", motivo: problem })
+      return setError({ field: "phone", message: PHONE_MESSAGES[problem] })
     }
     if (!adult) {
       track("cadastro_idade_barrada", { lugar: place, metodo: "whatsapp" })
@@ -290,9 +291,10 @@ export function WhatsappPhoneScreen({ returnTo, place, initialPhone }: { returnT
                 if (phoneError) setError(null)
               }}
               onBlur={() => {
-                if (!phone || normalizePhone(phone) || phoneError) return
-                track("cadastro_numero_invalido", { lugar: place, momento: "campo" })
-                setError({ field: "phone", message: PHONE_ERROR })
+                const problem = phone ? phoneProblem(phone) : null
+                if (!problem || phoneError) return
+                track("cadastro_numero_invalido", { lugar: place, momento: "campo", motivo: problem })
+                setError({ field: "phone", message: PHONE_MESSAGES[problem] })
               }}
               aria-invalid={phoneError || undefined}
               aria-describedby={phoneError ? `${id}-error` : undefined}
@@ -402,6 +404,8 @@ function Activate({
   const [round, setRound] = useState(0)
   const [stopped, setStopped] = useState(false)
   const [renewing, setRenewing] = useState(false)
+  // O link usado em outro navegador: esta aba pede a sessão da conta nova (lib/auth-whatsapp.ts, /whatsapp/handoff).
+  const handoff = useRef<"idle" | "trying" | "done" | "failed">("idle")
   const expired = state === "expirado" || state === "usado"
   const opened = pending.openedAt !== null
   const phone = displayPhone(pending.phone)
@@ -419,7 +423,7 @@ function Activate({
   })
 
   const check = useCallback(async () => {
-    // A sessão só aparece aqui se o link abriu neste mesmo navegador.
+    // Link aberto neste mesmo navegador: a sessão já está no cookie.
     void reload.current()
     const response = await fetch("/api/entrar/status", {
       method: "POST",
@@ -428,8 +432,25 @@ function Activate({
     }).catch(() => null)
     if (!response?.ok) return
     const body = (await response.json().catch(() => null)) as { state?: LoginRequestState } | null
-    if (body?.state) setState(body.state)
-  }, [pending.code])
+    if (!body?.state) return
+    if (body.state === "usado" && handoff.current !== "failed") {
+      // O link abriu em outro navegador (o do WhatsApp, ou o Safari quando veio do Instagram): a conta nova vem para cá.
+      if (handoff.current !== "idle") return
+      handoff.current = "trying"
+      const result = await authClient
+        .$fetch<{ ok: boolean }>("/whatsapp/handoff", { method: "POST", body: { code: pending.code } })
+        .catch(() => null)
+      if (result && !result.error) {
+        handoff.current = "done"
+        track("whatsapp_sessao_recebida", { lugar: place })
+        await reload.current()
+        return
+      }
+      handoff.current = "failed"
+      track("whatsapp_sessao_nao_recebida", { lugar: place })
+    }
+    setState(body.state)
+  }, [pending.code, place])
 
   // Depois de abrir: se a página some, a pessoa foi ao WhatsApp e, na volta, espera a confirmação. Se fica na frente
   // por 3 s, o WhatsApp não abriu (E1).
@@ -524,6 +545,33 @@ function Activate({
       {phone} não é seu número? Trocar
     </Link>
   )
+
+  if (state === "usado") {
+    return (
+      <Screen
+        testId="whatsapp-signup-elsewhere"
+        footer={
+          <>
+            <Button type="button" className="h-12 w-full text-base" disabled={renewing || botDown} onClick={() => void renew()}>
+              {renewing ? <Spinner /> : <WhatsappIcon className="size-5" />}
+              Entrar aqui também
+            </Button>
+            <Button asChild variant="link" className="h-11 text-sm">
+              <Link href={context.returnTo}>{context.stickerId ? "Voltar para a figurinha" : "Voltar"}</Link>
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-2 pt-6 text-center">
+          <h1 className="text-2xl font-bold tracking-tight">Seu número já está ativado</h1>
+          <p className="text-sm leading-relaxed text-[#111B21]/70">
+            O link do WhatsApp abriu em outro navegador, e sua conta ficou aberta lá. Para entrar aqui também, mande um
+            código novo.
+          </p>
+        </div>
+      </Screen>
+    )
+  }
 
   if (expired) {
     return (
@@ -645,11 +693,11 @@ function Activate({
         title={waiting ? "Esperando a confirmação" : "Falta só ativar seu número"}
         lead={
           waiting ? (
-            "Enviou a mensagem no WhatsApp? Ela chega aqui em segundos."
+            "Depois de enviar a mensagem, toque no link que o bot responder. Esta tela entra sozinha em seguida."
           ) : (
             <>
-              Envie a mensagem pronta pelo <strong className="tabular-nums">{phone}</strong>. O bot responde com um link de
-              um toque.
+              Envie esta mensagem pelo WhatsApp do <strong className="tabular-nums">{phone}</strong>. Ela já vai escrita: é
+              só tocar em enviar.
             </>
           )
         }
@@ -662,7 +710,7 @@ function Activate({
       ) : null}
       {sent ? (
         <p role="status" className="rounded-2xl bg-[#E6FFDA] px-3 py-2.5 text-sm font-semibold text-[#103928]">
-          Respondemos no WhatsApp. Toque no link da conversa para entrar.
+          Respondemos no WhatsApp. Toque no link da conversa: esta tela entra sozinha em seguida.
         </p>
       ) : null}
       {help ? (
@@ -681,20 +729,27 @@ function Activate({
           </div>
         </div>
       ) : (
-        <ChatPreview code={code} sent={sent} />
+        <>
+          <ChatPreview code={code} text={pending.text} sent={sent} />
+          <Steps current={sent ? 1 : 0} />
+        </>
       )}
     </Screen>
   )
 }
 
-/** Os três passos, na tela do link vencido. */
-export function Steps() {
-  const steps = ["Envie o código no WhatsApp", "Toque no link que o bot responder", "Receba sua figurinha com som"]
+/** Os três passos da ativação. `current` destaca o passo em que a pessoa está. */
+export function Steps({ current }: { current?: number }) {
+  const steps = ["Toque em enviar no WhatsApp", "Toque no link que o bot responder", "Volte aqui: a conta entra sozinha"]
   return (
     <ol className="grid gap-3 rounded-[1.75rem] bg-white p-4 ring-1 ring-[#111B21]/8">
       {steps.map((step, index) => (
-        <li key={step} className="flex items-center gap-3 text-sm">
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#E6FFDA] text-xs font-bold text-[#103928]">
+        <li key={step} className={`flex items-center gap-3 text-sm ${index === current ? "font-semibold" : ""}`}>
+          <span
+            className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
+              index === current ? "bg-[#25D366] text-white" : "bg-[#E6FFDA] text-[#103928]"
+            }`}
+          >
             {index + 1}
           </span>
           {step}

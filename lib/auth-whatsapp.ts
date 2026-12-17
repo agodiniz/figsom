@@ -4,8 +4,17 @@ import type { BetterAuthPlugin } from "better-auth"
 import { captureServer, identifyServer, posthogDistinctId, signupPlace } from "@/lib/analytics-server"
 import { getSql } from "@/lib/db"
 import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
+import { hashPhoneCode } from "@/lib/phone-confirmation"
 import { safeReturnPath } from "@/lib/return-path"
-import { DEFAULT_NAME, PLACEHOLDER_EMAIL_DOMAIN, whatsappEntryEnabled } from "@/lib/whatsapp-entry"
+import {
+  DEFAULT_NAME,
+  HANDED_OFF,
+  HANDOFF_ACCOUNT_MINUTES,
+  HANDOFF_MINUTES,
+  LOGIN_CODE_PREFIX,
+  PLACEHOLDER_EMAIL_DOMAIN,
+  whatsappEntryEnabled,
+} from "@/lib/whatsapp-entry"
 import { hashLinkToken, isLinkToken, rewardInvite, WHATSAPP_LINK_COOKIE } from "@/lib/whatsapp-link"
 
 /**
@@ -17,6 +26,7 @@ import { hashLinkToken, isLinkToken, rewardInvite, WHATSAPP_LINK_COOKIE } from "
 export const LINK_EXPIRED = "LINK_EXPIRED"
 export const ADULT_REQUIRED = "ADULT_REQUIRED"
 export const ACCOUNT_EXISTS = "ACCOUNT_EXISTS"
+export const HANDOFF_REFUSED = "HANDOFF_REFUSED"
 
 type Link = { phone: string; loginRequest: string | null }
 type Request_ = { stickerId: string | null; returnPath: string | null; inviteCode: string | null; anonId: string | null }
@@ -137,6 +147,40 @@ export function whatsappEntry() {
           await captureServer("login_concluido", userId, { metodo: "whatsapp" })
         }
         return ctx.json({ returnTo: safeReturnPath(request?.returnPath), isNew })
+      }),
+
+      /**
+       * POST /api/auth/whatsapp/handoff: a aba que pediu o código ganha a sessão da conta que o link acabou de criar.
+       * O link do bot costuma abrir em outro navegador (o do WhatsApp, ou o Safari quando a pessoa veio do Instagram), e
+       * sem isso ela voltava ao site e o pedido de conta aparecia de novo. Só vale para conta nova (criada há poucos
+       * minutos), uma vez por código e logo depois do toque: entrar numa conta antiga continua exigindo o próprio link,
+       * senão quem convencesse alguém a enviar o código entraria na conta dela.
+       */
+      handoffWhatsapp: createAuthEndpoint("/whatsapp/handoff", { method: "POST", requireHeaders: true }, async (ctx) => {
+        const sql = getSql()
+        if (!whatsappEntryEnabled() || !sql) throw new APIError("NOT_FOUND")
+        const refused = () =>
+          new APIError("BAD_REQUEST", { code: HANDOFF_REFUSED, message: "Entre pelo navegador que abriu o link." })
+        const code = (ctx.body as { code?: unknown } | undefined)?.code
+        if (typeof code !== "string" || !code || code.length > 32) throw refused()
+        const raw = code.startsWith(LOGIN_CODE_PREFIX) ? code.slice(LOGIN_CODE_PREFIX.length) : code
+        const rows = await sql`
+          UPDATE login_requests r SET "botState" = ${HANDED_OFF}
+          FROM whatsapp_links l JOIN "user" u ON u.id = l."usedBy"
+          WHERE r."codeHash" = ${hashPhoneCode(raw)} AND l."loginRequest" = r."codeHash"
+            AND r."usedAt" > NOW() - make_interval(mins => ${HANDOFF_MINUTES})
+            AND r."botState" IS DISTINCT FROM ${HANDED_OFF}
+            AND u."createdAt" > NOW() - make_interval(mins => ${HANDOFF_ACCOUNT_MINUTES})
+          RETURNING u.id
+        `
+        const userId = rows[0]?.id as string | undefined
+        if (!userId) throw refused()
+        const user = await ctx.context.internalAdapter.findUserById(userId)
+        if (!user) throw refused()
+        const session = await ctx.context.internalAdapter.createSession(userId)
+        await setSessionCookie(ctx, { session, user })
+        await captureServer("whatsapp_sessao_transferida", userId, {})
+        return ctx.json({ ok: true })
       }),
     },
   } satisfies BetterAuthPlugin

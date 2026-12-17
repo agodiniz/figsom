@@ -59,7 +59,8 @@ export function NumberTakenArt({ className }: { className?: string }) {
 }
 
 /** A conversa com o bot: o código que a pessoa manda e o link que volta. Só mostra, não é clicável. */
-export function ChatPreview({ code, sent = false }: { code: string; sent?: boolean }) {
+/** A conversa com o bot. `text` é a mensagem inteira que a pessoa vai enviar; sem ela, só o código. */
+export function ChatPreview({ code, text, sent = false }: { code: string; text?: string; sent?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -69,9 +70,15 @@ export function ChatPreview({ code, sent = false }: { code: string; sent?: boole
         <Logo className="size-6" />
         Figurinhas com áudio
       </div>
-      <p className="justify-self-end rounded-2xl rounded-tr-md bg-[#D9FDD3] px-3 py-2 font-semibold tracking-wide tabular-nums">
-        {code}
-      </p>
+      {text ? (
+        <p className="max-w-[85%] justify-self-end rounded-2xl rounded-tr-md bg-[#D9FDD3] px-3 py-2 leading-relaxed break-words">
+          {text}
+        </p>
+      ) : (
+        <p className="justify-self-end rounded-2xl rounded-tr-md bg-[#D9FDD3] px-3 py-2 font-semibold tracking-wide tabular-nums">
+          {code}
+        </p>
+      )}
       <p className={`max-w-[85%] rounded-2xl rounded-tl-md bg-white px-3 py-2 leading-relaxed ${sent ? "" : "opacity-90"}`}>
         Pronto! Toque para entrar na sua conta:{" "}
         <span className="font-semibold break-all text-[#008069]">figurinhascomaudio.app/e/…</span>

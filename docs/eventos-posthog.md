@@ -100,11 +100,14 @@ Origem da visita a `/creditos` (`/plano` redireciona para lá desde 17/12): do b
 | Evento | Quando | Propriedades | Lado |
 | --- | --- | --- | --- |
 | `cadastro_iniciado` | O formulário de cadastro abriu | `volta` (caminho interno, sem o token de um toque) | Navegador |
-| `cadastro_idade_barrada` | A idade informada é menor de 18 (formulário de e-mail), ou tentou continuar sem marcar "Tenho 18 anos ou mais" na tela do WhatsApp | e-mail: `faixa_idade` (`menor`); WhatsApp: `lugar`, `metodo` = `whatsapp` | Navegador |
+| `cadastro_idade_barrada` | A idade informada é menor de 18 (formulário de e-mail), ou tentou continuar sem marcar "Tenho 18 anos ou mais" na tela do WhatsApp (o aviso pede para marcar a caixa) | e-mail: `faixa_idade` (`menor`); WhatsApp: `lugar`, `metodo` = `whatsapp` | Navegador |
 | `cadastro_folha_aberta` / `cadastro_folha_fechada` | O pedido de cadastro abriu, ou fechou sem a pessoa entrar. Desde 17/12 a folha só escolhe o jeito de entrar; "Continuar com WhatsApp" leva à tela do número e não conta como fechada | `lugar` (`envio` no toque em Receber; até 17/12, `login` no botão de entrar, que agora vai direto à tela do número); na folha por e-mail, também `tela` | Navegador |
 | `cadastro_metodo` | Escolheu como criar a conta. `whatsapp` sai ao tocar em "Continuar no WhatsApp" com número e idade válidos (tela do número); `whatsapp_web` em "Abrir no navegador" | `metodo` (`whatsapp`, `email`, `whatsapp_web`, `link`), `lugar` | Navegador |
 | `cadastro_tela_numero_vista` | A tela "Qual é o seu WhatsApp?" (`/cadastro/whatsapp`) abriu. Desde 17/12 | `lugar` (`envio`, `login`, `link_vencido`, `numero_com_conta`, `cadastro`) | Navegador |
-| `cadastro_numero_invalido` | O número não tem DDD + 9 dígitos | `lugar`, `momento` (`campo`: ao sair do campo; `continuar`: no toque em continuar) | Navegador |
+| `cadastro_numero_invalido` | O número não vira um celular válido (aceita +55, 0 de interurbano e o celular antigo sem o 9) | `lugar`, `momento` (`campo`: ao sair do campo; `continuar`: no toque em continuar), `motivo` (`sem_ddd`, `curto`, `fixo`, `invalido`) | Navegador |
+| `whatsapp_sessao_transferida` | A aba que esperava a ativação recebeu a sessão da conta nova, criada pelo link aberto em outro navegador | — | Servidor |
+| `whatsapp_sessao_recebida` | A tela de ativar entrou sozinha depois de o link abrir em outro navegador | `lugar` | Navegador |
+| `whatsapp_sessao_nao_recebida` | O link foi usado em outro navegador e a sessão não veio (conta antiga ou tempo passado): a tela pede um código novo | `lugar` | Navegador |
 | `whatsapp_aberto` | O site abriu a conversa com o bot com o código. `automatico` é o toque em "Continuar no WhatsApp", que já abre o WhatsApp e leva à tela de ativar | `lugar`, `como` (`automatico`, `botao`, `reenvio`, `novo_codigo`), `aparelho` (`celular`: pelo app, `whatsapp://`; `computador`: wa.me em aba nova) | Navegador |
 | `whatsapp_nao_abriu` | A tela de ativar ficou na frente 3 s depois de abrir o WhatsApp: ele provavelmente não abriu (E1, mostra o código e "Abrir no navegador") | `lugar` | Navegador |
 | `cadastro_esperando_confirmacao` | A pessoa voltou do WhatsApp sem a conta ter entrado ainda ("Esperando a confirmação") | `lugar` | Navegador |

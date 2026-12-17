@@ -218,6 +218,7 @@ function createAuth(url: string) {
         "/reset-password": { window: 10 * 60, max: 10 },
         "/send-verification-email": { window: 60 * 60, max: 5 },
         "/whatsapp/enter": { window: 10 * 60, max: 10 },
+        "/whatsapp/handoff": { window: 10 * 60, max: 20 },
       },
     },
     advanced: {
