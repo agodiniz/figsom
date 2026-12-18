@@ -9,7 +9,7 @@ import { openConfirmPrompt } from "@/lib/phone-status"
 import { botNumber } from "@/lib/whatsapp-bot"
 
 /** Onde a faixa sobra: login e cadastro, e os Créditos, que já mostram o passo a passo no topo. */
-const HIDDEN_PATHS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/plano"]
+const HIDDEN_PATHS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/creditos"]
 
 /**
  * Faixa abaixo do topo, em todo o site, enquanto a conta não está ativada no WhatsApp. Não tem "fechar": sem
@@ -35,8 +35,8 @@ export function WhatsappConfirmBanner() {
         ) : (
           <p className="min-w-0 flex-1">
             <strong>Ative sua conta no WhatsApp.</strong>{" "}
-            <span className="hidden sm:inline">Confirme seu número para o bot reconhecer sua conta e ganhe mais grátis por dia. Leva uns 10 segundos.</span>
-            <span className="sm:hidden">Confirme o número e ganhe mais grátis.</span>
+            <span className="hidden sm:inline">Confirme seu número para o bot reconhecer sua conta e mandar suas figurinhas. Leva uns 10 segundos.</span>
+            <span className="sm:hidden">Confirme o número para enviar.</span>
           </p>
         )}
         <button

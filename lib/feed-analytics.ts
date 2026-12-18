@@ -1,3 +1,4 @@
+import { readPosthogId } from "@/lib/analytics-shared"
 /**
  * Regras dos eventos do feed no PostHog, sem o PostHog: o navegador (lib/analytics.ts), o servidor
  * (lib/analytics-server.ts) e os testes importam daqui. Catálogo em docs/eventos-posthog.md, seção Feed.
@@ -80,7 +81,7 @@ function isVia(value: unknown): value is ReactionVia {
 export function parseFeedContext(value: unknown): { superficie: FeedSurface; posicao: number | null; via: ReactionVia | null; ph: string | null } {
   const input = value && typeof value === "object" ? (value as Record<string, unknown>) : {}
   const position = typeof input.posicao === "number" && Number.isInteger(input.posicao) ? input.posicao : null
-  const ph = typeof input.ph === "string" && /^[\w.:$-]{1,200}$/.test(input.ph) ? input.ph : null
+  const ph = readPosthogId(input.ph)
   return {
     superficie: isSurface(input.superficie) ? input.superficie : "outra",
     posicao: position !== null && position >= 1 && position <= 10_000 ? position : null,

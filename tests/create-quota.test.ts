@@ -11,6 +11,7 @@ function status(balance: number, free: Partial<NonNullable<CreditStatus["free"]>
   return {
     userId: "u1",
     balance,
+    recharge: null,
     plan: { active: plan, until: plan ? "2099-01-01T00:00:00.000Z" : null },
     free: free ? { left: 0, perDay: 5, verified: true, unlock: 0, ...free } : null,
   }
@@ -31,14 +32,16 @@ test("an account without a confirmed WhatsApp is asked to confirm before anythin
   assert.deepEqual(createQuota(signedIn, status(10, { verified: false, unlock: 4, left: 1 })), {
     kind: "confirm",
     unlock: 4,
+    balance: 10,
   })
 })
 
-test("plan first, then credits, then the free sends, and the offer only with none", () => {
-  assert.deepEqual(createQuota(signedIn, status(3, { left: 2 }, true)), { kind: "plan" })
+test("credits first, like the bot, then the free sends, and the offer of the cheapest pack only with none", () => {
   assert.deepEqual(createQuota(signedIn, status(3, { left: 2 })), { kind: "credit", balance: 3 })
   assert.deepEqual(createQuota(signedIn, status(0, { left: 2 })), { kind: "free", left: 2, perDay: 5 })
-  assert.deepEqual(createQuota(signedIn, status(0, { left: 0 })), { kind: "empty", perDay: 5 })
+  const empty = createQuota(signedIn, status(0, { left: 0 }))
+  assert.equal(empty.kind, "empty")
+  assert.equal(empty.kind === "empty" && empty.pack.id, "p30")
 })
 
 test("the offer shows up on the second request of the day without an account, and never for who has free or credits", () => {

@@ -136,7 +136,7 @@ export async function runExport(options: {
 
   let sealed: Blob | null = null
   if (MP4_SEAL && whatsapp) {
-    onStatus("Preparando a versão com selo…")
+    onStatus("Preparando a versão com marca d'água…")
     onProgress(0.96)
     try {
       sealed = await sealEncoded(whatsapp)

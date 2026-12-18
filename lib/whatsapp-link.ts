@@ -87,7 +87,7 @@ export async function rewardInvite(userId: string) {
     const { convite } = await appConfig()
     const rows = await sql`SELECT figsom_phone_confirmed(${userId}, ${convite.creditos}, ${convite.teto}) AS "inviterId"`
     const inviterId = rows[0]?.inviterId as string | null | undefined
-    if (inviterId) await trackServer("convite_convertido", userId, { quem_convidou: inviterId })
+    if (inviterId) await trackServer("convite_convertido", userId, { quem_convidou: inviterId, creditos_ganhos: convite.creditos })
   } catch (error) {
     console.error("invite reward failed", safeErrorMessage(error))
   }

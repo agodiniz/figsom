@@ -15,13 +15,16 @@ export type BotEvent =
   | 'convite_convertido'
   | 'limite_envio_atingido'
   | 'limite_link_atingido'
-  | 'oferta_mostrada'
+  | 'oferta_creditos_mostrada'
+  | 'whatsapp_codigo_erro'
   | 'convite_conta_mostrado'
   | 'creditos_esgotados'
   | 'pacote_enviado'
   | 'plano_vencido';
 
-export type Properties = Record<string, string | number | boolean | null | undefined>;
+type Value = string | number | boolean | null | undefined;
+/** Valores do evento. `$set` e `$set_once` levam propriedades de pessoa (só com conta). */
+export type Properties = Record<string, Value | Record<string, Value>>;
 
 /** Id anônimo e estável de um WhatsApp sem conta: não dá para voltar ao número. */
 export function anonymousId(person: string): string {

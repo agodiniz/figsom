@@ -127,7 +127,7 @@ async function seal(blob: Blob) {
   const image = "selo.png"
   const output = "com-selo.mp4"
   const response = await fetch(SEAL_IMAGE_PATH)
-  if (!response.ok) throw new Error("Não consegui carregar o selo.")
+  if (!response.ok) throw new Error("Não consegui carregar a marca d'água.")
   await ffmpeg.writeFile(input, new Uint8Array(await blob.arrayBuffer()))
   await ffmpeg.writeFile(image, new Uint8Array(await response.arrayBuffer()))
   try {
@@ -158,7 +158,7 @@ async function seal(blob: Blob) {
       const result = new Blob([copy], { type: "video/mp4" })
       if (result.size > 32) return result
     }
-    throw new Error("Não consegui pôr o selo na figurinha.")
+    throw new Error("Não consegui pôr a marca d'água na figurinha.")
   } finally {
     await remove(ffmpeg, input)
     await remove(ffmpeg, image)

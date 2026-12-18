@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
-import { io, revalidatePath } from "next/cache"
+import { io, revalidatePath, revalidateTag } from "next/cache"
+import { RANKING_TAG } from "@/lib/ranking"
 import { getCurrentUser } from "@/lib/auth"
 import { getSql } from "@/lib/db"
 import { authorKey, posthogVisitor, trackFeedServer } from "@/lib/analytics-server"
@@ -214,6 +215,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Escolha se a figurinha é pública ou privada." }, { status: 400 })
   }
   const isPrivate = visibility === "privada" || forCard
+  // Privada é só com conta: sem dona, ela não abre para ninguém, nem depois do cadastro.
+  // Exceção: a figurinha de um cartão feita antes da conta, que se reivindica com o segredo (claim) ao entrar.
+  if (isPrivate && !user && !forCard) {
+    return NextResponse.json({ error: "Figurinha privada é só para quem tem conta." }, { status: 400 })
+  }
   // Id do envio, escolhido pelo aparelho: a fila offline tenta de novo sem saber se a primeira chegou.
   const submission = form.get("envio")
   if (submission !== null && (typeof submission !== "string" || !isUuid(submission))) {
@@ -285,6 +291,7 @@ export async function POST(request: Request) {
         revalidatePath("/")
         revalidatePath("/feed")
         revalidatePath("/explorar")
+        revalidateTag(RANKING_TAG, "max")
       } catch (error) {
         console.error("revalidate failed", safeErrorMessage(error))
       }

@@ -1,0 +1,30 @@
+# Alerta de uso do Neon: todo dia confere o consumo do mês e falha quando a projeção para o fim do mês passa do
+# orçamento de US$ 16 (o limite de gasto do Neon só avisa quando já chegou em 80%). Quando um workflow agendado
+# falha, o GitHub manda e-mail para quem mexeu por último no agendamento (configurável em
+# github.com/settings/notifications).
+#
+# Segredo do repositório: NEON_API_KEY (Neon > Organization settings > API keys). Só leitura do projeto já basta.
+name: Uso do Neon
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Conferir o consumo do mês
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: wild-thunder-38815480
+        run: node scripts/uso-neon.mjs

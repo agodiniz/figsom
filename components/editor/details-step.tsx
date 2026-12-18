@@ -18,6 +18,8 @@ type Props = {
   category: string | null
   categoryError: boolean
   visibility: Visibility
+  /** Sem conta: Privada aparece desligada. */
+  privateLocked: boolean
   titleRef: RefObject<HTMLInputElement | null>
   categoryRef: RefObject<HTMLFieldSetElement | null>
   onTitle: (value: string) => void
@@ -35,6 +37,7 @@ export const DetailsStep = memo(function DetailsStep({
   category,
   categoryError,
   visibility,
+  privateLocked,
   titleRef,
   categoryRef,
   onTitle,
@@ -150,22 +153,31 @@ export const DetailsStep = memo(function DetailsStep({
         <div className="grid grid-cols-2 gap-2" data-testid="visibility-picker">
           {VISIBILITY_OPTIONS.map((option) => {
             const selected = visibility === option.value
+            const locked = privateLocked && option.value === "privada"
             return (
               <button
                 key={option.value}
                 type="button"
                 aria-pressed={selected}
+                disabled={locked}
                 onClick={() => onVisibility(option.value)}
-                className={`touch-manipulation rounded-2xl px-3.5 py-3 text-left transition-colors ${
+                className={`touch-manipulation rounded-2xl px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                   selected ? "bg-[#E6FFDA] ring-2 ring-[#25D366]" : "bg-white ring-1 ring-[#111B21]/15"
                 }`}
               >
                 <span className="block text-sm font-bold">{option.label}</span>
-                <span className="mt-0.5 block text-xs leading-snug text-[#111B21]/65">{option.hint}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-[#111B21]/65">
+                  {locked ? "Só para quem tem conta" : option.hint}
+                </span>
               </button>
             )
           })}
         </div>
+        {privateLocked ? (
+          <p className="text-xs leading-relaxed text-[#111B21]/60">
+            Com conta, você pode deixar a figurinha privada. A conta é criada quando você recebe no WhatsApp.
+          </p>
+        ) : null}
         {visibility === "privada" ? (
           <p className="text-xs leading-relaxed text-[#111B21]/60">
             Privada não é secreta: quem tiver o código dela também consegue abrir.

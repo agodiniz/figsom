@@ -54,7 +54,7 @@ export default function PrivacidadePage() {
 
       <LegalSection title="3. Conta">
         <p>
-          A conta é opcional e serve para assinar o Plano Ilimitado, montar pacotes e guardar as figurinhas que você criou. No cadastro, guardamos nome, e-mail,
+          A conta é opcional e serve para enviar figurinhas pelo WhatsApp, comprar créditos, montar pacotes e guardar as figurinhas que você criou. No cadastro, guardamos nome, e-mail,
           celular, idade e a senha (só em forma de hash, nunca em texto aberto). Cada sessão registra o endereço IP
           e o navegador usados para entrar, para proteger a conta. Suas figurinhas, seus pacotes, pedidos do plano (e de créditos
           antigos) e o extrato ficam ligados à conta.
@@ -101,8 +101,8 @@ export default function PrivacidadePage() {
           número não valer como convite duas vezes, guardamos um resumo (hash) de cada número já confirmado em uma conta.
         </p>
         <p>
-          Quem não tem conta recebe a figurinha com o selo &ldquo;Figurinhas com áudio&rdquo; no canto. Com conta, ela
-          vai sem selo.
+          Todo envio grátis leva a marca d&apos;água &ldquo;Figurinhas com áudio&rdquo; no canto. Com
+          créditos, a figurinha vai sem marca.
           {MP4_SEAL ? " O mesmo vale para o vídeo que você baixa ou envia pela galeria do site." : null}
         </p>
       </LegalSection>

@@ -316,9 +316,9 @@ export type Payer =
   /** `used`: envios de hoje. `fairUse`: tem plano e chegou ao limite de uso justo. */
   | { kind: 'none'; hasAccount: boolean; used: number; fairUse?: boolean; account?: Account };
 
-/** Selo do site na figurinha: só quem não tem conta com o WhatsApp confirmado. */
+/** Marca d'água na figurinha: todo envio grátis leva. Sai sem marca só o que é pago com crédito (ou o plano antigo). */
 export function needsWatermark(payer: Payer): boolean {
-  return !payer.account;
+  return payer.kind !== 'credit' && payer.kind !== 'plan';
 }
 
 export class Billing {

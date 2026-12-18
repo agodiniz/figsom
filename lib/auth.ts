@@ -10,7 +10,7 @@ import { botVerdict } from "@/lib/bot-check"
 import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
 import { ageRange } from "@/lib/analytics-shared"
-import { captureServer, identifyServer, posthogDistinctId } from "@/lib/analytics-server"
+import { captureServer, identifyServer, posthogDistinctId, signupPlace } from "@/lib/analytics-server"
 import { whatsappEntry } from "@/lib/auth-whatsapp"
 import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
 import { isPlaceholderEmail } from "@/lib/whatsapp-entry"
@@ -146,8 +146,13 @@ function createAuth(url: string) {
             const requestHeaders = ctx?.headers ?? ctx?.request?.headers
             const age = typeof user.age === "number" ? user.age : Number(user.age)
             await identifyServer(user.id, posthogDistinctId(requestHeaders?.get("cookie")))
+            const lugar = signupPlace(requestHeaders?.get("cookie"))
             await captureServer("cadastro_concluido", user.id, {
               faixa_idade: Number.isFinite(age) ? ageRange(age) : "desconhecida",
+              metodo: "email",
+              lugar,
+              $set: { metodo_cadastro: "email", whatsapp_confirmado: false },
+              $set_once: { data_cadastro: new Date().toISOString() },
             })
             const code = readCookie(requestHeaders, INVITE_COOKIE)
             if (code) await recordInvite(user.id, code).catch(() => undefined)
@@ -156,7 +161,12 @@ function createAuth(url: string) {
             const token = readCookie(requestHeaders, WHATSAPP_LINK_COOKIE)
             if (token && (await confirmWithLink(user.id, token).catch(() => false))) {
               await identifyServer(user.id, posthogDistinctId(requestHeaders?.get("cookie")))
-              await captureServer("whatsapp_confirmado", user.id, { via: "link", conta: "nova" })
+              await captureServer("whatsapp_confirmado", user.id, {
+                via: "link",
+                conta: "nova",
+                lugar,
+                $set: { whatsapp_confirmado: true },
+              })
             }
           },
         },
@@ -194,6 +204,9 @@ function createAuth(url: string) {
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
+      // A sessão confere o banco no máximo a cada 5 minutos; no meio tempo vale o cookie assinado. Antes, toda página
+      // de quem está logado lia a tabela session. Sair da conta em outro aparelho leva até 5 minutos para valer aqui.
+      cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
     rateLimit: {
       enabled: process.env.NODE_ENV === "production",
@@ -208,6 +221,10 @@ function createAuth(url: string) {
         "/reset-password": { window: 10 * 60, max: 10 },
         "/send-verification-email": { window: 60 * 60, max: 5 },
         "/whatsapp/enter": { window: 10 * 60, max: 10 },
+        "/whatsapp/handoff": { window: 10 * 60, max: 20 },
+        // Só lê a sessão e roda em toda página (useSession), até para quem não tem conta: com o limite no banco, cada
+        // visita gravava uma linha em rateLimit e o Neon não dormia. Não há o que chutar aqui.
+        "/get-session": false,
       },
     },
     advanced: {

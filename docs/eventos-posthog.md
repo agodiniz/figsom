@@ -16,9 +16,26 @@ Nenhum evento leva e-mail, telefone, senha, código Pix ou token de `/whatsapp/<
 | Servidor | `$identify` com `distinct_id` = id da conta, e `$anon_distinct_id` = o id do cookie `ph_…_posthog` quando a pessoa aceitou a medição. Dispara no cadastro, no login, na confirmação de e-mail, em cada Pix e na confirmação do WhatsApp pelo link. |
 | Bot | `$identify` na primeira vez, nesta execução, em que um evento tem conta: `distinct_id` = id da conta, `$anon_distinct_id` = `wa_` + hash. O hash não volta para o número. |
 
-Sem o cookie (a pessoa não aceitou a medição), só o `identify` do navegador junta a visita anônima à conta. O `$identify` do servidor ainda marca a pessoa, então o Pix e o cadastro não ficam num id solto.
+No cadastro pelo WhatsApp, o pedido do código (`/api/entrar`) leva no corpo o `ph`, o id do PostHog do navegador, que existe mesmo sem o cookie (fica só na memória da aba). Ele vai em `whatsapp_codigo_enviado`, fica guardado no pedido (`login_requests.anonId`) e vira o `$anon_distinct_id` do `$identify` quando a pessoa confirma pelo link. Assim o toque em Receber, o código, a confirmação e o que vem depois caem na mesma pessoa, mesmo que ela fique no WhatsApp e não volte ao site.
 
-Propriedades fixas do navegador, em todo evento de lá: `cota_base` (envios grátis por dia com conta), `mp4_com_selo` e `logado`. O servidor e o bot também mandam `cota_base`.
+Nos outros caminhos sem o cookie (a pessoa não aceitou a medição), só o `identify` do navegador junta a visita anônima à conta. O `$identify` do servidor ainda marca a pessoa, então o Pix e o cadastro não ficam num id solto.
+
+Propriedades fixas do navegador, em todo evento de lá: `cota_base` (envios grátis por dia com conta), `cota_sem_conta`, `mp4_com_selo`, `logado` e `modelo_versao`. O servidor e o bot também mandam `cota_base`, `cota_sem_conta` e `modelo_versao`.
+
+`modelo_versao` = `monetizacao_v2` em todo evento do site, do servidor e do bot desde a volta dos créditos (17/12/2026). Evento sem ela é de antes.
+
+### Propriedades da pessoa
+
+| Propriedade | Quando muda | Lado |
+| --- | --- | --- |
+| `metodo_cadastro` (`whatsapp`, `email`), `data_cadastro` (só a primeira vez) | `cadastro_concluido` | Servidor |
+| `whatsapp_confirmado` | `cadastro_concluido` (pelo WhatsApp já nasce `true`), `whatsapp_confirmado` | Servidor e bot |
+| `saldo_creditos`, `total_pago` (R$), `pacote_ultima_compra`, `primeira_compra_em` (só a primeira vez) | `pix_pago`; o saldo também a cada figurinha paga com crédito (`figurinha_enviada_bot`) | Servidor e bot |
+| `interno` = `true` | Aparelho da equipe: abrir qualquer página com `?interno=1` marca o navegador e a conta (e todo evento dele leva `interno`); `?interno=0` desmarca | Navegador |
+
+### Robôs
+
+O PostHog do navegador não inicia quando o user agent é de robô, navegador headless, automação (`navigator.webdriver`) ou agente de IA, o do Claude incluso (`automatedBrowser` em `lib/analytics-shared.ts`). O `$virt_is_bot` do PostHog pegava pouco disso.
 
 ## Funil
 
@@ -32,26 +49,32 @@ Propriedades fixas do navegador, em todo evento de lá: `cota_base` (envios grá
 | `figurinha_falhou` | Não deu para chegar nesse MP4 | `erro` (`arquivo`, `curto`, `leitura`, `exportacao`), `origem`, `logado`; em `exportacao`, `etapa` e `causa` como em `exportar_falhou`; em `leitura`, `causa` quando o navegador não deixou ler o arquivo | Navegador |
 | `mp4_baixado` | Toque em baixar, criar no WhatsApp ou enviar como vídeo | `botao` (`baixar`, `criar_figurinha`, `enviar_video`, `oferta_creditos`), `com_marca` (e o antigo `com_selo`) | Navegador |
 | `bot_pedido_aberto` | Toque em "Receber no WhatsApp" / "Receber com som" (abre o WhatsApp) | `lugar` (`criar`, `galeria`), `com_selo` | Navegador |
-| `figurinha_enviada_bot` | O bot entregou a figurinha | `com_marca`, `com_selo`, `com_som`, `pagamento` (`plano`, `credito`, `gratis`, `nada`, `nada_sem_som`), `origem`, `tem_conta` | Bot |
-| `aviso_sem_selo_enviado` | O bot mandou o texto de tirar o selo (uma vez por pessoa, para sempre) | `pedido` (origem do pedido), `tem_conta` | Bot |
+| `figurinha_enviada_bot` | O bot entregou a figurinha | `com_marca`, `com_selo`, `com_som`, `pagamento` (`plano`, `credito`, `gratis`, `nada`, `nada_sem_som`), `origem`, `tem_conta`; paga com crédito, `saldo_restante` (créditos gastos por dia vêm do banco, `credit_ledger`) | Bot |
+| `aviso_sem_selo_enviado` | O bot mandou a oferta de tirar a marca d'água com créditos, junto da figurinha com marca (uma vez por pessoa desde 17/12) | `pedido` (origem do pedido), `tem_conta` | Bot |
 | `limite_envio_atingido` | O envio não coube no dia (ou a figurinha entregue zerou a cota) | `tem_conta`, `envios_hoje` | Bot |
-| `limite_gratis_mostrado` | A mesma situação, com o momento | `momento` (`ultima`, `bloqueado`), `tinha_conta`, `pedido`, `com_link`, `tem_conta` | Bot |
+| `limite_gratis_mostrado` | Os grátis do dia acabaram e a pessoa tentou de novo. No bot, quando ele bloqueia; no site, quando a conta confirmada sem grátis nem saldo toca em Receber | bot: `momento` (`ultima`, `bloqueado`), `tinha_conta`, `pedido`, `com_link`, `oferta` (`conta`, `creditos`), `tem_conta`; site: `canal` = `site`, `lugar`, `momento`, `tem_conta`, `oferta`, `envios_por_dia` | Bot e navegador |
 | `limite_link_atingido` | A criação por link não coube no dia | `tem_conta`, `links_hoje`, `canal` (`site`, `bot`) | Navegador e bot |
-| `oferta_mostrada` | A oferta do Plano Ilimitado apareceu (tela `/plano`, folha do editor, aviso ou link do bot) | `ponto` (`limite_envio`, `limite_link`, `pacote`, `anuncio`, `perfil`), `tem_conta`; no editor, também `lugar` e `motivo` | Navegador e bot |
-| `preco_mostrado` | A linha de preço do plano apareceu embaixo do botão do WhatsApp, antes de qualquer limite (até dez/2026 saía como `oferta_mostrada` com `motivo` = `preco_fixo`) | `ponto`, `lugar`, `motivo`, `tem_conta` | Navegador |
-| `oferta_clicada` | Toque na oferta | `ponto`, `opcao` (`mensal`, `trimestral`, `anual`, ou null no link para a tela), `tem_conta` | Navegador |
+| `oferta_creditos_mostrada` | A oferta de créditos apareceu: no site (folha ao tocar em Receber, ou faixa do topo do editor) ou numa mensagem do bot | site: `ponto`, `lugar`, `motivo` (`sem_cota_conta`, `segundo_pedido`), `tem_conta`, `whatsapp_confirmado`, `pedidos_hoje`; bot: `lugar` = `bot`, `motivo` (`limite_envio`, `limite_link`, `pacote`, `marca_dagua`), `com_link`, `tem_conta` | Navegador e bot |
+| `oferta_creditos_clicada` / `oferta_creditos_ignorada` | Toque num pacote da oferta, ou "Abrir o WhatsApp mesmo assim" | os mesmos, mais `pacote` | Navegador |
+| `cadastro_pedido_ao_enviar` | Quem não tem conta tocou em Receber e viu o pedido de cadastro (sem conta não envia desde 17/12). A folha em si dispara `cadastro_folha_aberta` com `lugar` = `envio` | `lugar` (a tela: `feed`, `criar`, `galeria`…), `metodo` (`whatsapp`, `email`) | Navegador |
+| `modal_marca_exibido` | O modal da marca d'água apareceu no primeiro envio de quem tem conta e não tem crédito (uma vez por conta neste aparelho) | `lugar` | Navegador |
+| `modal_marca_creditos_clicado` / `modal_marca_enviou_com_marca` | A escolha no modal: tirar a marca com créditos (abre o Pix do menor pacote) ou enviar com marca | `lugar` | Navegador |
+| `creditos_visitado` / `pacote_escolhido` | Visita à compra de créditos e o pacote tocado | `origem`, `logado`, `pacote`; no `pacote_escolhido`, também `valor` e `origem_oferta` | Navegador |
+| `oferta_mostrada` | Até 17/12/2026: a oferta do Plano Ilimitado. Não sai mais: o bot passou a mandar `oferta_creditos_mostrada` com `lugar` = `bot` | `ponto`, `tem_conta` | Antigo |
+| `preco_mostrado` | A linha de preço dos créditos apareceu embaixo do botão do WhatsApp da galeria (depois de publicar ela saiu em 17/12) (até dez/2026 saía como `oferta_mostrada` com `motivo` = `preco_fixo`) | `ponto`, `lugar`, `motivo`, `tem_conta` | Navegador |
+| `oferta_clicada` | Até 17/12/2026: toque na oferta do plano. Não sai mais | `ponto`, `opcao`, `tem_conta` | Antigo |
 | `convite_conta_mostrado` / `convite_conta_clicado` | O convite para criar a conta | `ponto` | Navegador e bot |
 | `creditos_esgotados` | O saldo de créditos antigos chegou a zero (o bot avisa uma vez) | `creditos_comprados` | Bot |
 | `pacote_enviado` | O bot entregou um pacote | `acesso` (`plano`, `credito`), `qtd_figurinhas` | Bot |
-| `link_creditos_do_bot_aberto` | A visita a `/plano` veio do bot (`de=bot`) | `origem`, `logado` | Navegador |
-| `pix_gerado` | O QR do Pix do plano foi criado | `plano` (`plano_ilimitado`), `opcao`, `valor`, `renovacao`, `cota_base` | Servidor |
-| `pix_pago` | O pagamento foi confirmado | o mesmo; `plano` `p30`/`p70` só em Pix de créditos antigo (`pacote`) | Servidor |
+| `link_creditos_do_bot_aberto` | A visita a `/creditos` veio do bot (`de=bot`) | `origem`, `logado` | Navegador |
+| `pix_gerado` | O QR do Pix foi criado | créditos: `pacote` (`p30`, `p70`, `p200`), `valor`, `origem_oferta` (`criar_sem_cota`, `modal_marca`, `aviso_sem_selo`, `limite_envio`, `oferta_preco`, `site`…); plano antigo: `plano`, `opcao`, `valor`, `renovacao`, `cota_base` | Servidor |
+| `pix_pago` | O pagamento foi confirmado (pelo webhook, com a aba aberta ou não) | o mesmo, mais as propriedades da pessoa (`saldo_creditos`, `total_pago`, `pacote_ultima_compra`, `primeira_compra_em`); `plano` `p30`/`p70` só em Pix de créditos antigo (`pacote`) | Servidor |
 | `pix_expirou` | O Pix venceu ou a pessoa fechou | o mesmo, mais `motivo` (`venceu`, `fechou`) | Servidor |
 | `plano_ativado` | O plano passou a valer | `origem` (`compra`), `opcao` | Servidor |
 | `plano_vencido` | O bot avisou que o plano venceu | `opcao` | Bot |
-| `convite_convertido` | A pessoa convidada confirmou um WhatsApp novo | `quem_convidou` | Servidor e bot |
+| `convite_convertido` | A pessoa convidada confirmou um WhatsApp novo | `quem_convidou`, `creditos_ganhos` (o que quem convidou ganhou) | Servidor e bot |
 
-Origem da visita a `/plano`: do bot, na query e no UTM (`utm_source=whatsapp`, `utm_medium=bot`, `utm_campaign` igual à origem); do site, o `ponto`. O cadastro leva UTM e referrer pelas propriedades iniciais que o `posthog-js` grava sozinho (`$initial_referrer`, `$initial_utm_*`), sem código nosso.
+Origem da visita a `/creditos` (`/plano` redireciona para lá desde 17/12): do bot, na query e no UTM (`utm_source=whatsapp_bot` desde 17/12/2026, antes `whatsapp`; `utm_medium=bot`, `utm_campaign` igual à origem); do site, o `ponto`. O cadastro leva UTM e referrer pelas propriedades iniciais que o `posthog-js` grava sozinho (`$initial_referrer`, `$initial_utm_*`), sem código nosso.
 
 ## Editor (v4)
 
@@ -77,12 +100,28 @@ Origem da visita a `/plano`: do bot, na query e no UTM (`utm_source=whatsapp`, `
 | Evento | Quando | Propriedades | Lado |
 | --- | --- | --- | --- |
 | `cadastro_iniciado` | O formulário de cadastro abriu | `volta` (caminho interno, sem o token de um toque) | Navegador |
-| `cadastro_idade_barrada` | A idade informada é menor de 18 | `faixa_idade` (`menor`) | Navegador |
-| `cadastro_concluido` | A conta foi criada | `faixa_idade` (`18`, `19-24`, `25-34`, `35+`, `desconhecida`), `cota_base` | Servidor |
+| `cadastro_idade_barrada` | A idade informada é menor de 18 (formulário de e-mail), ou tentou continuar sem marcar "Tenho 18 anos ou mais" na tela do WhatsApp (o aviso pede para marcar a caixa) | e-mail: `faixa_idade` (`menor`); WhatsApp: `lugar`, `metodo` = `whatsapp` | Navegador |
+| `cadastro_folha_aberta` / `cadastro_folha_fechada` | O pedido de cadastro abriu, ou fechou sem a pessoa entrar. Desde 17/12 a folha só escolhe o jeito de entrar; "Continuar com WhatsApp" leva à tela do número e não conta como fechada | `lugar` (`envio` no toque em Receber; até 17/12, `login` no botão de entrar, que agora vai direto à tela do número); na folha por e-mail, também `tela` | Navegador |
+| `cadastro_metodo` | Escolheu como criar a conta. `whatsapp` sai ao tocar em "Continuar no WhatsApp" com número e idade válidos (tela do número); `whatsapp_web` em "Abrir no navegador" | `metodo` (`whatsapp`, `email`, `whatsapp_web`, `link`), `lugar` | Navegador |
+| `cadastro_tela_numero_vista` | A tela "Qual é o seu WhatsApp?" (`/cadastro/whatsapp`) abriu. Desde 17/12 | `lugar` (`envio`, `login`, `link_vencido`, `numero_com_conta`, `cadastro`) | Navegador |
+| `cadastro_numero_invalido` | O número não vira um celular válido (aceita +55, 0 de interurbano e o celular antigo sem o 9) | `lugar`, `momento` (`campo`: ao sair do campo; `continuar`: no toque em continuar), `motivo` (`sem_ddd`, `curto`, `fixo`, `invalido`) | Navegador |
+| `whatsapp_sessao_transferida` | A aba que esperava a ativação recebeu a sessão da conta nova, criada pelo link aberto em outro navegador | — | Servidor |
+| `whatsapp_sessao_recebida` | A tela de ativar entrou sozinha depois de o link abrir em outro navegador | `lugar` | Navegador |
+| `whatsapp_sessao_nao_recebida` | O link foi usado em outro navegador e a sessão não veio (conta antiga ou tempo passado): a tela pede um código novo | `lugar` | Navegador |
+| `whatsapp_aberto` | O site abriu a conversa com o bot com o código. `automatico` é o toque em "Continuar no WhatsApp", que já abre o WhatsApp e leva à tela de ativar | `lugar`, `como` (`automatico`, `botao`, `reenvio`, `novo_codigo`), `aparelho` (`celular`: pelo app, `whatsapp://`; `computador`: wa.me em aba nova) | Navegador |
+| `whatsapp_nao_abriu` | A tela de ativar ficou na frente 3 s depois de abrir o WhatsApp: ele provavelmente não abriu (E1, mostra o código e "Abrir no navegador") | `lugar` | Navegador |
+| `cadastro_esperando_confirmacao` | A pessoa voltou do WhatsApp sem a conta ter entrado ainda ("Esperando a confirmação") | `lugar` | Navegador |
+| `whatsapp_codigo_copiado` | Copiou o código `ENTRAR-…` na tela de ativar | `lugar`, `tela` (`nao_abriu`, `esperando`) | Navegador |
+| `cadastro_numero_trocado` | Tocou em "não é seu número? Trocar" na tela de ativar | `lugar`, `estado` (o estado do código: `aguardando`, `enviado`, `numero_diferente`…) | Navegador |
+| `bot_fora_do_ar_mostrado` | O aviso de número do WhatsApp fora do ar apareceu no cadastro (E2) | `lugar`, `tela` (`numero`, `ativar`) | Navegador |
+| `whatsapp_codigo_enviado` | O site gerou o código para mandar ao bot | `lugar` | Servidor |
+| `whatsapp_codigo_erro` | O código venceu, já foi usado ou foi mandado de outro número | `motivo` (`expirado`, `usado`, `outro_numero`), `canal` (`site`, `bot`), `lugar` no site | Navegador e bot |
+| `whatsapp_codigo_reenviado` | Pediu um código novo depois do vencido ("Gerar novo código" na tela de ativar) | `lugar` | Navegador |
+| `cadastro_concluido` | A conta foi criada | `faixa_idade` (`18`, `19-24`, `25-34`, `35+`, `desconhecida`), `metodo` (`whatsapp`, `email`), `lugar` (`envio` quando o pedido veio do toque em Receber; no e-mail, o lugar guardado no cookie `figsom-lugar-cadastro`), `cota_base` | Servidor |
 | `login_iniciado` | O formulário de entrar abriu | `volta` | Navegador |
 | `login_concluido` | Entrou com e-mail e senha | `cota_base` | Servidor |
 | `email_confirmado` | O link do e-mail foi aceito | `cota_base` | Servidor |
-| `whatsapp_confirmado` | O WhatsApp da conta foi confirmado | `via` e `conta` (`nova` ou `existente`) no site; no bot, `tem_conta` | Servidor e bot |
+| `whatsapp_confirmado` | O WhatsApp da conta foi confirmado | `via` e `conta` (`nova` ou `existente`), `lugar` no site; no bot, `via` = `codigo` e `tem_conta` | Servidor e bot |
 
 `cadastro_concluido` e `login_concluido` saem só do servidor. O navegador perdia o evento quando a página trocava logo depois do sucesso.
 
@@ -215,3 +254,8 @@ Com o feed novo (dez/2026), o `/feed` virou a lista "Para você" / "Seguindo" e 
 | Hashtags | `feed_tag_aberta` quebrado por `origem` e por `categoria` |
 | Perfis | `perfil_aberto` quebrado por `perfil_tipo` (`pessoa`, `casa`); funil `perfil_aberto` → `perfil_seguido` (só `pessoa`) |
 | Seguindo vazio | Pessoas com `feed_aba_trocada` para `seguindo` sem `feed_figurinha_vista` em `superficie = seguindo` no mesmo dia |
+
+### Funil do cadastro pelo WhatsApp (desde 17/12)
+
+Folha de conta (`cadastro_folha_aberta`, `lugar` = `envio`) → `cadastro_tela_numero_vista` → `cadastro_metodo` (`metodo` = `whatsapp`) → `whatsapp_codigo_enviado` (servidor) → `whatsapp_aberto` → `cadastro_concluido` (`metodo` = `whatsapp`). Onde se perde: `cadastro_numero_invalido`, `cadastro_idade_barrada`, `whatsapp_nao_abriu`, `cadastro_esperando_confirmacao` sem `cadastro_concluido` depois, `whatsapp_codigo_erro`, `bot_fora_do_ar_mostrado`.
+

@@ -1,15 +1,18 @@
 "use client"
 
 import { Check, Lock, WifiOff } from "lucide-react"
+import { useRef } from "react"
 import { WhatsappConfirmHint } from "@/components/account/whatsapp-confirm-hint"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { CircleAlertIcon } from "@/components/icons/custom"
 import { DownloadIcon } from "@/components/icons/download"
 import { Spinner } from "@/components/icons/spinner"
 import { WhatsappIcon } from "@/components/brand/whatsapp-icon"
-import { CreditPriceLine, useBotRequest } from "@/components/credits/create-quota"
+import { useBotRequest } from "@/components/credits/create-quota"
+import { useResumeSend } from "@/components/share/resume-send"
 import { useBotDown, useBotNumber } from "@/hooks/use-bot-down"
 import { track } from "@/lib/analytics"
+import { readyStickerPath } from "@/lib/resume-send"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 
 export type PublishState =
@@ -106,21 +109,36 @@ export function ReceiveAction({
   publish,
   downloadHref,
   comSelo,
+  resume = false,
 }: {
   publish: PublishState
   downloadHref: string
   comSelo: boolean
+  /** A figurinha pronta reaberta depois do login (/criar?pronta=<id>&receber=1): o envio continua sozinho. */
+  resume?: boolean
 }) {
   const botDown = useBotDown()
   const botNumber = useBotNumber()
+  const link = useRef<HTMLAnchorElement>(null)
+  const publishedId = publish.status === "published" ? publish.id : null
   const request = useBotRequest({
-    stickerId: publish.status === "published" ? publish.id : null,
+    stickerId: publishedId,
     number: botNumber,
     lugar: "criar",
     downloadHref,
     claim: publish.status === "published" ? publish.claim : null,
+    // Quem entra pelo link em outro navegador volta para esta figurinha pronta, não para o feed.
+    returnTo: publishedId ? readyStickerPath(publishedId) : undefined,
     onOpen: () => track("bot_pedido_aberto", { lugar: "criar", com_selo: comSelo }),
   })
+  useResumeSend(
+    (auto) => {
+      track("envio_retomado", { lugar: "criar", automatico: auto })
+      link.current?.focus()
+      if (auto) link.current?.click()
+    },
+    resume && Boolean(publishedId) && !botDown,
+  )
   const primary =
     "inline-flex h-14 w-full touch-manipulation items-center justify-center gap-2.5 rounded-full bg-[#25D366] px-5 text-base font-semibold text-[#111B21] transition-colors hover:bg-[#1ebe5d]"
   if (publish.status === "idle" || publish.status === "publishing") {
@@ -136,6 +154,7 @@ export function ReceiveAction({
     return (
       <div className="grid gap-2">
         <a
+          ref={link}
           href={botHref}
           target="_blank"
           rel="noopener noreferrer"
@@ -147,7 +166,6 @@ export function ReceiveAction({
           Receber no WhatsApp
         </a>
         {request.sheet}
-        <CreditPriceLine lugar="criar" />
         <WhatsappConfirmHint />
       </div>
     )

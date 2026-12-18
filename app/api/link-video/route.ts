@@ -6,6 +6,7 @@ import { takeCardLink } from "@/lib/cards"
 import { isUuid } from "@/lib/pack-rules"
 import { getCurrentUser } from "@/lib/auth"
 import { MAX_UPLOAD_BYTES } from "@/lib/constants"
+import { creditBalance } from "@/lib/credits"
 import { DEVICE_COOKIE, newDevice, readDevice, takeLink, type LinkSlot } from "@/lib/link-quota"
 import { planStatus } from "@/lib/plan"
 import { phoneStatus } from "@/lib/phone-confirmation"
@@ -23,8 +24,8 @@ export const maxDuration = 60
  * Busca o vídeo de um link de TikTok ou Instagram e repassa ao navegador, que corta e
  * enquadra como num upload. Nada é gravado: o arquivo passa direto em stream.
  *
- * Criar a partir de link tem um limite por dia (app_config: links_dia_*). Só conta o que dá certo: link inválido nem
- * chega à contagem, e a vaga volta quando nenhuma fonte entrega o vídeo.
+ * Criar a partir de link tem um limite por dia (app_config: links_dia_*), menos para quem tem créditos. Só conta o que
+ * dá certo: link inválido nem chega à contagem, e a vaga volta quando nenhuma fonte entrega o vídeo.
  */
 export async function POST(request: Request) {
   await io()
@@ -116,10 +117,13 @@ async function reserve(request: Request) {
   const address = `ip:${clientAddress(request.headers)}`
 
   if (user) {
-    const [status, phone] = await Promise.all([
+    const [status, phone, balance] = await Promise.all([
       planStatus(user.id).catch(() => null),
       phoneStatus(user.id).catch(() => null),
+      creditBalance(user.id).catch(() => 0),
     ])
+    // Quem tem créditos cria por link sem limite do dia (o limite de rajada lá em cima continua valendo).
+    if (balance > 0) return { ok: true as const, release: async () => {}, cookie: (response: NextResponse) => response }
     plan = Boolean(status?.active)
     max = plan ? links.plano : links.comConta
     subjects.push({ subject: `user:${user.id}`, max })

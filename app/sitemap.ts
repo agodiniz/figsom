@@ -1,6 +1,14 @@
 import type { MetadataRoute } from "next"
-import { connection } from "next/server"
-import { categoryPath, INDEXABLE_CATEGORIES, sitemapStickers, SITEMAP_MAX_URLS } from "@/lib/seo"
+import { cacheLife } from "next/cache"
+import {
+  categoryPath,
+  escapeXml,
+  INDEXABLE_CATEGORIES,
+  sitemapStickers,
+  SITEMAP_MAX_URLS,
+  stickerDescription,
+  stickerName,
+} from "@/lib/seo"
 import { SITE_URL } from "@/lib/site-url"
 
 /** Páginas fixas que o Google deve conhecer, além das categorias e das figurinhas. */
@@ -18,12 +26,15 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: "daily" |
 ]
 
 /**
- * /sitemap.xml: as páginas fixas, as de categoria e cada figurinha indexável (pública, no ar e com nome; ver
- * lib/seo.ts). Lido do banco a cada pedido, para a figurinha nova entrar no mesmo dia. Passando de 50 mil
+ * /sitemap.xml: as páginas fixas, as de categoria e cada figurinha pública no ar, com o vídeo dela (ver
+ * lib/seo.ts). Lido do banco no máximo uma vez por hora, então a figurinha nova entra no mesmo dia. Passando de 50 mil
  * endereços, é hora de dividir em vários arquivos com generateSitemaps.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  await connection()
+  // Fica uma hora no cache compartilhado: o Google e os outros robôs pedem o sitemap várias vezes por dia, e cada
+  // pedido lia todas as figurinhas do banco.
+  "use cache: remote"
+  cacheLife("hours")
   const fixed = STATIC_PAGES.length + INDEXABLE_CATEGORIES.length
   const stickers = await sitemapStickers(SITEMAP_MAX_URLS - fixed)
   const newest = stickers[0]?.lastModified
@@ -45,6 +56,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: sticker.lastModified,
       priority: 0.6,
       changeFrequency: "weekly" as const,
+      videos: [
+        {
+          title: escapeXml(stickerName(sticker)),
+          thumbnail_loc: escapeXml(sticker.thumbnailUrl),
+          description: escapeXml(stickerDescription(sticker)),
+          content_loc: escapeXml(sticker.videoUrl),
+          duration: Math.max(1, Math.round(sticker.duration)),
+          publication_date: sticker.lastModified.toISOString(),
+        },
+      ],
     })),
   ]
 }

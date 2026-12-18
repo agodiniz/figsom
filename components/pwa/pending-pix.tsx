@@ -5,8 +5,8 @@ import { useEffect } from "react"
 import { toast } from "sonner"
 import { notifyCreditsChanged } from "@/components/credits/credit-badge"
 import { authClient } from "@/lib/auth-client"
+import { creditsHref } from "@/lib/bot-attribution"
 import { clearPendingPix, isPixOver, readPendingPix } from "@/lib/pending-pix"
-import { PLAN_NAME, planHref } from "@/lib/plan-options"
 
 const TOAST_ID = "pix-pendente"
 const POLL_MS = 15_000
@@ -20,7 +20,7 @@ export function PendingPixWatcher() {
 
   useEffect(() => {
     // Na compra, a própria janela do Pix confere.
-    if (!userId || pathname === "/plano") return
+    if (!userId || pathname === "/creditos") return
     let stopped = false
     let busy = false
     let shown = false
@@ -29,19 +29,19 @@ export function PendingPixWatcher() {
       if (!pix || busy || document.visibilityState !== "visible") return
       busy = true
       try {
-        const response = await fetch(`/api/plano/pix?pedido=${pix.orderId}`, { cache: "no-store" })
+        const response = await fetch(`/api/creditos/pix?pedido=${pix.orderId}`, { cache: "no-store" })
         if (stopped) return
         if (response.status === 404) {
           clearPendingPix(pix.orderId)
           return
         }
         if (!response.ok) return
-        const body = (await response.json()) as { order: { status: string } }
+        const body = (await response.json()) as { order: { status: string; credits: number } }
         if (stopped) return
         if (body.order.status === "PAID") {
           clearPendingPix(pix.orderId)
           toast.dismiss(TOAST_ID)
-          toast.success(`Pagamento confirmado: ${PLAN_NAME} ativo.`)
+          toast.success(`Pagamento confirmado: ${body.order.credits} créditos na sua carteira.`)
           notifyCreditsChanged()
           router.refresh()
         } else if (body.order.status !== "PENDING" || isPixOver(pix.expiresAt)) {
@@ -53,7 +53,7 @@ export function PendingPixWatcher() {
             id: TOAST_ID,
             duration: Infinity,
             closeButton: true,
-            action: { label: "Ver QR Code", onClick: () => router.push(planHref("perfil")) },
+            action: { label: "Ver QR Code", onClick: () => router.push(creditsHref("pix_pendente")) },
           })
         }
       } catch {

@@ -45,7 +45,7 @@ test("mobile shell, cookies, legal pages and editor", async ({ page }, testInfo)
   await input.setInputFiles("e2e/fixtures/sample.mp4")
   await expect(page.getByTestId("crop-stage")).toBeVisible()
   await expect(page.getByTestId("trim-bar")).toBeVisible()
-  await expect(page.getByText("Recorte máximo: 5 segundos")).toBeVisible()
+  await expect(page.getByText("← Arraste o vídeo · até 5 s →")).toBeVisible()
   await shot("editor")
 
   await page.getByTestId("continue-editor").click()

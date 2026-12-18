@@ -5,7 +5,6 @@ import { CreditStatement } from "@/components/credits/credit-statement"
 import { CreditWallet } from "@/components/credits/credit-wallet"
 import { getCurrentUser } from "@/lib/auth"
 import { creditBalance, creditStatement, creditSummary, freeToday, type StatementSummary } from "@/lib/credits"
-import { planStatus } from "@/lib/plan"
 
 // Página privada: lê a sessão e os lançamentos na hora do pedido.
 export const instant = false
@@ -19,7 +18,7 @@ export default function CarteiraPage() {
   return (
     <div className="mx-auto max-w-xl py-6">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Carteira</h1>
-      <p className="mt-2 text-[#111B21]/70">Seu plano, seu saldo e o extrato dos envios.</p>
+      <p className="mt-2 text-[#111B21]/70">Seu saldo de créditos e o extrato dos envios.</p>
       <Suspense fallback={<div className="mt-6 h-96 animate-pulse rounded-[2rem] bg-[#111B21]/8" />}>
         <Statement />
       </Suspense>
@@ -34,17 +33,16 @@ export default function CarteiraPage() {
 async function Statement() {
   const user = await getCurrentUser()
   if (!user) redirect("/entrar?volta=%2Fcarteira")
-  const [balance, page, summary, free, plan] = await Promise.all([
+  const [balance, page, summary, free] = await Promise.all([
     creditBalance(user.id).catch(() => null),
     creditStatement(user.id).catch(() => null),
     creditSummary(user.id).catch(() => null),
     freeToday(user.id).catch(() => null),
-    planStatus(user.id).catch(() => null),
   ])
 
   return (
     <div className="mt-6 grid grid-cols-1 gap-5">
-      <CreditWallet balance={balance} free={free} plan={plan} />
+      <CreditWallet balance={balance} free={free} buy statement={false} />
 
       <h2 className="mt-2 text-xl font-bold tracking-tight">Extrato</h2>
 

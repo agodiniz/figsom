@@ -21,7 +21,7 @@ const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000
  * Onde o aviso não abre sozinho: login e cadastro, textos legais, o editor (atrapalharia quem está no meio de
  * uma figurinha) e os Créditos, que já mostram o bloco no topo.
  */
-const QUIET_PATHS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/termos", "/privacidade", "/cookies", "/remocao", "/plano"]
+const QUIET_PATHS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/termos", "/privacidade", "/cookies", "/remocao", "/creditos"]
 
 function quiet(pathname: string) {
   return QUIET_PATHS.includes(pathname) || pathname.startsWith("/criar")
@@ -114,7 +114,7 @@ export function WhatsappConfirmPrompt() {
           <DialogDescription className="text-[15px] text-[#111B21]/75">
             {done
               ? "Já pode pedir figurinhas no WhatsApp."
-              : "Falta um passo: confirmar que este número é seu. Sem isso, o bot não reconhece sua conta. Confirmado, você ganha mais figurinhas grátis por dia. Leva uns 10 segundos e é uma vez só."}
+              : "Falta um passo: confirmar que este número é seu. Sem isso, o bot não reconhece sua conta. Confirmado, você recebe figurinhas grátis todo dia, com marca d'água. Leva uns 10 segundos e é uma vez só."}
           </DialogDescription>
         </DialogHeader>
         {open ? <WhatsappConfirmPanel onDone={close} /> : null}

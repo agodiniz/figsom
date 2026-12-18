@@ -8,7 +8,6 @@ import Link from "next/link"
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { track } from "@/lib/analytics"
 import { authClient } from "@/lib/auth-client"
-import { PLAN_NAME, planHref } from "@/lib/plan-options"
 import {
   linkSite,
   looksLikeUrl,
@@ -133,7 +132,6 @@ export function LinkRequest({
           const temConta = Boolean(data.temConta)
           setLimit({ temConta, plano: Boolean(data.plano) })
           track("limite_link_atingido", { tem_conta: temConta, links_hoje: data.usados ?? null, canal: "site" })
-          if (!data.plano) track("oferta_mostrada", { ponto: "limite_link", tem_conta: temConta })
           if (!temConta) track("convite_conta_mostrado", { ponto: "limite_link" })
           return
         }
@@ -330,16 +328,6 @@ export function LinkRequest({
               className="text-sm font-semibold text-[#008069] underline underline-offset-4"
             >
               Crie sua conta grátis e crie mais por link
-            </Link>
-          ) : null}
-          {limit && !limit.plano ? (
-            <Link
-              href={planHref("limite_link")}
-              data-testid="link-plan"
-              onClick={() => track("oferta_clicada", { ponto: "limite_link", opcao: null })}
-              className="text-sm font-semibold text-[#008069] underline underline-offset-4"
-            >
-              Ver o {PLAN_NAME}
             </Link>
           ) : null}
         </div>

@@ -10,11 +10,11 @@ import { addStickerMetadata, inspectWebp, readStickerMetadata } from '../src/web
 
 const account = (balance: number): Account => ({ userId: 'u1', balance, freeToday: 0, plan: false });
 
-test('selo só em quem não tem conta: conta grátis, plano e crédito saem sem', () => {
+test('marca em todo envio grátis, com ou sem conta: só crédito (e o plano antigo) sai sem', () => {
   const account = { userId: 'u', balance: 0, freeToday: 0, plan: false };
   assert.equal(needsWatermark({ kind: 'free', left: 1 }), true);
   assert.equal(needsWatermark({ kind: 'none', hasAccount: false, used: 1 }), true);
-  assert.equal(needsWatermark({ kind: 'free', left: 1, account }), false);
+  assert.equal(needsWatermark({ kind: 'free', left: 1, account }), true);
   assert.equal(needsWatermark({ kind: 'plan', account }), false);
   assert.equal(needsWatermark({ kind: 'credit', account }), false);
 });

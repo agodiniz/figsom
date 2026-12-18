@@ -5,8 +5,7 @@ import { DollarSignIcon } from "@/components/icons/custom"
 import { InstallButton } from "@/components/install/install-button"
 import { CategoryLinks } from "@/components/seo/category-links"
 import { Button } from "@/components/ui/button"
-import { ADS_ENABLED } from "@/lib/ads"
-import { planHref } from "@/lib/plan-options"
+import { creditsHref } from "@/lib/bot-attribution"
 
 export function SiteFooter() {
   return (
@@ -28,16 +27,11 @@ export function SiteFooter() {
             asChild
             className="h-12 w-full bg-[#25D366] px-5 text-[#111B21] hover:bg-[#1ebe5d] sm:h-11 sm:w-auto sm:self-start"
           >
-            <Link href={planHref("perfil")}>
+            <Link href={creditsHref("rodape")}>
               <AnimatedIcon icon={DollarSignIcon} size={18} />
-              Plano Ilimitado
+              Comprar créditos
             </Link>
           </Button>
-          {ADS_ENABLED ? (
-            <Link href={planHref("anuncio")} className="text-sm underline underline-offset-4 opacity-70">
-              Remover anúncios
-            </Link>
-          ) : null}
         </div>
         <nav aria-labelledby="rodape-temas" className="border-t border-white/15 pt-5">
           <p id="rodape-temas" className="mb-3 text-sm font-semibold">

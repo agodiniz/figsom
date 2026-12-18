@@ -53,3 +53,9 @@ export function isBotDown() {
 export function currentBotNumber() {
   return number
 }
+
+/** "Tentar de novo": confere agora, sem esperar a próxima rodada. */
+export function recheckBotStatus() {
+  last = 0
+  run()
+}

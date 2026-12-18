@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
+import { RANKING_TAG } from "@/lib/ranking"
+import { stickerCacheTag } from "@/lib/stickers"
 import { authorKey, trackFeedServer } from "@/lib/analytics-server"
 import { setStickerPrivate } from "@/lib/my-stickers"
 import { json, packFailure, readJson, requireUser, writeLimited } from "@/lib/pack-api"
@@ -25,6 +27,9 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/sti
     revalidatePath("/")
     revalidatePath("/feed")
     revalidatePath("/explorar")
+    revalidateTag(RANKING_TAG, "max")
+    // A página da figurinha sai do cache na hora (privada ou fora do ar não pode continuar aberta).
+    revalidateTag(stickerCacheTag(id), { expire: 0 })
     // Só quando mudou de verdade: tocar de novo em "pública" não publica outra vez.
     if (changed.wasPrivate !== isPrivate) {
       await trackFeedServer(isPrivate ? "feed_figurinha_privada" : "feed_figurinha_publicada", { userId: user.id }, {

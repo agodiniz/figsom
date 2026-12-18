@@ -541,6 +541,19 @@ function WatchSlide({
                       }
                     />
                   )}
+                  {/* /feed/<id>: o HTML do servidor já traz o <video>, para o Google ver que o vídeo é o conteúdo da
+                      página. Sai quando o player reaproveitado carrega. preload="none": não baixa nada a mais. */}
+                  {surface === "pagina_figurinha" && index === 0 && !broken && !(attached && loadedSrc === source) ? (
+                    <video
+                      src={source}
+                      poster={poster}
+                      preload="none"
+                      muted
+                      playsInline
+                      aria-hidden="true"
+                      className="absolute inset-0 size-full object-cover"
+                    />
+                  ) : null}
                   <div
                     ref={videoHostRef}
                     aria-hidden="true"

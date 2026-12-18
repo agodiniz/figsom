@@ -14,7 +14,22 @@ import {
   type ReactionVia,
 } from "@/lib/feed-analytics"
 
-export { ageRange, analyticsPath, videoOrigin } from "@/lib/analytics-shared"
+import { SIGNUP_PLACE_COOKIE } from "@/lib/analytics-shared"
+
+export { ageRange, analyticsPath, MODEL_VERSION, videoOrigin } from "@/lib/analytics-shared"
+
+/**
+ * Guarda por 1 hora de onde abriu o pedido de cadastro, para o servidor pôr `lugar` no cadastro_concluido (o cadastro
+ * por e-mail termina em outra página). Não é dado pessoal: só o nome do lugar.
+ */
+export function rememberSignupPlace(place: string) {
+  if (!/^[a-z0-9_]{1,30}$/.test(place)) return
+  try {
+    document.cookie = `${SIGNUP_PLACE_COOKIE}=${place}; Path=/; Max-Age=3600; SameSite=Lax`
+  } catch {
+    // Sem cookie, o cadastro só vai sem lugar.
+  }
+}
 
 /**
  * Eventos do funil no PostHog, do lado do navegador (os do servidor estão em lib/analytics-server.ts e os do bot em
@@ -29,6 +44,7 @@ export type ClientEvent =
   | "figurinha_falhou"
   | "mp4_baixado"
   | "bot_pedido_aberto"
+  | "envio_retomado"
   | "criar_aberto"
   | "link_enviado"
   | "link_falhou"
@@ -42,10 +58,30 @@ export type ClientEvent =
   | "convite_enviado_whatsapp"
   | "convite_compartilhado"
   | "pacote_compartilhado"
-  | "oferta_mostrada"
   | "preco_mostrado"
-  | "oferta_clicada"
+  | "creditos_visitado"
+  | "pacote_escolhido"
+  | "oferta_creditos_mostrada"
+  | "oferta_creditos_clicada"
   | "oferta_creditos_ignorada"
+  | "cadastro_pedido_ao_enviar"
+  | "cadastro_folha_fechada"
+  | "cadastro_tela_numero_vista"
+  | "cadastro_numero_invalido"
+  | "cadastro_numero_trocado"
+  | "cadastro_esperando_confirmacao"
+  | "whatsapp_aberto"
+  | "whatsapp_nao_abriu"
+  | "whatsapp_codigo_copiado"
+  | "whatsapp_sessao_recebida"
+  | "whatsapp_sessao_nao_recebida"
+  | "bot_fora_do_ar_mostrado"
+  | "whatsapp_codigo_erro"
+  | "whatsapp_codigo_reenviado"
+  | "limite_gratis_mostrado"
+  | "modal_marca_exibido"
+  | "modal_marca_creditos_clicado"
+  | "modal_marca_enviou_com_marca"
   | "convite_conta_mostrado"
   | "convite_conta_clicado"
   | "limite_link_atingido"
@@ -203,15 +239,22 @@ export function resetFeedDepth(surface: FeedSurface) {
 }
 
 /**
+ * Id anônimo do PostHog deste navegador, para ir no corpo de um pedido ao servidor. Existe mesmo sem o aceite da
+ * medição (aí fica só na memória da aba, sem cookie), então é o que liga o evento do servidor à visita.
+ */
+export function posthogBrowserId(): string | undefined {
+  try {
+    return (posthog.__loaded && posthog.get_distinct_id()) || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Contexto que vai no corpo do pedido de reagir, comentar ou denunciar, para o evento do servidor sair igual ao
  * do navegador. `ph`: o id anônimo do PostHog deste navegador, que o servidor usa quando a pessoa não tem conta.
  */
 export function feedRequestContext(spot: FeedSpot | null, via?: ReactionVia): FeedRequestContext {
-  let ph: string | undefined
-  try {
-    if (posthog.__loaded) ph = posthog.get_distinct_id() || undefined
-  } catch {
-    ph = undefined
-  }
+  const ph = posthogBrowserId()
   return { superficie: spot?.superficie ?? "outra", posicao: spot?.posicao ?? null, ...(via ? { via } : {}), ...(ph ? { ph } : {}) }
 }

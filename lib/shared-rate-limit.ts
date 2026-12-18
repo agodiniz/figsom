@@ -42,10 +42,12 @@ export async function limitRequest(
   bucket: string,
   limit: number,
   windowMs: number,
-  options: { userId?: string; message?: string } = {},
+  options: { userId?: string; message?: string; memoryOnly?: boolean } = {},
 ): Promise<NextResponse | null> {
   const key = options.userId ? `${bucket}:user:${options.userId}` : clientKey(request, bucket)
-  const result = await sharedRateLimit(key, limit, windowMs)
+  // memoryOnly: telemetria que o feed manda o tempo todo (vistas, sinais). Passar um pouco do limite só soma contador
+  // a mais, e gravar no banco a cada pedido mantinha o Neon acordado. Dinheiro, login e conteúdo continuam no banco.
+  const result = options.memoryOnly ? rateLimit(key, limit, windowMs) : await sharedRateLimit(key, limit, windowMs)
   if (result.ok) return null
   return NextResponse.json(
     { error: options.message ?? "Calma aí. Espera um pouco e tenta de novo." },

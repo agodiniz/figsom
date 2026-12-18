@@ -54,6 +54,7 @@ export function AuthForm({
   returnTo,
   initialPhone,
   whatsappLink = false,
+  secondary = false,
 }: {
   mode: Mode
   returnTo?: string
@@ -61,6 +62,8 @@ export function AuthForm({
   initialPhone?: string
   /** Veio pelo link de um toque: o link para o outro formulário mantém o "whatsapp=1". */
   whatsappLink?: boolean
+  /** O WhatsApp é o caminho principal da página: o botão do e-mail fica contornado, sem disputar o verde. */
+  secondary?: boolean
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -323,7 +326,7 @@ export function AuthForm({
       ) : null}
 
       <div className="grid gap-3">
-        <Button type="submit" className="h-12 w-full text-base" disabled={loading} aria-busy={loading}>
+        <Button type="submit" variant={secondary ? "outline" : "default"} className="h-12 w-full text-base" disabled={loading} aria-busy={loading}>
           {loading ? <Spinner /> : null}
           {loading ? (signingUp ? "Criando sua conta…" : "Entrando…") : signingUp ? "Criar conta" : "Entrar"}
         </Button>

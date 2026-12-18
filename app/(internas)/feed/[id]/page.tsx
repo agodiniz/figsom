@@ -3,9 +3,10 @@ import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { FeedOpened } from "@/components/feed/feed-opened"
 import { FeedWatchPage } from "@/components/feed/feed-watch-page"
+import { ResumeSendSheet } from "@/components/share/resume-send"
 import { getPublicSticker, listStickers } from "@/lib/stickers"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
-import { isIndexableSticker, jsonLdScript, stickerDescription, stickerJsonLd } from "@/lib/seo"
+import { jsonLdScript, stickerDescription, stickerJsonLd, stickerName } from "@/lib/seo"
 import { SITE_URL } from "@/lib/site-url"
 
 // Rota dinâmica: o cabeçalho lê o caminho, então ela renderiza na hora do pedido (como /pacotes/[id]).
@@ -17,15 +18,14 @@ const STICKER_ID = /^[A-Za-z0-9-]{8,64}$/
 export async function generateMetadata({ params }: PageProps<"/feed/[id]">): Promise<Metadata> {
   const { id } = await params
   const sticker = STICKER_ID.test(id) ? await getPublicSticker(id) : null
-  if (!sticker) return { title: "Figurinha não encontrada · Figurinhas com áudio", robots: { index: false } }
-  const title = sticker.title?.trim() || "Figurinha com áudio"
+  // Sem a figurinha pública: não existe ou é privada (a dona vê a página, mas a prévia do link não mostra nada).
+  if (!sticker) return { title: "Figurinha com áudio · Figurinhas com áudio", robots: { index: false } }
+  const title = stickerName(sticker)
   const description = stickerDescription(sticker)
   return {
     title: `${title} · Figurinha com áudio para WhatsApp`,
     description,
     alternates: { canonical: `/feed/${sticker.id}` },
-    // Sem nome, a página não tem o que mostrar na busca: fica fora do índice, mas os links dela seguem valendo.
-    ...(isIndexableSticker(sticker) ? {} : { robots: { index: false, follow: true } }),
     // A capa quadrada aparece na prévia do link no WhatsApp.
     openGraph: { title, description, images: [{ url: sticker.thumbnailUrl, width: 512, height: 512, alt: title }] },
     twitter: { card: "summary", title, description, images: [sticker.thumbnailUrl] },
@@ -65,6 +65,8 @@ async function StickerWatch({ params }: { params: Promise<{ id: string }> }) {
         dangerouslySetInnerHTML={{ __html: jsonLdScript(stickerJsonLd(sticker, `${SITE_URL}/feed/${sticker.id}`)) }}
       />
       <FeedWatchPage stickers={[sticker, ...rest]} nextCursor={page.nextCursor} />
+      {/* Quem tocou em receber sem conta volta do login para cá: o envio continua sozinho. */}
+      <ResumeSendSheet stickerId={sticker.id} title={sticker.title ?? ""} />
     </>
   )
 }
