@@ -1,26 +1,19 @@
 # Backup do banco
 
-Todo dia às 03:30 (Brasília) o workflow **Backup do banco** (`.github/workflows/backup-banco.yml`) faz um `pg_dump` do
-Neon, criptografa com a senha `BACKUP_PASSPHRASE` e guarda como artefato do GitHub Actions por 30 dias. Ficam de fora
-só os dados de `feed_sessions`, `rate_limits` e `rateLimit`, que se refazem sozinhos.
+O backup fica no próprio Neon (projeto figsom-db, branch main > **Backup & Restore**):
 
-## Configurar (uma vez)
-
-Em **Settings > Secrets and variables > Actions** do repositório:
-
-- `BACKUP_DATABASE_URL`: a conexão do Neon com o host **sem** `-pooler`.
-- `BACKUP_PASSPHRASE`: uma senha longa (`openssl rand -base64 32`). Guarde também no gerenciador de senhas: sem ela,
-  o backup não abre.
-- `NEON_API_KEY`: para o alerta de uso (`.github/workflows/uso-neon.yml`).
-
-Depois, rode o workflow uma vez à mão (**Actions > Backup do banco > Run workflow**) para conferir.
+- **Snapshots:** um por dia às 00:00 UTC (21:00 em Brasília), apagados depois de 14 dias. Dá para criar um na hora
+  no botão **Create**, por exemplo antes de uma migração grande.
+- **Histórico:** qualquer momento das últimas 6 horas pode ser restaurado (Restore from history).
 
 ## Restaurar
 
-1. Baixe o artefato `banco-AAAA-MM-DD` na execução do workflow e descompacte o zip.
-2. Abra: `gpg --decrypt banco-AAAA-MM-DD.dump.gpg > banco.dump` (pede a senha).
-3. Restaure num banco vazio (de preferência um branch novo no Neon, para conferir antes):
-   `pg_restore --no-owner --no-privileges -d "$DESTINO_DATABASE_URL" banco.dump`
+1. Em Backup & Restore, escolha o snapshot (ou o horário, no histórico) e use **Preview data** para conferir antes.
+2. **Restore** volta a branch main para aquele ponto. O que foi gravado depois se perde: se houver dúvida, restaure
+   primeiro numa branch nova (Restore > em outra branch) e copie só o que faltar.
 
-O `pg_restore` precisa ser da versão 18 ou mais nova (a do servidor). Sem ele instalado:
-`docker run --rm -i -e DESTINO_DATABASE_URL postgres:18 sh -c 'pg_restore --no-owner --no-privileges -d "$DESTINO_DATABASE_URL"' < banco.dump`
+## Uso do banco
+
+O workflow **Uso do Neon** (`.github/workflows/uso-neon.yml`) confere todo dia o consumo do mês e falha (manda e-mail)
+quando a projeção passa do orçamento de US$ 16. Ele precisa do segredo `NEON_API_KEY` no repositório (Settings >
+Secrets and variables > Actions), criado em Neon > Organization settings > API keys.
