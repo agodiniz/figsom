@@ -222,6 +222,9 @@ function createAuth(url: string) {
         "/send-verification-email": { window: 60 * 60, max: 5 },
         "/whatsapp/enter": { window: 10 * 60, max: 10 },
         "/whatsapp/handoff": { window: 10 * 60, max: 20 },
+        // Só lê a sessão e roda em toda página (useSession), até para quem não tem conta: com o limite no banco, cada
+        // visita gravava uma linha em rateLimit e o Neon não dormia. Não há o que chutar aqui.
+        "/get-session": false,
       },
     },
     advanced: {

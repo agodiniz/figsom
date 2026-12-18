@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   await io()
   const foreign = crossSite(request)
   if (foreign) return foreign
-  const limited = await limitRequest(request, "sticker-signals", 60, 60 * 1000)
+  const limited = await limitRequest(request, "sticker-signals", 60, 60 * 1000, { memoryOnly: true })
   if (limited) return limited
 
   let body: unknown
