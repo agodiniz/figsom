@@ -3,12 +3,16 @@
  * erro quando a projeção passa dos limites abaixo: no GitHub Actions (.github/workflows/uso-neon.yml) isso vira um
  * e-mail. Também dá para rodar à mão: NEON_API_KEY=... NEON_PROJECT_ID=... node scripts/uso-neon.mjs
  *
- * Os limites ficam abaixo do que o projeto gastava antes dos cortes de dez/2026 (cerca de 160 CU-h e 9 GB por mês):
- * passar deles é sinal de que algo novo está lendo demais do banco.
+ * O teto de gasto é US$ 16 por mês (Neon > Billing > Spending limit, que só manda e-mail ao chegar em 80% e 100%).
+ * Este alerta avisa antes, pela projeção: no plano Launch o compute custa US$ 0,106 por CU-hora, então US$ 16 são
+ * cerca de 150 CU-h. A transferência está incluída no Launch (500 GB), mas passar de 3 GB no mês é sinal de que algo
+ * novo está lendo demais do banco, como o ranking do feed em dez/2026 (9 GB).
  */
+const COMPUTE_USD_PER_CU_HOUR = 0.106
+const BUDGET_USD = Number(process.env.NEON_ALERT_BUDGET_USD) || 16
 const LIMITS = {
-  /** CU-hora no mês. Com o compute fixo em 0,25 CU, o mês inteiro ligado dá 186. */
-  computeHours: Number(process.env.NEON_ALERT_CU_HOURS) || 120,
+  /** CU-hora no mês que cabem no orçamento. Com o compute fixo em 0,25 CU, o mês inteiro ligado dá 186. */
+  computeHours: Math.floor(BUDGET_USD / COMPUTE_USD_PER_CU_HOUR),
   /** Transferência no mês, em GB. */
   transferGb: Number(process.env.NEON_ALERT_TRANSFER_GB) || 3,
 }
@@ -54,6 +58,8 @@ const lines = [
   "| Item | Até agora | Projeção no mês | Limite |",
   "| --- | ---: | ---: | ---: |",
   ...rows.map(([name, used, projected, limit]) => `| ${name} | ${used.toFixed(2)} | ${projected.toFixed(2)} | ${limit} |`),
+  "",
+  `Compute projetado: US$ ${((computeHours / elapsed) * COMPUTE_USD_PER_CU_HOUR).toFixed(2)} de US$ ${BUDGET_USD}.`,
 ]
 console.log(lines.join("\n"))
 if (process.env.GITHUB_STEP_SUMMARY) {

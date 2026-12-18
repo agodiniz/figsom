@@ -1,6 +1,7 @@
 # Alerta de uso do Neon: todo dia confere o consumo do mês e falha quando a projeção para o fim do mês passa do
-# combinado. Quando um workflow agendado falha, o GitHub manda e-mail para quem mexeu por último no agendamento
-# (configurável em github.com/settings/notifications).
+# orçamento de US$ 16 (o limite de gasto do Neon só avisa quando já chegou em 80%). Quando um workflow agendado
+# falha, o GitHub manda e-mail para quem mexeu por último no agendamento (configurável em
+# github.com/settings/notifications).
 #
 # Segredo do repositório: NEON_API_KEY (Neon > Organization settings > API keys). Só leitura do projeto já basta.
 name: Uso do Neon
