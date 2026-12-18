@@ -34,6 +34,7 @@ import { formatBRL } from "@/lib/format"
 import { savePendingSticker } from "@/lib/pending-sticker"
 import { openConfirmPrompt } from "@/lib/phone-status"
 import { readQuotaConfig } from "@/lib/quota-config"
+import { withResumeSend } from "@/lib/resume-send"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { whatsappEntryEnabled } from "@/lib/whatsapp-entry"
 
@@ -95,6 +96,7 @@ export function useBotRequest({
   lugar,
   downloadHref,
   claim,
+  returnTo: origin,
   onOpen,
 }: {
   stickerId: string | null
@@ -103,6 +105,8 @@ export function useBotRequest({
   downloadHref?: string
   /** Segredo da figurinha publicada sem conta, para ela ir para a conta criada aqui. */
   claim?: string | null
+  /** Para onde voltar depois de entrar, se o link abrir em outro navegador. Padrão: a figurinha no feed. */
+  returnTo?: string
   onOpen?: () => void
 }) {
   const { quota, reason, config, requests, userId } = useCreateQuota()
@@ -157,8 +161,9 @@ export function useBotRequest({
   let sheet: ReactNode = null
   const accountCopy = guestLimitCopy(config.guestPerDay, config.accountPerDay)
   if (stickerId && (needsAccount || entryOpen)) {
-    // A folha só escolhe o jeito de entrar; o cadastro pelo WhatsApp segue em tela cheia e volta para a figurinha.
-    const returnTo = `/feed/${stickerId}`
+    // A folha só escolhe o jeito de entrar; o cadastro pelo WhatsApp segue em tela cheia e volta para onde a pessoa
+    // tocou, com o envio continuando sozinho (lib/resume-send.ts).
+    const returnTo = withResumeSend(origin ?? `/feed/${stickerId}`)
     sheet = whatsappEntryEnabled() ? (
       <WhatsappEntrySheet
         open={entryOpen}

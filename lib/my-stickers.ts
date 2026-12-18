@@ -24,6 +24,18 @@ export async function listMyStickers(userId: string): Promise<Sticker[]> {
   return (rows as Parameters<typeof mapSticker>[0][]).map((row) => ({ ...mapSticker(row), isMine: true }))
 }
 
+/** Uma figurinha do próprio usuário, pública ou privada (a figurinha pronta de /criar?pronta=<id>). */
+export async function getMySticker(userId: string, stickerId: string): Promise<Sticker | null> {
+  const rows = await db()`
+    SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "isPrivate", "hiddenAt", "userId"
+    FROM stickers
+    WHERE id = ${stickerId} AND "userId" = ${userId}
+    LIMIT 1
+  `
+  const row = (rows as Parameters<typeof mapSticker>[0][])[0]
+  return row ? { ...mapSticker(row), isMine: true } : null
+}
+
 /**
  * Muda a visibilidade. Null quando a figurinha não existe ou é de outra pessoa; senão, a visibilidade de antes
  * (`wasPrivate`), a categoria e a duração, para o evento de publicar ou tirar do feed.

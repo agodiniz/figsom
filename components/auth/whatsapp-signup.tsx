@@ -18,6 +18,7 @@ import { cheapestOfferLabel } from "@/lib/credit-packages"
 import { displayPhone } from "@/lib/phone-code"
 import { readQuotaConfig } from "@/lib/quota-config"
 import { formatPhone, normalizePhone, PHONE_MESSAGES, phoneProblem } from "@/lib/signup-rules"
+import { withoutResumeSend } from "@/lib/resume-send"
 import { soundStickerChatHref } from "@/lib/whatsapp-bot"
 import { LOGIN_CODE_PREFIX, type LoginRequestState } from "@/lib/whatsapp-entry"
 import {
@@ -785,7 +786,8 @@ function Activated({ stickerId, returnTo }: { stickerId: string; returnTo: strin
             </Button>
           ) : null}
           <Button asChild variant="outline" className="h-12 w-full text-base">
-            <Link href={returnTo}>Voltar para a figurinha</Link>
+            {/* O receber já está logo acima: voltar não manda de novo sozinho. */}
+            <Link href={withoutResumeSend(returnTo)}>Voltar para a figurinha</Link>
           </Button>
         </>
       }

@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { FeedOpened } from "@/components/feed/feed-opened"
 import { FeedWatchPage } from "@/components/feed/feed-watch-page"
+import { ResumeSendSheet } from "@/components/share/resume-send"
 import { getPublicSticker, listStickers } from "@/lib/stickers"
 import { readFeedViewer } from "@/lib/seen-stickers-server"
 import { jsonLdScript, stickerDescription, stickerJsonLd, stickerName } from "@/lib/seo"
@@ -64,6 +65,8 @@ async function StickerWatch({ params }: { params: Promise<{ id: string }> }) {
         dangerouslySetInnerHTML={{ __html: jsonLdScript(stickerJsonLd(sticker, `${SITE_URL}/feed/${sticker.id}`)) }}
       />
       <FeedWatchPage stickers={[sticker, ...rest]} nextCursor={page.nextCursor} />
+      {/* Quem tocou em receber sem conta volta do login para cá: o envio continua sozinho. */}
+      <ResumeSendSheet stickerId={sticker.id} title={sticker.title ?? ""} />
     </>
   )
 }

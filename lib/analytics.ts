@@ -40,6 +40,7 @@ export type ClientEvent =
   | "figurinha_falhou"
   | "mp4_baixado"
   | "bot_pedido_aberto"
+  | "envio_retomado"
   | "criar_aberto"
   | "link_enviado"
   | "link_falhou"
