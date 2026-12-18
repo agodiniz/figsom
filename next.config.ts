@@ -81,11 +81,8 @@ const nextConfig: NextConfig = {
     formats: ["image/webp"],
     minimumCacheTTL: 31536000,
   },
-  experimental: {
-    // CSS no <head> em vez de <link>: o Tailwind gera pouco CSS, e quem chega pela busca não tem nada em cache.
-    // Tira a folha de estilo do caminho que bloqueia a primeira pintura.
-    inlineCss: true,
-  },
+  // Sem experimental.inlineCss: o CSS do site tem ~117 KB e ia três vezes em cada página (no <head> e duas no RSC),
+  // ~350 KB por resposta, e estourou o Fast Origin Transfer da Vercel. Em <link>, a CDN e o navegador guardam o arquivo.
   poweredByHeader: false,
   // O PostHog chama /ingest/... com barra no fim; sem isto o Next redirecionaria e quebraria o envio.
   skipTrailingSlashRedirect: true,
