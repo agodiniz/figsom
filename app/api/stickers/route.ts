@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
-import { io, revalidatePath } from "next/cache"
+import { io, revalidatePath, revalidateTag } from "next/cache"
+import { RANKING_TAG } from "@/lib/ranking"
 import { getCurrentUser } from "@/lib/auth"
 import { getSql } from "@/lib/db"
 import { authorKey, posthogVisitor, trackFeedServer } from "@/lib/analytics-server"
@@ -278,6 +279,7 @@ export async function POST(request: Request) {
         revalidatePath("/")
         revalidatePath("/feed")
         revalidatePath("/explorar")
+        revalidateTag(RANKING_TAG, "max")
       } catch (error) {
         console.error("revalidate failed", safeErrorMessage(error))
       }

@@ -193,3 +193,31 @@ test("no Explorar, o que está em alta pesa mais que no feed", () => {
   assert.ok(gainFeed > 1)
   assert.ok(gainExplore > gainFeed)
 })
+
+test("applyViewer marca o que é de quem vê e tira as excluídas", async () => {
+  const { applyViewer } = await import("../lib/feed-ranking.ts")
+  const base = [1, 2, 3, 4].map((n) => ({
+    id: ID(n),
+    category: "memes",
+    creator: n === 4 ? "eu" : `c${n}`,
+    house: false,
+    createdAt: 0,
+    quality: 1,
+    exposure: 0,
+    trend: 0,
+    tags: [],
+  }))
+  const out = applyViewer(
+    base,
+    { userId: "eu", seen: [ID(1).slice(0, 8)] },
+    { followed: ["c2"], viewed: [], skipped: [ID(2)], sent: [ID(3)] },
+    [ID(3)],
+  )
+  assert.deepEqual(out.map((item) => item.id), [ID(1), ID(2), ID(4)])
+  // O cookie guarda os 8 primeiros caracteres: todas as ID(n) daqui começam iguais, então todas contam como vistas.
+  assert.equal(out[0].seen, true)
+  assert.equal(out[1].followed, true)
+  assert.equal(out[1].skipped, true)
+  assert.equal(out[2].mine, true)
+  assert.equal(out[0].followed, false)
+})

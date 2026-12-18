@@ -1,21 +1,42 @@
+import { cacheLife, cacheTag } from "next/cache"
 import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { TASTE_REACTIONS } from "@/lib/reactions"
 import { SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
-import { EMPTY_TASTE, rankFeed, tasteFor, type Candidate, type RankMode, type Taste } from "@/lib/feed-ranking"
+import {
+  applyViewer,
+  EMPTY_TASTE,
+  EMPTY_VIEWER_SIGNALS,
+  rankFeed,
+  tasteFor,
+  type BaseCandidate,
+  type RankMode,
+  type Taste,
+  type ViewerSignals,
+} from "@/lib/feed-ranking"
 
 type Sql = NonNullable<ReturnType<typeof getSql>>
 
 /** De quanto em quanto tempo a nota das figurinhas é recalculada. */
-const REFRESH_MINUTES = 10
+const REFRESH_MINUTES = 30
+/**
+ * De quanto em quanto tempo cada instância do servidor pergunta ao banco se já está na hora de recalcular. Sem isso,
+ * toda página do feed fazia um UPDATE no ranking_state só para descobrir que não era a hora.
+ */
+const CHECK_MINUTES = 5
 /** Meia-vida dos sinais na nota (dias): o que aconteceu há 14 dias pesa metade. */
 const HALF_LIFE_DAYS = 14
 /** Aparições "de mentira" que toda figurinha começa tendo, com a média do site: segura quem tem pouco dado. */
 const PRIOR_EXPOSURE = 20
-/** Figurinhas guardadas na ordem de cada visita. Passando disso, monta outra sem as que já foram. */
-export const SESSION_SIZE = 600
-/** Candidatas lidas do banco por visita. */
+/**
+ * Figurinhas guardadas na ordem de cada visita (10 páginas). Passando disso, monta outra sem as que já foram. Era 600:
+ * quase ninguém passa da terceira página, e cada visita gravava e relia 24 KB no banco.
+ */
+export const SESSION_SIZE = 240
+/** Candidatas da lista em cache (rankingBase). */
 const MAX_CANDIDATES = 2000
+/** Tag da lista em cache: quem publica, esconde ou apaga figurinha chama revalidateTag com ela. */
+export const RANKING_TAG = "ranking"
 
 const DECAY = Math.LN2 / HALF_LIFE_DAYS
 
@@ -29,7 +50,12 @@ export const POINTS = { send: 4, pack: 3, tasteReaction: 2, reaction: 1, comment
  * Recalcula a nota de todas as figurinhas públicas, se a última tem mais de REFRESH_MINUTES. Uma instância só faz
  * por vez: quem consegue mudar a data do ranking_state é quem calcula. Erro aqui nunca quebra o feed.
  */
+let nextCheckAt = 0
+
 export async function maybeRefreshScores() {
+  const now = Date.now()
+  if (now < nextCheckAt) return
+  nextCheckAt = now + CHECK_MINUTES * 60_000
   const sql = getSql()
   if (!sql) return
   try {
@@ -110,26 +136,15 @@ export async function refreshScores(sql: Sql) {
     ON CONFLICT ("stickerId") DO UPDATE SET
       exposure = excluded.exposure, points = excluded.points, quality = excluded.quality,
       trend = excluded.trend, "updatedAt" = excluded."updatedAt"
+    -- Só regrava a nota que mudou de verdade (mais de 1%): o decaimento mexe em todas um pouquinho a cada rodada, e
+    -- regravar as 2.000 linhas a cada 10 minutos dava mais de um milhão de updates por mês.
+    WHERE abs(sticker_scores.quality - excluded.quality) > 0.01 * greatest(abs(excluded.quality), 0.0001)
+      OR abs(sticker_scores.trend - excluded.trend) > greatest(0.01 * abs(excluded.trend), 0.01)
+      OR abs(sticker_scores.exposure - excluded.exposure) > greatest(0.01 * abs(excluded.exposure), 0.5)
   `
   // Limpeza: sinais velhos e visitas de mais de um dia.
   await sql`DELETE FROM sticker_signals_daily WHERE day < CURRENT_DATE - 120`
   await sql`DELETE FROM feed_sessions WHERE "createdAt" < now() - interval '1 day'`
-}
-
-type CandidateRow = {
-  id: string
-  category: string | null
-  userId: string | null
-  house: boolean
-  createdAt: string | Date
-  quality: number | string
-  exposure: number | string
-  trend: number | string
-  followed: boolean
-  seen: boolean
-  tags: string[] | null
-  sent: boolean
-  skipped: boolean
 }
 
 export type Viewer = { userId: string | null; seen: string[] }
@@ -193,56 +208,73 @@ export async function loadTaste(sql: Sql, userId: string | null): Promise<Taste>
   return taste
 }
 
-/** As figurinhas públicas que podem entrar no feed, com a nota e o que quem vê já fez com elas. */
-export async function loadCandidates(sql: Sql, viewer: Viewer, exclude: string[]): Promise<Candidate[]> {
+type BaseRow = [string, string | null, string | null, boolean, number | string, number, number, number, string[] | null]
+
+/**
+ * As figurinhas públicas que podem entrar no feed, com a nota, sem nada de quem vê. Fica no cache compartilhado da
+ * Vercel ("use cache: remote") por até 15 minutos, junto com a frequência do recálculo das notas: antes, cada visita
+ * lia essas ~2.000 linhas do banco (uns 450 KB) e isso era quase toda a transferência do Neon. Vem como uma linha só,
+ * em arrays sem nome de coluna, para pesar menos quando o cache renova.
+ */
+export async function rankingBase(): Promise<BaseCandidate[]> {
+  "use cache: remote"
+  cacheLife({ stale: 300, revalidate: 900, expire: 3600 })
+  cacheTag(RANKING_TAG)
+  const sql = getSql()
+  if (!sql) return []
   const rows = (await sql`
-    SELECT s.id, s.category, s."userId",
-      (s."userId" IS NULL AND s."sourceUrl" IS NOT NULL) AS house,
-      s."createdAt",
-      coalesce(sc.quality, st.prior) AS quality,
-      coalesce(sc.exposure, 0) AS exposure,
-      coalesce(sc.trend, 0) AS trend,
-      (${viewer.userId}::text IS NOT NULL AND s."userId" IS NOT NULL AND EXISTS (
-        SELECT 1 FROM follows f WHERE f."followerId" = ${viewer.userId} AND f."followedId" = s."userId"
-      )) AS followed,
-      (lower(left(s.id, 8)) = ANY(${viewer.seen}::text[]) OR v."stickerId" IS NOT NULL) AS seen,
-      coalesce(v.skipped, false) AS skipped,
-      (${viewer.userId}::text IS NOT NULL AND EXISTS (
-        SELECT 1 FROM sticker_sends ss WHERE ss."userId" = ${viewer.userId} AND ss."stickerId" = s.id
-      )) AS sent,
-      CASE WHEN s.title LIKE '%#%' THEN ARRAY(
-        SELECT DISTINCT m[1] FROM regexp_matches(translate(lower(s.title), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}), '#([a-z0-9_]{2,40})', 'g') AS m
-      ) END AS tags
-    FROM stickers s
-    LEFT JOIN sticker_scores sc ON sc."stickerId" = s.id
-    LEFT JOIN sticker_views v ON v."userId" = ${viewer.userId}::text AND v."stickerId" = s.id
-    CROSS JOIN ranking_state st
-    WHERE st.id = 1 AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
-      AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
-      AND NOT (s.id = ANY(${exclude}::text[]))
-    ORDER BY coalesce(sc.quality, st.prior) DESC, s."createdAt" DESC
-    LIMIT ${MAX_CANDIDATES}
-  `) as CandidateRow[]
-  return rows.map((row) => ({
-    id: row.id,
-    category: row.category,
-    creator: row.userId,
-    house: row.house === true,
-    createdAt: new Date(row.createdAt).getTime() || 0,
-    quality: Number(row.quality) || 0,
-    exposure: Number(row.exposure) || 0,
-    trend: Number(row.trend) || 0,
-    followed: row.followed === true,
-    seen: row.seen === true,
-    mine: viewer.userId !== null && row.userId === viewer.userId,
-    sent: row.sent === true,
-    skipped: row.skipped === true,
-    tags: row.tags ?? [],
-    categoryTaste: 0,
+    SELECT coalesce(json_agg(json_build_array(
+      c.id, c.category, c."userId", c.house, c.created, c.quality, c.exposure, c.trend, c.tags
+    ) ORDER BY c.quality DESC, c.created DESC), '[]'::json) AS list
+    FROM (
+      SELECT s.id, s.category, s."userId",
+        (s."userId" IS NULL AND s."sourceUrl" IS NOT NULL) AS house,
+        (extract(epoch FROM s."createdAt") * 1000)::bigint AS created,
+        round(coalesce(sc.quality, st.prior)::numeric, 6)::float8 AS quality,
+        round(coalesce(sc.exposure, 0)::numeric, 2)::float8 AS exposure,
+        round(coalesce(sc.trend, 0)::numeric, 3)::float8 AS trend,
+        CASE WHEN s.title LIKE '%#%' THEN ARRAY(
+          SELECT DISTINCT m[1] FROM regexp_matches(translate(lower(s.title), ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}), '#([a-z0-9_]{2,40})', 'g') AS m
+        ) END AS tags
+      FROM stickers s
+      LEFT JOIN sticker_scores sc ON sc."stickerId" = s.id
+      CROSS JOIN ranking_state st
+      WHERE st.id = 1 AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
+        AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
+      ORDER BY coalesce(sc.quality, st.prior) DESC, s."createdAt" DESC
+      LIMIT ${MAX_CANDIDATES}
+    ) AS c
+  `) as { list: BaseRow[] }[]
+  return (rows[0]?.list ?? []).map(([id, category, creator, house, created, quality, exposure, trend, tags]) => ({
+    id,
+    category,
+    creator,
+    house: house === true,
+    createdAt: Number(created) || 0,
+    quality: Number(quality) || 0,
+    exposure: Number(exposure) || 0,
+    trend: Number(trend) || 0,
+    tags: tags ?? [],
   }))
 }
 
-/** Monta e guarda a ordem de uma visita. Devolve os ids (pode ser vazio). */
+/** O que a conta já fez: quem segue, as que viu, pulou e mandou. Só ids, numa consulta. Sem conta, nada. */
+export async function loadViewerSignals(sql: Sql, userId: string | null): Promise<ViewerSignals> {
+  if (!userId) return EMPTY_VIEWER_SIGNALS
+  const rows = (await sql`
+    SELECT
+      coalesce((SELECT array_agg("followedId") FROM follows WHERE "followerId" = ${userId}), '{}') AS followed,
+      coalesce((SELECT array_agg("stickerId") FROM sticker_views WHERE "userId" = ${userId}), '{}') AS viewed,
+      coalesce((SELECT array_agg("stickerId") FROM sticker_views WHERE "userId" = ${userId} AND skipped), '{}') AS skipped,
+      coalesce((SELECT array_agg(DISTINCT "stickerId") FROM sticker_sends WHERE "userId" = ${userId}), '{}') AS sent
+  `) as ViewerSignals[]
+  return rows[0] ?? EMPTY_VIEWER_SIGNALS
+}
+
+/**
+ * Monta e guarda a ordem de uma visita. Devolve os ids (pode ser vazio). Para quem não tem conta, o banco só recebe
+ * o INSERT da visita: a lista vem do cache e as vistas vêm do cookie.
+ */
 export async function buildSession(
   sql: Sql,
   session: string,
@@ -250,8 +282,15 @@ export async function buildSession(
   exclude: string[],
   mode: RankMode = "feed",
 ): Promise<string[]> {
-  const [taste, loaded] = await Promise.all([loadTaste(sql, viewer.userId), loadCandidates(sql, viewer, exclude)])
-  const candidates = loaded.map((candidate) => ({ ...candidate, ...tasteFor(taste, candidate) }))
+  const [taste, base, signals] = await Promise.all([
+    loadTaste(sql, viewer.userId),
+    rankingBase(),
+    loadViewerSignals(sql, viewer.userId),
+  ])
+  const candidates = applyViewer(base, viewer, signals, exclude).map((candidate) => ({
+    ...candidate,
+    ...tasteFor(taste, candidate),
+  }))
   const ids = rankFeed(candidates, session, SESSION_SIZE, { mode })
   await sql`INSERT INTO feed_sessions (id, ids) VALUES (${session}, ${ids}::text[]) ON CONFLICT (id) DO UPDATE SET ids = excluded.ids, "createdAt" = now()`
   return ids

@@ -300,6 +300,49 @@ export function signalFromEvent(event: string, extras: Record<string, unknown> |
   return null
 }
 
+/**
+ * A parte da candidata que não depende de quem vê: o servidor guarda a lista inteira em cache (lib/ranking.ts) e só
+ * junta o que é de quem vê (applyViewer). Assim a visita não lê as ~2.000 figurinhas do banco.
+ */
+export type BaseCandidate = Pick<Candidate, "id" | "category" | "creator" | "house" | "createdAt" | "quality" | "exposure" | "trend" | "tags">
+
+/** O que o banco sabe de quem vê (só com conta): quem segue, o que já viu, pulou e mandou. */
+export type ViewerSignals = { followed: string[]; viewed: string[]; skipped: string[]; sent: string[] }
+
+export const EMPTY_VIEWER_SIGNALS: ViewerSignals = { followed: [], viewed: [], skipped: [], sent: [] }
+
+/**
+ * Candidatas de quem vê: a lista do cache sem as `exclude`, marcando seguidas, vistas (cookie do aparelho, com os 8
+ * primeiros caracteres do id, ou sticker_views da conta), puladas, enviadas e as da própria conta.
+ */
+export function applyViewer(
+  base: BaseCandidate[],
+  viewer: { userId: string | null; seen: string[] },
+  signals: ViewerSignals,
+  exclude: string[] = [],
+): Candidate[] {
+  const excluded = new Set(exclude)
+  const seenPrefixes = new Set(viewer.seen.map((item) => item.toLowerCase()))
+  const followed = new Set(signals.followed)
+  const viewed = new Set(signals.viewed)
+  const skipped = new Set(signals.skipped)
+  const sent = new Set(signals.sent)
+  const out: Candidate[] = []
+  for (const item of base) {
+    if (excluded.has(item.id)) continue
+    out.push({
+      ...item,
+      followed: item.creator !== null && followed.has(item.creator),
+      seen: seenPrefixes.has(item.id.slice(0, 8).toLowerCase()) || viewed.has(item.id),
+      skipped: skipped.has(item.id),
+      sent: sent.has(item.id),
+      mine: viewer.userId !== null && item.creator === viewer.userId,
+      categoryTaste: 0,
+    })
+  }
+  return out
+}
+
 /** Cursor do feed ranqueado: a visita (feed_sessions) e onde a próxima página começa. */
 const SESSION_ID = /^[a-z0-9]{16}$/
 

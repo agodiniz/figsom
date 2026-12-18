@@ -1,5 +1,6 @@
 import { after } from "next/server"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
+import { RANKING_TAG } from "@/lib/ranking"
 import { getCurrentUser } from "@/lib/auth"
 import { hoursSince, trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { getSql } from "@/lib/db"
@@ -70,6 +71,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
         revalidatePath("/")
         revalidatePath("/feed")
         revalidatePath("/explorar")
+        revalidateTag(RANKING_TAG, "max")
       } catch (error) {
         console.error("revalidate failed", safeErrorMessage(error))
       }
