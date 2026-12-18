@@ -1,6 +1,6 @@
 import { after } from "next/server"
 import { unstable_rethrow } from "next/navigation"
-import { io } from "next/cache"
+import { cacheLife, cacheTag, io } from "next/cache"
 import { getSql } from "@/lib/db"
 import { safeErrorMessage } from "@/lib/sanitize"
 import { isCategory, likePattern, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/categories"
@@ -11,7 +11,7 @@ import { tagCategory } from "@/lib/tags"
 import { isReaction, parseReactionList, TOP_REACTIONS, type Reaction } from "@/lib/reactions"
 import type { GalleryFilters, GalleryResult, Sticker } from "@/lib/types"
 import { decodeRankedCursor, encodeRankedCursor, newSessionId } from "@/lib/feed-ranking"
-import { buildSession, maybeRefreshScores, readSession, SESSION_SIZE } from "@/lib/ranking"
+import { buildSession, maybeRefreshScores, RANKING_TAG, readSession, SESSION_SIZE } from "@/lib/ranking"
 
 type StickerRow = {
   id: string
@@ -218,20 +218,8 @@ export const TRENDING_LIMIT = 12
  */
 export async function listTrendingStickers(limit = TRENDING_LIMIT): Promise<Sticker[]> {
   await io()
-  const sql = getSql()
-  if (!sql) return []
   try {
-    const rows = (await sql`
-      SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s."sealedUrl", s.duration, s."createdAt",
-        s.category, s."userId"
-      FROM sticker_scores sc
-      JOIN stickers s ON s.id = sc."stickerId"
-      WHERE sc.trend >= 1 AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
-        AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
-      ORDER BY sc.trend DESC, sc.quality DESC, s.id
-      LIMIT ${limit}
-    `) as StickerRow[]
-    return rows.map(mapSticker)
+    return await cachedTrendingStickers(limit)
   } catch (error) {
     unstable_rethrow(error)
     console.error("listTrendingStickers failed", safeErrorMessage(error))
@@ -239,29 +227,70 @@ export async function listTrendingStickers(limit = TRENDING_LIMIT): Promise<Stic
   }
 }
 
+/** A fileira "Em alta agora" é igual para todo mundo: fica no cache compartilhado e renova junto com as notas. */
+async function cachedTrendingStickers(limit: number): Promise<Sticker[]> {
+  "use cache: remote"
+  cacheLife({ stale: 300, revalidate: 900, expire: 3600 })
+  cacheTag(RANKING_TAG)
+  const sql = getSql()
+  if (!sql) return []
+  const rows = (await sql`
+    SELECT s.id, s.title, s."thumbnailUrl", s."videoUrl", s."whatsappUrl", s."sealedUrl", s.duration, s."createdAt",
+      s.category, s."userId"
+    FROM sticker_scores sc
+    JOIN stickers s ON s.id = sc."stickerId"
+    WHERE sc.trend >= 1 AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
+      AND s."videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
+    ORDER BY sc.trend DESC, sc.quality DESC, s.id
+    LIMIT ${limit}
+  `) as StickerRow[]
+  return rows.map(mapSticker)
+}
+
 /** Uma figurinha do feed público, para /feed/[id]. Privada, fora do ar ou inexistente: null. */
 export async function getPublicSticker(id: string, viewer: string | null = null): Promise<Sticker | null> {
   await io()
-  const sql = getSql()
-  if (!sql) return null
   try {
-    const rows = (await sql`
-      SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "userId",
-        ${stickerStatsColumns(sql, sql`stickers.id`, viewer)}
-      FROM stickers
-      WHERE id = ${id} AND "hiddenAt" IS NULL
-        -- A privada só abre para a dona: depois de entrar pelo WhatsApp, a volta é para a página da figurinha.
-        AND (NOT "isPrivate" OR ("userId" IS NOT NULL AND "userId" = ${viewer}))
-        AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
-      LIMIT 1
-    `) as StickerRow[]
-    if (!rows[0]) return null
-    return mapSticker(rows[0])
+    // Sem conta (a maior parte de quem chega por link do WhatsApp e do Google), a página é igual para todos: vem do
+    // cache compartilhado. Com conta, a reação e o "seguindo" são dela, então vai ao banco.
+    if (!viewer) return await cachedPublicSticker(id)
+    const sql = getSql()
+    if (!sql) return null
+    return await queryPublicSticker(sql, id, viewer)
   } catch (error) {
     unstable_rethrow(error)
     console.error("getPublicSticker failed", safeErrorMessage(error))
     return null
   }
+}
+
+/** Tag do cache da página de uma figurinha: quem esconde ou apaga chama revalidateTag com ela. */
+export function stickerCacheTag(id: string) {
+  return `figurinha:${id}`
+}
+
+/** Os totais podem atrasar até 5 minutos para quem não tem conta. Um erro do banco não fica no cache (lança). */
+async function cachedPublicSticker(id: string): Promise<Sticker | null> {
+  "use cache: remote"
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 })
+  cacheTag(stickerCacheTag(id))
+  const sql = getSql()
+  if (!sql) return null
+  return queryPublicSticker(sql, id, null)
+}
+
+async function queryPublicSticker(sql: Sql, id: string, viewer: string | null): Promise<Sticker | null> {
+  const rows = (await sql`
+    SELECT id, title, "thumbnailUrl", "videoUrl", "whatsappUrl", "sealedUrl", duration, "createdAt", category, "userId",
+      ${stickerStatsColumns(sql, sql`stickers.id`, viewer)}
+    FROM stickers
+    WHERE id = ${id} AND "hiddenAt" IS NULL
+      -- A privada só abre para a dona: depois de entrar pelo WhatsApp, a volta é para a página da figurinha.
+      AND (NOT "isPrivate" OR ("userId" IS NOT NULL AND "userId" = ${viewer}))
+      AND "videoUrl" NOT LIKE '%.public.blob.vercel-storage.com/%'
+    LIMIT 1
+  `) as StickerRow[]
+  return rows[0] ? mapSticker(rows[0]) : null
 }
 
 export type ReactionSummary = { reactionCount: number; topReactions: Reaction[] }
@@ -287,16 +316,27 @@ type SqlFragment = ReturnType<Sql>
  * Feed, /feed/[id] e pacotes usam as mesmas, para o modo Assistir mostrar o mesmo em todo lugar.
  */
 export function stickerStatsColumns(sql: Sql, stickerId: SqlFragment, viewer: string | null) {
+  // Os totais vêm das colunas que os gatilhos de sql/044_contadores.sql mantêm (antes era um count(*) por figurinha
+  // em cada página). As reações mais usadas, a reação de quem vê e a prévia do comentário só são buscadas quando há
+  // o que mostrar. As leituras de stat_n são pela chave primária: custam quase nada.
+  const counts = {
+    sendCount: sql`(SELECT stat_n."sendCount" FROM stickers stat_n WHERE stat_n.id = ${stickerId})`,
+    reactionCount: sql`(SELECT stat_n."reactionCount" FROM stickers stat_n WHERE stat_n.id = ${stickerId})`,
+    commentCount: sql`(SELECT stat_n."commentCount" FROM stickers stat_n WHERE stat_n.id = ${stickerId})`,
+  }
+  const count = (column: keyof typeof counts) => counts[column]
   return sql`
-    (SELECT count(*) FROM sticker_sends stat_send WHERE stat_send."stickerId" = ${stickerId}) AS "sendCount",
-    (SELECT count(*) FROM sticker_reactions stat_r WHERE stat_r."stickerId" = ${stickerId}) AS "reactionCount",
-    (SELECT array_agg(stat_top.reaction ORDER BY stat_top.n DESC, stat_top.reaction) FROM (
+    ${count("sendCount")} AS "sendCount",
+    ${count("reactionCount")} AS "reactionCount",
+    CASE WHEN ${count("reactionCount")} > 0 THEN (SELECT array_agg(stat_top.reaction ORDER BY stat_top.n DESC, stat_top.reaction) FROM (
       SELECT stat_r.reaction, count(*) AS n FROM sticker_reactions stat_r WHERE stat_r."stickerId" = ${stickerId}
       GROUP BY stat_r.reaction ORDER BY n DESC, stat_r.reaction LIMIT ${TOP_REACTIONS}
-    ) AS stat_top) AS "topReactions",
-    (SELECT stat_r.reaction FROM sticker_reactions stat_r WHERE stat_r."stickerId" = ${stickerId} AND stat_r."userId" = ${viewer}::text) AS "myReaction",
-    (SELECT count(*) FROM sticker_comments stat_c WHERE stat_c."stickerId" = ${stickerId} AND stat_c."hiddenAt" IS NULL) AS "commentCount",
-    ${commentPreviewColumn(sql, stickerId)},
+    ) AS stat_top) END AS "topReactions",
+    CASE WHEN ${viewer}::text IS NOT NULL THEN (
+      SELECT stat_r.reaction FROM sticker_reactions stat_r WHERE stat_r."stickerId" = ${stickerId} AND stat_r."userId" = ${viewer}::text
+    ) END AS "myReaction",
+    ${count("commentCount")} AS "commentCount",
+    CASE WHEN ${count("commentCount")} > 0 THEN ${commentPreviewColumn(sql, stickerId)} END AS "commentPreview",
     ${creatorColumn(sql, stickerId, viewer)}
   `
 }
@@ -312,7 +352,7 @@ function commentPreviewColumn(sql: Sql, stickerId: SqlFragment) {
     WHERE stat_pc."stickerId" = ${stickerId} AND stat_pc."parentId" IS NULL AND stat_pc."hiddenAt" IS NULL
     ORDER BY (SELECT count(*) FROM comment_reactions stat_cr WHERE stat_cr."commentId" = stat_pc.id) DESC, stat_pc."createdAt" DESC, stat_pc.id DESC
     LIMIT 1
-  ) AS "commentPreview"`
+  )`
 }
 
 /**

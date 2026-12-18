@@ -204,6 +204,9 @@ function createAuth(url: string) {
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
+      // A sessão confere o banco no máximo a cada 5 minutos; no meio tempo vale o cookie assinado. Antes, toda página
+      // de quem está logado lia a tabela session. Sair da conta em outro aparelho leva até 5 minutos para valer aqui.
+      cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
     rateLimit: {
       enabled: process.env.NODE_ENV === "production",

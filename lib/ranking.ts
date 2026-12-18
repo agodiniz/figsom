@@ -317,16 +317,24 @@ export async function exploreCategories(userId: string | null): Promise<string[]
 }
 
 async function categoryOrder(sql: Sql, userId: string | null): Promise<string[]> {
-  const [taste, rows] = await Promise.all([
-    loadTaste(sql, userId),
-    sql`
-      SELECT s.category, sum(sc.trend) + sum(sc.points) * 0.01 AS w
-      FROM sticker_scores sc JOIN stickers s ON s.id = sc."stickerId"
-      WHERE s.category IS NOT NULL AND s.category <> 'outros' AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
-      GROUP BY s.category
-      ORDER BY w DESC
-    `.then((result) => result as { category: string }[]),
-  ])
+  const [taste, trending] = await Promise.all([loadTaste(sql, userId), trendingCategories()])
   const liked = [...taste.categories].filter(([category]) => category !== "outros").sort((a, b) => b[1] - a[1]).map(([category]) => category)
-  return [...new Set([...liked, ...rows.map((row) => row.category)])]
+  return [...new Set([...liked, ...trending])]
+}
+
+/** As categorias que mais renderam no site: iguais para todo mundo, no cache compartilhado junto com as notas. */
+async function trendingCategories(): Promise<string[]> {
+  "use cache: remote"
+  cacheLife({ stale: 300, revalidate: 900, expire: 3600 })
+  cacheTag(RANKING_TAG)
+  const sql = getSql()
+  if (!sql) return []
+  const rows = (await sql`
+    SELECT s.category, sum(sc.trend) + sum(sc.points) * 0.01 AS w
+    FROM sticker_scores sc JOIN stickers s ON s.id = sc."stickerId"
+    WHERE s.category IS NOT NULL AND s.category <> 'outros' AND NOT s."isPrivate" AND s."hiddenAt" IS NULL
+    GROUP BY s.category
+    ORDER BY w DESC
+  `) as { category: string }[]
+  return rows.map((row) => row.category)
 }

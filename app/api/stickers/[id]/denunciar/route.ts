@@ -1,6 +1,7 @@
 import { after } from "next/server"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { RANKING_TAG } from "@/lib/ranking"
+import { stickerCacheTag } from "@/lib/stickers"
 import { getCurrentUser } from "@/lib/auth"
 import { hoursSince, trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { getSql } from "@/lib/db"
@@ -72,6 +73,8 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
         revalidatePath("/feed")
         revalidatePath("/explorar")
         revalidateTag(RANKING_TAG, "max")
+        // A página da figurinha sai do cache na hora (privada ou fora do ar não pode continuar aberta).
+        revalidateTag(stickerCacheTag(id), { expire: 0 })
       } catch (error) {
         console.error("revalidate failed", safeErrorMessage(error))
       }
