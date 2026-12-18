@@ -30,7 +30,7 @@ import {
   LOGIN_MISMATCH_TEXT,
   parseStickerRef, PHONE_LIMIT_TEXT, PHONE_NOT_CONFIRMED_TEXT, PHONE_UNKNOWN_TEXT, phoneConfirmedText, planExpiringText,
   creditsLink, planLink, sealOfferText, SEND_LIMIT_SHORT_TEXT, sendLimitText, SenderLimiter, SENT_TEXT, signUpLink, SILENT_TEXT,
-  usageText, type BotOrigem, type GuestOffer, type Limit, type LinkRequest,
+  usageText, parseCardCode, CARD_NOT_FOUND_TEXT, cardStartText, cardDoneText, type BotOrigem, type GuestOffer, type Limit, type LinkRequest,
 } from './request.ts';
 import { createAnalytics, type Properties } from './analytics.ts';
 import { createConfigReader, type AppConfig } from './app-config.ts';
@@ -45,7 +45,7 @@ import { createSessionStore, sessionConfigFromEnv } from './session-store.ts';
 import {
   createHitStore, createLinkQuota, linkSubject, OnceNotice, personKey, SharedDailyQuota, SharedLimiter,
 } from './shared-limits.ts';
-import { createPackLookup, createRefLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
+import { createCardLookup, createPackLookup, createRefLookup, createStickerLookup, downloadSource, type StickerSource } from './source.ts';
 import { createTraceLog, newTraceId, type Origin } from './trace.ts';
 import { addStickerMetadata } from './webp.ts';
 
@@ -100,6 +100,7 @@ const sessionStore = sessionConfig
 
 const findSticker = createStickerLookup(DATABASE_URL);
 const findPack = createPackLookup(DATABASE_URL);
+const findCard = createCardLookup(DATABASE_URL);
 const findRef = createRefLookup(DATABASE_URL);
 const queue = new JobQueue(MAX_PENDING);
 /** Limites por pessoa no banco, valendo para os dois números (principal e reserva). Ver shared-limits.ts. */
@@ -506,6 +507,40 @@ async function deliverPack(jid: string, phone: string | undefined, packId: strin
   }
 }
 
+/** Presente do cartão de Natal: já foi pago por quem mandou, então não pede conta, não cobra e não conta no limite. */
+async function deliverCard(jid: string, phone: string | undefined, code: string): Promise<void> {
+  try {
+    const card = await findCard(code);
+    if (!card) {
+      await say(jid, CARD_NOT_FOUND_TEXT);
+      return;
+    }
+    await say(jid, cardStartText(card.sender, card.stickers.length));
+    for (const [index, source] of card.stickers.entries()) {
+      if (stopping) break;
+      await socket.sendPresenceUpdate('composing', jid).catch(() => undefined);
+      try {
+        const sticker = await fromPack(source)(false);
+        if (sticker) {
+          await sendSticker(jid, sticker, {
+            requester: phone ?? jid, origin: 'pacote', detail: { stickerId: source.id, note: 'Cartão de Natal' },
+            watermarked: false,
+          });
+        }
+      } catch (error) {
+        logError('Figurinha do cartão falhou:', errorText(error));
+      }
+      if (index < card.stickers.length - 1) await pause(PACK_GAP_MS);
+    }
+    await say(jid, cardDoneText(signUpLink(SITE_URL, 'pacote')));
+  } catch (error) {
+    logError('Cartão falhou:', errorText(error));
+    await say(jid, ERROR_TEXT);
+  } finally {
+    await socket.sendPresenceUpdate('paused', jid).catch(() => undefined);
+  }
+}
+
 async function deliver(
   jid: string, phone: string | undefined, prepare: Prepare, detail: ChargeDetail, origin: Origin,
 ): Promise<void> {
@@ -651,7 +686,8 @@ function logArrival(type: string, message: WAMessage): void {
   const kinds = content ? Object.keys(content).filter((k) => k !== 'messageContextInfo').join(',') : '(vazio)';
   const raw = message.message ? Object.keys(message.message).join(',') : '(sem message)';
   const age = message.messageTimestamp ? Math.round(Date.now() / 1000 - Number(message.messageTimestamp)) : '?';
-  const hasCode = !!parseStickerCode(messageText(content)) || !!parsePackCode(messageText(content));
+  const hasCode =
+    !!parseStickerCode(messageText(content)) || !!parsePackCode(messageText(content)) || !!parseCardCode(messageText(content));
   const hasLink = !!parseLinkRequest(messageText(content));
   log(
     `[chegou] upsert=${type} chat=@${message.key.remoteJid?.split('@')[1] ?? '?'} deMim=${!!message.key.fromMe}` +
@@ -716,6 +752,17 @@ async function onMessage(message: WAMessage): Promise<void> {
   const phoneCode = parsePhoneCode(text);
   if (phoneCode) {
     await confirmPhone(jid, phone, phoneCode);
+    return;
+  }
+  const cardCode = parseCardCode(text);
+  if (cardCode) {
+    if (!(await packLimiter.take(who)) || !(await dailyPackLimiter.take(who)) || !botHourLimiter.take(ALL)) {
+      if (limitNotice.take(jid)) await say(jid, PACK_LIMIT_TEXT);
+      return;
+    }
+    const result = queue.add(jid, () => deliverCard(jid, phone, cardCode), await hasPlan(phone));
+    if (result === 'full') await say(jid, BUSY_TEXT);
+    else if (result === 'queued') await socket.sendMessage(jid, { react: { text: '⏳', key: message.key } }).catch(() => undefined);
     return;
   }
   const packId = parsePackCode(text);

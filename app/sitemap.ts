@@ -17,6 +17,7 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: "daily" |
   { path: "/feed", priority: 0.9, changeFrequency: "daily" },
   { path: "/explorar", priority: 0.8, changeFrequency: "daily" },
   { path: "/criar", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/natal", priority: 0.8, changeFrequency: "weekly" },
   { path: "/figurinhas-com-audio", priority: 0.8, changeFrequency: "weekly" },
   { path: "/termos", priority: 0.1, changeFrequency: "monthly" },
   { path: "/privacidade", priority: 0.1, changeFrequency: "monthly" },

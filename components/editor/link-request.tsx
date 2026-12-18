@@ -36,7 +36,10 @@ export function LinkRequest({
   onFile,
   onPickFile,
   busy,
+  card,
 }: {
+  /** Dentro do cartão de Natal: a busca vale pela compra dele, fora da cota diária. */
+  card?: string
   /** Abre a escolha de um vídeo da galeria, a saída quando o link não dá. */
   onPickFile: () => void
   /** `link` é o endereço do vídeo: vai junto na publicação para a figurinha aparecer na busca por link. */
@@ -56,6 +59,16 @@ export function LinkRequest({
   const parsed = parseVideoLink(link)
   const paused = parsed !== null && SITE_PAUSED_PLATFORMS.includes(parsed.platform)
   const disabled = busy || loading !== null
+  const platformChips = (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-[#111B21]/60">
+      Funciona com
+      {SITE_LINK_PLATFORMS.map((platform) => (
+        <span key={platform} className="rounded-full bg-[#F0EBE3] px-2.5 py-1 font-semibold text-[#111B21]/80">
+          {VIDEO_PLATFORM_NAME[platform]}
+        </span>
+      ))}
+    </div>
+  )
 
   function failLink(plataforma: string, erro: string, extras?: Record<string, string>) {
     track("link_falhou", { plataforma, erro, logado, ...extras })
@@ -103,7 +116,7 @@ export function LinkRequest({
       const response = await fetch("/api/link-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: target.url }),
+        body: JSON.stringify({ url: target.url, cartao: card }),
       })
       if (!response.ok || !response.body) {
         const data = (await response.json().catch(() => null)) as {
@@ -251,7 +264,7 @@ export function LinkRequest({
           onBlur={() => setKeyboardHint(false)}
           className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#111B21]/45 disabled:opacity-60"
         />
-        {parsed && !paused && !loading ? (
+        {parsed && !paused && !loading && !(card && error) ? (
           <button
             type="submit"
             data-testid="link-submit"
@@ -261,7 +274,7 @@ export function LinkRequest({
           >
             <AnimatedIcon icon={ArrowRightIcon} />
           </button>
-        ) : loading ? (
+        ) : loading && !card ? (
           <span className="grid size-11 shrink-0 place-items-center text-[#008069]">
             <Spinner />
           </span>
@@ -297,14 +310,17 @@ export function LinkRequest({
           <p role="alert" className="text-sm font-medium text-[#9b1c1c]">
             {error}
           </p>
-          <button
-            type="button"
-            data-testid="link-gallery"
-            onClick={onPickFile}
-            className="inline-flex h-10 items-center rounded-full bg-[#F0EBE3] px-4 text-sm font-semibold text-[#103928]"
-          >
-            Envie o vídeo da galeria
-          </button>
+          {/* No cartão, a caixa de envio logo abaixo já é a saída. */}
+          {card ? null : (
+            <button
+              type="button"
+              data-testid="link-gallery"
+              onClick={onPickFile}
+              className="inline-flex h-10 items-center rounded-full bg-[#F0EBE3] px-4 text-sm font-semibold text-[#103928]"
+            >
+              Envie o vídeo da galeria
+            </button>
+          )}
           {limit && !limit.temConta ? (
             <Link
               href="/cadastro?volta=%2Fcriar"
@@ -326,15 +342,9 @@ export function LinkRequest({
       ) : parsed ? (
         <p className="text-sm font-medium text-[#008069]">Link do {VIDEO_PLATFORM_NAME[parsed.platform]} ✓</p>
       ) : (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#111B21]/60">
-          Funciona com
-          {SITE_LINK_PLATFORMS.map((platform) => (
-            <span key={platform} className="rounded-full bg-[#F0EBE3] px-2.5 py-1 font-semibold text-[#111B21]/80">
-              {VIDEO_PLATFORM_NAME[platform]}
-            </span>
-          ))}
-        </div>
+        platformChips
       )}
+      {card && (loading || error) ? platformChips : null}
       <p className="text-xs text-[#111B21]/50">Só vídeos públicos. Use apenas vídeos que você tenha direito de usar.</p>
     </form>
   )

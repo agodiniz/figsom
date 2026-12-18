@@ -20,7 +20,9 @@ export function InstallPrompt() {
   const pathname = usePathname()
   const signingUp = /^\/(cadastro|entrar|whatsapp)(\/|$)/.test(pathname ?? "")
 
-  if (mode === "none" || confirming || signingUp) return null
+  // Quem recebe um cartão de Natal (/c/<código>) veio abrir o presente: nada na frente dele.
+  // mode é "none" no servidor, então aqui já existe window.location.
+  if (mode === "none" || confirming || signingUp || window.location.pathname.startsWith("/c/")) return null
 
   return (
     <Dialog open onOpenChange={(open) => !open && dismissInstall()}>

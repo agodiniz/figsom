@@ -163,6 +163,13 @@ html[data-bot-back="off"] [data-bot-back-notice] {
   display: none;
 }
 
+/* Cartão de Natal: o papel sobe de dentro do envelope. */
+@keyframes figsom-card-rise {
+  from {
+    transform: translateY(45%);
+  }
+}
+
 @keyframes figsom-wave {
   0%,
   100% {
@@ -177,6 +184,141 @@ html[data-bot-back="off"] [data-bot-back-notice] {
   transform-box: fill-box;
   transform-origin: center;
   animation: figsom-wave 1.15s ease-in-out infinite;
+}
+
+/* Enfeites de Natal. Só `transform` nas peças que já usam translate/rotate do Tailwind, para somar em vez de trocar. */
+@media (prefers-reduced-motion: no-preference) {
+  .figsom-snow {
+    animation: figsom-fall linear infinite;
+  }
+  .figsom-bulb {
+    animation: figsom-twinkle 1.8s ease-in-out infinite;
+  }
+  .figsom-sparkle {
+    animation: figsom-sparkle 2.4s ease-in-out infinite;
+  }
+  .figsom-float {
+    animation: figsom-float 5s ease-in-out infinite;
+  }
+  .figsom-sway {
+    transform-origin: 50% 100%;
+    animation: figsom-sway 6s ease-in-out infinite;
+  }
+  .figsom-pulse {
+    animation: figsom-pulse 1.8s ease-in-out infinite;
+  }
+  .figsom-shake {
+    transform-origin: 50% 90%;
+    animation: figsom-shake 2.6s ease-in-out infinite;
+  }
+  .figsom-pop {
+    animation: figsom-pop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  .figsom-hat {
+    transform-box: fill-box;
+    transform-origin: 40% 90%;
+    animation: figsom-hat 4s ease-in-out infinite;
+  }
+  .figsom-ring {
+    animation: figsom-ring 1.8s ease-out infinite;
+  }
+  .figsom-bar {
+    animation: figsom-wave 1.15s ease-in-out infinite;
+  }
+}
+
+@keyframes figsom-fall {
+  50% {
+    translate: 14px 50%;
+  }
+  to {
+    translate: 0 100%;
+  }
+}
+
+@keyframes figsom-twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes figsom-sparkle {
+  50% {
+    opacity: 0.4;
+    transform: scale(0.6) rotate(45deg);
+  }
+}
+
+@keyframes figsom-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes figsom-sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes figsom-pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+/* Parada a maior parte do tempo, com uma chacoalhada rápida: chama para abrir sem cansar. */
+@keyframes figsom-shake {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  66%,
+  78% {
+    transform: rotate(-4deg);
+  }
+  72%,
+  84% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes figsom-pop {
+  from {
+    opacity: 0;
+    transform: translateY(60%) scale(0.3);
+  }
+}
+
+@keyframes figsom-ring {
+  from {
+    box-shadow: 0 0 0 0 #f2b84bcc;
+  }
+  to {
+    box-shadow: 0 0 0 18px #f2b84b00;
+  }
+}
+
+@keyframes figsom-hat {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  76% {
+    transform: rotate(-10deg);
+  }
+  84% {
+    transform: rotate(7deg);
+  }
+  92% {
+    transform: rotate(-3deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

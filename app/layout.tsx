@@ -10,6 +10,7 @@ import { WhatsappConfirmBanner } from "@/components/account/whatsapp-confirm-ban
 import { WhatsappConfirmPrompt } from "@/components/account/whatsapp-confirm-prompt"
 import { CookieConsentLoader } from "@/components/consent/cookie-consent-loader"
 import { InstallPrompt } from "@/components/install/install-prompt"
+import { HideOnLanding, MainShell, PageShell } from "@/components/layout/landing-chrome"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { FloatingActions } from "@/components/layout/floating-actions"
 import { SiteFooter } from "@/components/layout/site-footer"
@@ -72,19 +73,23 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {/* Antes de tudo: os botões do bot e o editor leem a cota sem conta no próprio render. */}
         <QuotaConfig guestPerDay={envios.semConta} accountPerDay={envios.comConta} planos={planos} />
         {/* Conteúdo creme com cantos de baixo arredondados sobre o rodapé escuro, como no site do WhatsApp. */}
-        <div className="flex flex-1 flex-col overflow-clip rounded-b-[2.5rem] bg-background">
-          <SiteHeader />
+        <PageShell>
+          <HideOnLanding>
+            <SiteHeader />
+          </HideOnLanding>
           <BotNotice />
           <BotBackNotice />
           <WhatsappConfirmBanner />
           <LowBalance />
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4">
-            {children}
-          </main>
-        </div>
-        <SiteFooter />
+          <MainShell>{children}</MainShell>
+        </PageShell>
+        <HideOnLanding>
+          <SiteFooter />
+        </HideOnLanding>
         <FloatingActions />
-        <BottomNav />
+        <HideOnLanding>
+          <BottomNav />
+        </HideOnLanding>
         <CookieConsentLoader />
         {ADS_ENABLED ? <AdsenseLoader client={ADSENSE_CLIENT} /> : null}
         <InstallPrompt />

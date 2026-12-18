@@ -13,6 +13,7 @@ import { appConfig } from "@/lib/app-config"
 export type ServerEvent =
   | "pix_gerado"
   | "pix_pago"
+  | "cartao_pago"
   | "pix_expirou"
   | "email_confirmado"
   | "cadastro_concluido"

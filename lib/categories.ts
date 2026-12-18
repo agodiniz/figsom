@@ -9,6 +9,7 @@ export const CATEGORIES = [
   { slug: "filmes-series", label: "Filmes e séries" },
   { slug: "desenhos", label: "Desenhos e anime" },
   { slug: "animais", label: "Animais" },
+  { slug: "natal-acervo", label: "Natal" },
   { slug: "outros", label: "Outros" },
 ] as const
 

@@ -7,11 +7,13 @@ const UPLOAD_TIMEOUT_MS = 120_000
 const THUMB_TIMEOUT_MS = 10_000
 
 /** fetch não informa o andamento do envio; o XHR sim. */
+type UploadData = { error?: string; id?: string; claim?: string; title?: string; thumbnailUrl?: string; videoUrl?: string }
+
 export function uploadWithProgress(
   url: string,
   body: FormData,
   onProgress: (fraction: number) => void,
-): Promise<{ ok: boolean; status: number; data: { error?: string; id?: string; claim?: string } }> {
+): Promise<{ ok: boolean; status: number; data: UploadData }> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
     request.open("POST", url)
@@ -20,7 +22,7 @@ export function uploadWithProgress(
     }
     request.upload.onload = () => onProgress(1)
     request.onload = () => {
-      let data: { error?: string; id?: string; claim?: string } = {}
+      let data: UploadData = {}
       try {
         data = JSON.parse(request.responseText) as typeof data
       } catch {

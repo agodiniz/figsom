@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { AnimatedIcon } from "@/components/icons/animated-icon"
 import { AudioLinesIcon } from "@/components/icons/audio-lines"
 import { OfflineNotice } from "@/components/pwa/offline-notice"
+import { SantaHat, StringLights } from "@/components/natal/decor"
 import { NAV_ITEMS } from "@/components/layout/nav-items"
 import { authClient } from "@/lib/auth-client"
 import { SESSION_ENTRY } from "@/lib/session-entry"
@@ -19,6 +20,9 @@ export function SiteHeader() {
   // Os atalhos do topo são da conta: visitante (ou sessão ainda carregando) vê só a marca e o "Entrar".
   const { data: session, isPending } = authClient.useSession()
   const forYou = pathname.startsWith("/inicio")
+  // O montador (pen.dev, "2b") e o link de cartão que não existe (pen.dev, "R6") vestem o cabeçalho de Natal.
+  // No cartão que existe o cabeçalho fica coberto pela tela cheia.
+  const christmas = pathname === "/natal/montar" || pathname.startsWith("/c/")
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#111B21]/10 bg-[#FCF5EB]/90 backdrop-blur-md">
@@ -36,7 +40,10 @@ export function SiteHeader() {
           className="flex min-w-0 items-center gap-2"
           aria-label="Figurinhas com áudio, início"
         >
-          <Logo />
+          <span className="relative shrink-0">
+            <Logo />
+            {christmas ? <SantaHat /> : null}
+          </span>
           <Wordmark className="truncate text-base sm:text-lg" />
         </Link>
         {session ? (
@@ -82,6 +89,7 @@ export function SiteHeader() {
         </div>
       </div>
       <OfflineNotice />
+      {christmas ? <StringLights className="top-full" /> : null}
     </header>
   )
 }

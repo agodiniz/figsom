@@ -88,3 +88,26 @@ export function createRefLookup(databaseUrl: string) {
     }
   };
 }
+
+export type CardSource = { sender: string; stickers: StickerSource[] };
+
+/** Cartão de Natal pago e com link gerado (sql/042_cartao_natal.sql). */
+export function createCardLookup(databaseUrl: string) {
+  const sql = neon(databaseUrl);
+  return async function findCard(code: string): Promise<CardSource | undefined> {
+    const rows = (await sql`
+      SELECT c.sender, s.id, s.title, s."whatsappUrl", s."videoUrl"
+      FROM cards c
+      JOIN card_stickers cs ON cs."cardId" = c.id
+      JOIN stickers s ON s.id = cs."stickerId"
+      WHERE c.code = ${code} AND c."paidAt" IS NOT NULL AND c."publishedAt" IS NOT NULL
+        AND s."hiddenAt" IS NULL AND (NOT s."isPrivate" OR s."userId" = c."userId")
+      ORDER BY cs.position
+    `) as { sender: string; id: string; title: string | null; whatsappUrl: string | null; videoUrl: string }[];
+    const stickers = rows
+      .map((row) => ({ id: row.id, title: row.title, url: row.whatsappUrl || row.videoUrl }))
+      .filter((sticker) => isPublicMediaUrl(sticker.url));
+    if (stickers.length === 0) return undefined;
+    return { sender: rows[0]!.sender, stickers };
+  };
+}

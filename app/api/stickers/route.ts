@@ -12,6 +12,7 @@ import { blockBots } from "@/lib/bot-check"
 import { forgetOldPublisherAddresses, publisherAddress } from "@/lib/publish-log"
 import { limitRequest } from "@/lib/shared-rate-limit"
 import { isValidTitle, safeErrorMessage, sanitizeTitle, TITLE_REQUIRED_MESSAGE } from "@/lib/sanitize"
+import { addCardSticker, openCard } from "@/lib/cards"
 import { isCategory } from "@/lib/categories"
 import { normalizeLink, searchFilters } from "@/lib/search-link"
 import { parseVideoLink } from "@/lib/whatsapp-bot"
@@ -84,7 +85,8 @@ export async function POST(request: Request) {
   // Publicar não pede conta, mas sem conta o limite é menor. O limite por IP vale para todas as
   // instâncias, há um teto diário e robô não publica (BotID).
   const user = await getCurrentUser(request.headers)
-  const limits = user ? PUBLISH_LIMITS.account : PUBLISH_LIMITS.anonymous
+  // O cartão de Natal pede várias figurinhas seguidas, antes da conta: usa o teto de quem tem conta.
+  const limits = user || new URL(request.url).searchParams.has("cartao") ? PUBLISH_LIMITS.account : PUBLISH_LIMITS.anonymous
   const limited =
     (await limitRequest(request, "publish", limits.perTenMinutes, 10 * 60 * 1000, {
       message: "Calma aí. Espera um pouco antes de publicar de novo.",
@@ -192,6 +194,11 @@ export async function POST(request: Request) {
     if (validateSticker(bytes, thumbBytes, { maxDuration: WHATSAPP_STICKER_SECONDS }).ok) sealedBytes = bytes
   }
 
+  // Feita dentro do cartão de Natal: sempre privada. Criar é livre; conta e Pix só são pedidos para gerar o link.
+  const cardField = form.get("cartao")
+  const forCard = cardField !== null
+  const cardId = forCard && user ? ((await openCard(user.id, cardField).catch(() => null))?.id ?? null) : null
+
   const title = sanitizeTitle(form.get("title"))
   if (!isValidTitle(title)) {
     return NextResponse.json({ error: TITLE_REQUIRED_MESSAGE }, { status: 400 })
@@ -207,9 +214,10 @@ export async function POST(request: Request) {
   if (!visibility) {
     return NextResponse.json({ error: "Escolha se a figurinha é pública ou privada." }, { status: 400 })
   }
-  const isPrivate = visibility === "privada"
+  const isPrivate = visibility === "privada" || forCard
   // Privada é só com conta: sem dona, ela não abre para ninguém, nem depois do cadastro.
-  if (isPrivate && !user) {
+  // Exceção: a figurinha de um cartão feita antes da conta, que se reivindica com o segredo (claim) ao entrar.
+  if (isPrivate && !user && !forCard) {
     return NextResponse.json({ error: "Figurinha privada é só para quem tem conta." }, { status: 400 })
   }
   // Id do envio, escolhido pelo aparelho: a fila offline tenta de novo sem saber se a primeira chegou.
@@ -238,7 +246,10 @@ export async function POST(request: Request) {
   if (sourceHash) {
     try {
       const sent = await sql`SELECT id FROM stickers WHERE "sourceHash" = ${sourceHash} LIMIT 1`
-      if (sent[0]) return NextResponse.json({ id: String(sent[0].id) })
+      if (sent[0]) {
+        if (cardId) await addCardSticker(cardId, String(sent[0].id))
+        return NextResponse.json({ id: String(sent[0].id) })
+      }
     } catch (error) {
       console.error("publish lookup failed", safeErrorMessage(error))
       return NextResponse.json({ error: "Não deu para publicar agora. Tenta de novo." }, { status: 502 })
@@ -263,9 +274,10 @@ export async function POST(request: Request) {
       VALUES (${id}, ${title}, ${thumbnailUrl}, ${videoUrl}, ${whatsappUrl}, ${sealedUrl}, ${validated.duration}, ${category}, ${isPrivate}, ${user?.id ?? null}, ${sourceHash}, ${publisherAddress(request)}, ${originLink})
     `
     forgetOldPublisherAddresses(sql)
+    if (cardId) await addCardSticker(cardId, id).catch((error) => console.error("card sticker failed", safeErrorMessage(error)))
     // Sem conta: quem publicou leva um segredo para assumir a figurinha quando criar a conta.
     let claim: string | undefined
-    if (!user && whatsappEntryEnabled()) {
+    if (!user && (forCard || whatsappEntryEnabled())) {
       claim = newStickerClaim()
       try {
         await sql`UPDATE stickers SET "claimHash" = ${hashStickerClaim(claim)} WHERE id = ${id}`

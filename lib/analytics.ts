@@ -37,6 +37,10 @@ export function rememberSignupPlace(place: string) {
  */
 export type ClientEvent =
   | "figurinha_criada"
+  | "cartao_iniciado"
+  | "cartao_previa_vista"
+  | "cartao_aberto"
+  | "cartao_presente_clicado"
   | "figurinha_falhou"
   | "mp4_baixado"
   | "bot_pedido_aberto"

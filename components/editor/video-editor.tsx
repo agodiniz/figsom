@@ -27,6 +27,7 @@ import {
 } from "@/components/editor/tool-panels"
 import { TrimStrip } from "@/components/editor/trim-strip"
 import { InviteNudge } from "@/components/invite/invite-nudge"
+import { PaleTrees, StringLights } from "@/components/natal/decor"
 import { SaveToPack } from "@/components/packs/save-to-pack"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useSealedMp4 } from "@/hooks/use-sealed-mp4"
@@ -64,12 +65,23 @@ export function VideoEditor() {
   )
 }
 
+/** Cartão de Natal que recebe a figurinha criada. Sem passo de nome e categoria, e sem cota diária. */
+export type CardTarget = {
+  /** Null enquanto o cartão não está numa conta. */
+  id: string | null
+  onSticker: (sticker: { id: string; title: string | null; thumbnailUrl: string; videoUrl: string; claim?: string }) => void
+}
+
+export function CardStickerEditor({ card }: { card: CardTarget }) {
+  return <Editor card={card} />
+}
+
 /**
  * Editor v4: passo 1 (editar) e passo 2 (dados) em tela cheia, depois a figurinha pronta. Feito para celular fraco:
  * a prévia, a tira e o formulário são componentes separados e memorizados, e nada que muda a cada quadro (agulha,
  * arraste, pinça) passa pelo estado do React. O ffmpeg só carrega no passo 2, em aparelho com folga.
  */
-function Editor() {
+function Editor({ card }: { card?: CardTarget }) {
   const { data: session, isPending: sessionPending } = authClient.useSession()
   const inputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -341,11 +353,11 @@ function Editor() {
         return null
       })
       setTool(null)
-      setTitle("")
+      setTitle(card ? "Cartão de Natal" : "")
       setTitleError(false)
-      setCategory(null)
+      setCategory(card ? "outros" : null)
       setCategoryError(false)
-      setVisibility("publica")
+      setVisibility(card ? "privada" : "publica")
       setOriginLink(link ?? null)
       setExportError(null)
       setPlayingOnce(false)
@@ -638,6 +650,7 @@ function Editor() {
         duracao: Math.round(result.seconds * 10) / 10,
         velocidade: speed,
         logado,
+        ...(card ? { cartao_id: card.id, tag: "natal" } : {}),
         com_marca: !logado,
         // A escolhida na hora de exportar: pública vai para o feed (feed_figurinha_publicada sai do servidor).
         visibilidade: visibility,
@@ -704,19 +717,35 @@ function Editor() {
       category: category ?? "",
       visibility,
       origin: originLink,
+      card: card ? (card.id ?? "novo") : undefined,
+    }
+    // No cartão não há fila: publicada depois, a figurinha não voltaria para ele.
+    const offline = async () => {
+      if (!card) return keepForLater(draft)
+      setPublish({ status: "failed", message: "Sem conexão. Toca em tentar de novo quando a internet voltar." })
     }
     if (!navigator.onLine) {
-      await keepForLater(draft)
+      await offline()
       return
     }
     try {
-      const response = await uploadWithProgress("/api/stickers", publishForm(draft), (value) =>
+      const response = await uploadWithProgress(card ? "/api/stickers?cartao=1" : "/api/stickers", publishForm(draft), (value) =>
         setPublish((state) => (state.status === "publishing" ? { status: "publishing", progress: value } : state)),
       )
       const data = response.data
       if (response.ok && data.id) {
         setPublish({ status: "published", id: data.id, claim: data.claim })
         track("publicacao_concluida", { privacidade: visibility })
+        if (card) {
+          card.onSticker({
+            id: data.id,
+            title: data.title ?? null,
+            thumbnailUrl: data.thumbnailUrl!,
+            videoUrl: data.videoUrl!,
+            claim: data.claim,
+          })
+          resetAll()
+        }
         return
       }
       track("publicacao_falhou", { privacidade: visibility, motivo: String(response.status) })
@@ -726,7 +755,7 @@ function Editor() {
       }
       setPublish({ status: "failed", message: data.error ?? "Não deu para publicar. O arquivo está pronto para baixar." })
     } catch {
-      await keepForLater(draft)
+      await offline()
     }
   }
 
@@ -795,7 +824,7 @@ function Editor() {
   if (phase === "pick" || !source) {
     return (
       <section
-        className="mt-6"
+        className={card ? undefined : "mt-6"}
         onDragOver={(event) => {
           event.preventDefault()
           setOver(true)
@@ -808,7 +837,7 @@ function Editor() {
           if (file) void accept(file)
         }}
       >
-        <LinkRequest onFile={accept} onPickFile={() => inputRef.current?.click()} busy={reading} />
+        <LinkRequest onFile={accept} onPickFile={() => inputRef.current?.click()} busy={reading} card={card ? (card.id ?? "novo") : undefined} />
         <div className="my-5 flex items-center gap-3 text-sm text-[#111B21]/50" aria-hidden="true">
           <span className="h-px flex-1 bg-[#111B21]/10" />
           ou
@@ -840,7 +869,7 @@ function Editor() {
             <span className="block text-sm text-[#111B21]/60">MP4, MOV ou WebM, até 100 MB. Também dá para arrastar.</span>
           </span>
         </label>
-        {sessionPending || signedIn ? null : (
+        {card || sessionPending || signedIn ? null : (
           <p className="mt-4 text-sm text-[#111B21]/70">
             <Link href="/entrar?volta=%2Fcriar" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
               Entre
@@ -854,6 +883,36 @@ function Editor() {
           </p>
         ) : null}
       </section>
+    )
+  }
+
+  // No cartão, a figurinha pronta só salva e volta para as escolhidas: sem WhatsApp, pacote ou convite.
+  if (card && phase === "done" && resultUrl) {
+    const seconds = Math.round(Math.min(trim.end - trim.start, maxSelectionSeconds(speed, source.duration)) / speed)
+    const stuck = publish.status === "failed" || publish.status === "unavailable" || publish.status === "queued"
+    return (
+      <div data-testid="card-sticker-ready" className="fixed inset-0 z-[60] overflow-y-auto bg-[#FCF5EB] text-[#111B21]">
+        <StringLights className="top-0" />
+        <div className="relative mx-auto min-h-full max-w-[480px]">
+          <PaleTrees />
+          <div className="relative flex flex-col gap-4 px-4 pb-6">
+          <h2 className="flex h-18 items-end justify-center text-base font-extrabold">Figurinha pronta</h2>
+          <video src={resultUrl} playsInline autoPlay muted loop className="aspect-square w-full rounded-[1.75rem] bg-[#111B21]" />
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="min-w-0 truncate text-lg font-extrabold">{title.trim()}</p>
+            <p className="shrink-0 text-xs text-[#111B21]/55 tabular-nums">
+              #{category} · 0:{String(seconds).padStart(2, "0")}
+            </p>
+          </div>
+          <PublishStatus state={publish} isPrivate={isPrivate} onRetry={retryPublish} />
+          {stuck ? (
+            <button type="button" className="h-12 rounded-full bg-white font-bold ring-1 ring-[#111B21]/15" onClick={resetAll}>
+              Voltar ao cartão
+            </button>
+          ) : null}
+          </div>
+        </div>
+      </div>
     )
   }
 
@@ -928,10 +987,10 @@ function Editor() {
   const locked = exporting
   const stageOverlay = exporting
     ? { status: status || "Preparando…", progress, tone: "busy" as const }
-    : exportError
+    : exportError && !card
       ? { status: exportError, progress: null, tone: "error" as const }
       : null
-  const stepTitle = exporting ? "Exportando…" : phase === "details" ? "Dados · 2 de 2" : "Editar · 1 de 2"
+  const stepTitle = card ? "Editar" : exporting ? "Exportando…" : phase === "details" ? "Dados · 2 de 2" : "Editar · 1 de 2"
   const panelOpen = tool !== null && phase === "edit"
 
   return (
@@ -940,6 +999,7 @@ function Editor() {
       data-testid="editor"
       className="fixed inset-x-0 top-0 z-[60] flex h-dvh flex-col bg-[#FCF5EB] text-[#111B21]"
     >
+      {card ? <StringLights className="top-0" /> : null}
       <header className="flex h-14 shrink-0 items-center justify-between px-2">
         {phase === "details" ? (
           <button
@@ -1070,6 +1130,11 @@ function Editor() {
       ) : (
         <footer className="shrink-0 border-t border-[#111B21]/8 bg-[#FCF5EB] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto max-w-[480px]">
+            {card && exportError && !exporting ? (
+              <p role="alert" className="mb-3 text-center text-sm font-semibold text-[#9b1c1c]">
+                {exportError}
+              </p>
+            ) : null}
             {phase === "details" ? (
               <>
                 <p
@@ -1107,7 +1172,7 @@ function Editor() {
               <button
                 type="button"
                 data-testid="continue-editor"
-                onClick={() => void goToDetails()}
+                onClick={() => void (card ? onExport() : goToDetails())}
                 className="h-14 w-full touch-manipulation rounded-full bg-[#25D366] text-base font-extrabold text-[#111B21]"
               >
                 Continuar
