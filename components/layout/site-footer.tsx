@@ -42,6 +42,9 @@ export function SiteFooter() {
           <CategoryLinks tone="dark" />
         </nav>
         <nav className="flex flex-col gap-2 border-t border-white/15 pt-5 sm:flex-row sm:flex-wrap sm:gap-x-6">
+          <Link href="/natal" className="text-sm font-medium text-white underline-offset-4 hover:underline">
+            Cartão de Natal com áudio
+          </Link>
           <Link href="/termos" className="text-sm font-medium text-white underline-offset-4 hover:underline">
             Termos de Uso
           </Link>

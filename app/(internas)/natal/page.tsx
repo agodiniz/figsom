@@ -5,13 +5,14 @@ import { Logo } from "@/components/brand/logo"
 import { Fir, Holly, Lights, Snow, Sparkle } from "@/components/natal/decor"
 import { ExampleArt, HeroArt } from "@/components/natal/landing-art"
 import { LandingNav } from "@/components/natal/landing-nav"
+import { categoryPath } from "@/lib/seo"
 
 const TITLE = "Dê um cartão de Natal que fala."
 const DESCRIPTION =
-  "Junte as figurinhas com som de vocês, escreva uma dedicatória e mande o link. A pessoa abre o envelope, ouve tudo e leva as figurinhas para o WhatsApp."
+  "Crie um cartão de Natal online com figurinhas que falam e a sua mensagem de feliz Natal. Fica pronto em 3 minutos e vai por link no WhatsApp."
 
 export const metadata: Metadata = {
-  title: "Cartão de Natal com figurinhas que falam · Figurinhas com áudio",
+  title: "Cartão de Natal com áudio para WhatsApp: crie e mande o link",
   description: DESCRIPTION,
   alternates: { canonical: "/natal" },
   openGraph: { title: TITLE, description: DESCRIPTION },
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 
 const STEPS = [
   [Sticker, "Escolha as figurinhas", "Cole o link de um Reels ou TikTok de vocês, suba um vídeo ou pegue figurinhas prontas do acervo."],
-  [PencilLine, "Escreva a mensagem", "O nome da pessoa, uma dedicatória e o envelope."],
+  [PencilLine, "Escreva a mensagem", "O nome da pessoa, a sua mensagem de Natal e o envelope."],
   [Send, "Mande o link", "Pelo WhatsApp, no direct ou no amigo secreto. Ela abre o cartão e leva as figurinhas."],
 ] as const
 
@@ -49,7 +50,30 @@ const IDEAS = [
   "O seu cachorro latindo “feliz Natal”",
 ]
 
+/** Mensagens prontas, pelos temas que mais sobem no Google em dezembro. Cabem no limite do cartão (MESSAGE_MAX). */
+const MESSAGES = [
+  ["Mensagem curta de feliz Natal", "Feliz Natal! Que não falte abraço, comida boa e motivo para rir."],
+  [
+    "Mensagem de Natal emocionante",
+    "Este ano passou voando, mas guardei os melhores sons dele aqui. Em quase todos tem você. Feliz Natal, e obrigado por estar perto.",
+  ],
+  [
+    "Para uma amiga ou um amigo",
+    "Feliz Natal para quem ouve meus áudios de cinco minutos até o fim. Que a nossa amizade continue fazendo barulho.",
+  ],
+  ["Para filha ou filho", "Meu melhor presente chegou no dia em que você nasceu. Feliz Natal, meu amor. Aperta o play e ri comigo."],
+  ["Para quem trabalha com você", "Obrigado pela parceria o ano todo. Feliz Natal, bom descanso e nada de reunião até janeiro."],
+  [
+    "Mensagem de Natal e Ano Novo 2027",
+    "Feliz Natal e próspero Ano Novo! Que 2027 traga saúde, paz e muitas histórias novas para a gente contar.",
+  ],
+] as const
+
 const FAQ = [
+  [
+    "Como criar um cartão de Natal online?",
+    "Escolha as figurinhas, escreva a mensagem e pague no Pix. Tudo pelo navegador, sem instalar nada. O cartão vira um link para mandar no WhatsApp.",
+  ],
   ["Quanto custa?", "A partir de R$ 24,90, pagamento único no Pix."],
   ["O que eu ganho além do cartão?", "30 dias do Plano Ilimitado: envio sem limite, todos os pacotes e sem anúncios."],
   ["Quem vê as figurinhas?", "As que você cria no cartão são privadas: não aparecem no feed, no perfil nem no Google."],
@@ -109,8 +133,8 @@ export default function NatalPage() {
               </p>
               <h1 className="text-[44px] leading-[1.02] font-extrabold tracking-tight lg:text-[84px]">{TITLE}</h1>
               <p className="text-[17px] leading-[1.4] font-medium text-[#FCF5EB]/85 lg:text-[22px]">
-                Junte as figurinhas com som de vocês dois, escreva uma mensagem e mande o link. A pessoa abre o cartão e
-                leva as figurinhas para o WhatsApp.
+                Junte as figurinhas com som de vocês, escreva a sua mensagem de feliz Natal e mande o link. A pessoa abre
+                o cartão, ouve tudo e leva as figurinhas para o WhatsApp.
               </p>
               <Cta className="max-lg:w-full" />
               <p className="text-sm leading-[1.4] font-medium text-[#FCF5EB]/65 lg:text-base">
@@ -186,10 +210,14 @@ export default function NatalPage() {
           <Sparkle className="top-22 left-[45%] size-5 text-[#F2B84B] max-lg:hidden" />
           <div className="relative grid gap-4 max-lg:px-2">
             <Heading kicker="Ideias de figurinha" tone="dark">
-              Sem ideia do que colocar?
+              Ideias para o seu cartão de Natal
             </Heading>
             <p className="leading-[1.4] font-medium text-[#FCF5EB]/80 lg:text-xl">
-              Quase todo cartão bom começa com um som que só vocês entendem.
+              Quase todo cartão bom começa com um som que só vocês entendem. Se faltar, pegue uma pronta nas{" "}
+              <Link href={categoryPath("natal-acervo")} className="font-bold text-white underline underline-offset-4">
+                figurinhas de Natal com som
+              </Link>
+              .
             </p>
           </div>
           <ul className="relative grid gap-3">
@@ -203,6 +231,23 @@ export default function NatalPage() {
             ))}
           </ul>
         </div>
+      </section>
+
+      <section id="mensagens" className="mx-auto grid max-w-[1440px] scroll-mt-24 gap-8 px-5 pt-16 lg:gap-12 lg:px-20 lg:pt-20">
+        <div className="grid gap-3.5">
+          <Heading kicker="O que escrever" tone="cream">
+            Mensagens de Natal para o cartão
+          </Heading>
+          <p className="leading-[1.4] text-[#4A5560] lg:text-xl">Copie uma destas frases ou mude do seu jeito.</p>
+        </div>
+        <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+          {MESSAGES.map(([title, text]) => (
+            <li key={title} className="grid content-start gap-2.5 rounded-[2rem] bg-white p-6 lg:p-9">
+              <h3 className="text-lg font-extrabold lg:text-[22px]">{title}</h3>
+              <p className="leading-[1.4] text-[#4A5560] lg:text-[17px]">{text}</p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section id="perguntas" className="mx-auto grid max-w-[1440px] scroll-mt-24 gap-8 px-5 py-16 lg:gap-12 lg:px-20 lg:pt-20 lg:pb-30">

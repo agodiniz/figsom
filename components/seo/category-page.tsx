@@ -32,6 +32,15 @@ export async function CategoryPageContent({ categoria, pagina }: { categoria: Ca
       </nav>
       <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{copy.heading}</h1>
       <p className="mt-2 max-w-2xl text-[#111B21]/75">{copy.intro}</p>
+      {categoria === "natal-acervo" ? (
+        <p className="mt-2 max-w-2xl text-[#111B21]/75">
+          Quer juntar várias num presente?{" "}
+          <Link href="/natal" className="font-semibold text-[#008069] underline-offset-4 hover:underline">
+            Crie um cartão de Natal com áudio
+          </Link>{" "}
+          e mande por link.
+        </p>
+      ) : null}
       <div className="mt-5">
         <CategoryLinks current={categoria} />
       </div>
