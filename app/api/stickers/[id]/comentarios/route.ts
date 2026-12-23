@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/auth"
+import { getCurrentUser, isAppSession } from "@/lib/auth"
 import { trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { blockBots } from "@/lib/bot-check"
 import { COMMENT_PROBLEM_MESSAGES, commentProblem, normalizeCommentBody } from "@/lib/comments"
@@ -52,7 +52,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
       userId: user.id,
       message: "Você chegou ao limite de comentários de hoje. Volta amanhã.",
     })) ??
-    (await blockBots())
+    ((await isAppSession(request)) ? null : await blockBots())
   if (blocked) return blocked
   const { id } = await params
   if (!isUuid(id)) return json({ error: "Figurinha não encontrada." }, 404)

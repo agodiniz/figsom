@@ -1,5 +1,5 @@
 import { after } from "next/server"
-import { getCurrentUser } from "@/lib/auth"
+import { getCurrentUser, isAppSession } from "@/lib/auth"
 import { blockBots } from "@/lib/bot-check"
 import { sendModerationAlert } from "@/lib/email"
 import { crossSite, json, readJson } from "@/lib/pack-api"
@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/perf
     (await limitRequest(request, "report", 10, 60 * 60 * 1000, {
       message: "Você mandou muitas denúncias seguidas. Espera um pouco.",
     })) ??
-    (await blockBots())
+    ((await isAppSession(request)) ? null : await blockBots())
   if (blocked) return blocked
   const handle = normalizeHandle(decodeURIComponent((await params).apelido))
   if (!handle) return json({ error: "Esse perfil não existe." }, 404)
