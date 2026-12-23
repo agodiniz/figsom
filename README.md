@@ -439,6 +439,8 @@ depois de 6 meses ([lib/publish-log.ts](lib/publish-log.ts)). Só entregue com o
   mais forte (Deep Analysis) liga no painel da Vercel, em Firewall.
 - **Limites no banco** (valem para todas as instâncias): feed, `/api/media`, publicar (sem conta: 4 a cada 10 min
   e 15 por dia; com conta: 8 e 40), denunciar, link de vídeo e remoção.
+- **App nativo** ([lib/app-api.ts](lib/app-api.ts), rotas em `/api/app`): não passa pelo desafio do BotID, que só o
+  navegador resolve. Só lê o que já é público e usa os mesmos limites por IP do feed, contados junto com os do site.
 - **E-mails**: até 3 por hora e 8 por dia para o mesmo endereço, e `EMAIL_DAILY_LIMIT` no total (padrão 450,
   abaixo dos ~500 do Gmail).
 - **Selo e rastreio no bot**: figurinha de quem não tem conta sai com o selo do site; toda figurinha enviada
