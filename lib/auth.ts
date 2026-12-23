@@ -11,6 +11,8 @@ import { BOT_PROTECTED_AUTH_PATHS } from "@/lib/bot-routes"
 import { databaseUrl } from "@/lib/db"
 import { ageRange } from "@/lib/analytics-shared"
 import { captureServer, identifyServer, posthogDistinctId, signupPlace } from "@/lib/analytics-server"
+import { appEntry } from "@/lib/auth-app"
+import { APP_PROOF_HEADER, appProof, sameText } from "@/lib/app-session"
 import { whatsappEntry } from "@/lib/auth-whatsapp"
 import { INVITE_COOKIE, recordInvite } from "@/lib/invites"
 import { isPlaceholderEmail } from "@/lib/whatsapp-entry"
@@ -220,6 +222,7 @@ function createAuth(url: string) {
         "/request-password-reset": { window: 60 * 60, max: 5 },
         "/reset-password": { window: 10 * 60, max: 10 },
         "/send-verification-email": { window: 60 * 60, max: 5 },
+        "/app/enter": { window: 10 * 60, max: 20 },
         "/whatsapp/enter": { window: 10 * 60, max: 10 },
         "/whatsapp/handoff": { window: 10 * 60, max: 20 },
         // Só lê a sessão e roda em toda página (useSession), até para quem não tem conta: com o limite no banco, cada
@@ -239,6 +242,7 @@ function createAuth(url: string) {
         checkBotId: async () => ({ isBot: (await botVerdict()).isBot }),
       }),
       whatsappEntry(),
+      appEntry(),
       // Por último: grava os cookies que os outros plugins definirem.
       nextCookies(),
     ],
@@ -276,6 +280,23 @@ export async function getCurrentUser(requestHeaders?: Headers): Promise<CurrentU
     unstable_rethrow(error)
     console.error("getCurrentUser failed", safeErrorMessage(error))
     return null
+  }
+}
+
+/**
+ * O pedido vem de uma sessão criada pelo login do app (lib/auth-app.ts), que já passou pelo BotID ao entrar. O app não
+ * resolve o desafio do navegador; aqui a prova assinada fica no lugar dele. Continuam os limites por conta.
+ */
+export async function isAppSession(request: Request): Promise<boolean> {
+  const proof = request.headers.get(APP_PROOF_HEADER)
+  const auth = getAuth()
+  if (!proof || !auth) return false
+  try {
+    const current = await auth.api.getSession({ headers: request.headers })
+    return Boolean(current) && sameText(proof, appProof(current!.session.token, (await auth.$context).secret))
+  } catch (error) {
+    console.error("isAppSession failed", safeErrorMessage(error))
+    return false
   }
 }
 

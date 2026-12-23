@@ -5,8 +5,8 @@ import { limitRequest } from "@/lib/shared-rate-limit"
 /**
  * Leitura do feed para o app nativo (/api/app/*). O BotID depende de um desafio que só o navegador resolve, então o app
  * levaria 403 em /api/stickers. Aqui valem os mesmos limites por IP, contados JUNTO com os do site (mesmos baldes): esta
- * porta não dá a ninguém mais pedidos do que a outra. Só leitura do que já é público: publicar, comentar, denunciar e
- * entrar continuam com o BotID até o app provar que é ele (App Attest e Play Integrity).
+ * porta não dá a ninguém mais pedidos do que a outra. Só leitura do que já é público ou da própria conta. Quem entra no app
+ * passa pelo BotID no navegador (lib/auth-app.ts), e essa sessão comenta e denuncia pelas rotas do site.
  */
 const MESSAGE = "Calma aí. Espera um pouco antes de atualizar o feed."
 

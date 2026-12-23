@@ -2,7 +2,7 @@ import { after } from "next/server"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { RANKING_TAG } from "@/lib/ranking"
 import { stickerCacheTag } from "@/lib/stickers"
-import { getCurrentUser } from "@/lib/auth"
+import { getCurrentUser, isAppSession } from "@/lib/auth"
 import { hoursSince, trackFeedFromRequest } from "@/lib/analytics-feed-server"
 import { getSql } from "@/lib/db"
 import { blockBots } from "@/lib/bot-check"
@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/stic
     (await limitRequest(request, "report", 10, 60 * 60 * 1000, {
       message: "Você mandou muitas denúncias seguidas. Espera um pouco.",
     })) ??
-    (await blockBots())
+    ((await isAppSession(request)) ? null : await blockBots())
   if (blocked) return blocked
   const { id } = await params
   if (!isUuid(id)) return json({ error: "Figurinha não encontrada." }, 404)
